@@ -1,0 +1,132 @@
+use std::env::{self, consts::EXE_SUFFIX};
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitStatus};
+use std::thread;
+use std::time::{Duration, Instant};
+
+const PROBLEMS_VAR: &str = "LIBRARY_CHECKER_PROBLEMS";
+const TIME_LIMIT: Duration = Duration::from_secs(10);
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn aplusb() {
+    let source = read_source("examples/library_checker_aplusb.rs");
+    verify("sample", "aplusb", &source);
+}
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn kth_root_integer() {
+    let library = read_source("src/binary_search.rs");
+    let example = read_source("examples/library_checker_kth_root_integer.rs");
+    let source: String = library
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("///"))
+        .chain(
+            example
+                .lines()
+                .filter(|&line| line != "use competition::BinarySearchRangeExt;"),
+        )
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    verify("number_theory", "kth_root_integer", &source);
+}
+
+fn read_source(path: &str) -> String {
+    fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
+}
+
+fn verify(category: &str, problem: &str, source: &str) {
+    let root = env::var_os(PROBLEMS_VAR)
+        .unwrap_or_else(|| panic!("{PROBLEMS_VAR} に library-checker-problems の場所を指定する"));
+    let problem_dir = std::path::absolute(root)
+        .unwrap()
+        .join(category)
+        .join(problem);
+    let checker = problem_dir.join(format!("checker{EXE_SUFFIX}"));
+    let inputs = input_files(&problem_dir.join("in"));
+    assert!(
+        checker.is_file() && !inputs.is_empty(),
+        "{problem}: 公式チェッカーまたは入力が見つかりません ({})",
+        problem_dir.display()
+    );
+
+    let work_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(problem);
+    fs::create_dir_all(&work_dir).unwrap();
+    let source_path = work_dir.join(format!("{problem}.rs"));
+    let solution = work_dir.join(format!("solution{EXE_SUFFIX}"));
+    let actual = work_dir.join("actual.out");
+    fs::write(&source_path, source).unwrap();
+    let status = Command::new("rustc")
+        .args(["--edition=2024", "-O"])
+        .arg(&source_path)
+        .arg("-o")
+        .arg(&solution)
+        .status()
+        .unwrap();
+    assert!(
+        status.success(),
+        "{problem}: 提出コードのコンパイルに失敗しました"
+    );
+
+    for input in &inputs {
+        let case = input.file_stem().unwrap().to_string_lossy();
+        let expected = problem_dir.join("out").join(format!("{case}.out"));
+        assert!(
+            expected.is_file(),
+            "{problem}: 期待出力が見つかりません ({case})"
+        );
+
+        let status = run_with_time_limit(&solution, input, &actual)
+            .unwrap_or_else(|| panic!("{problem}: 時間制限を超えました ({case})"));
+        assert!(
+            status.success(),
+            "{problem}: 提出コードの実行に失敗しました ({case}, {status})"
+        );
+
+        let result = Command::new(&checker)
+            .args([input, &actual, &expected])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{problem}: 公式チェッカーが失敗しました ({case})\n{}{}",
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&result.stderr)
+        );
+    }
+    println!("{problem}: {} ケース成功", inputs.len());
+}
+
+fn input_files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut inputs: Vec<_> = entries
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "in"))
+        .collect();
+    inputs.sort();
+    inputs
+}
+
+fn run_with_time_limit(program: &Path, input: &Path, output: &Path) -> Option<ExitStatus> {
+    let mut child = Command::new(program)
+        .stdin(File::open(input).unwrap())
+        .stdout(File::create(output).unwrap())
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            return Some(status);
+        }
+        if start.elapsed() >= TIME_LIMIT {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            return None;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+}

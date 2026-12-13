@@ -4,27 +4,36 @@
 
 ## 必要なツール
 
-Git、Bash、Rust 2024 edition に対応する `rustc`、Python 3.8 以降、C++17 に対応し `__int128_t` が使える `g++` または `clang++` が必要。次の手順は Linux で確認した。上流の生成ツールについては [Library Checker Problems の README](https://github.com/yosupo06/library-checker-problems/blob/6a94d97d96c5857de0c4b2a96ff85b49062ce9d3/README.md) を参照する。
+Git、Rust 2024 edition に対応する `cargo` と `rustc`、Python 3.8 以降、C++17 に対応し `__int128_t` が使える `g++` または `clang++` が必要。次の手順は Linux で確認した。Windows では未確認で、上流の README は MinGW-w64 の利用を挙げている。上流の生成ツールについては [Library Checker Problems の README](https://github.com/yosupo06/library-checker-problems/blob/6a94d97d96c5857de0c4b2a96ff85b49062ce9d3/README.md) を参照する。
 
 ## 公式ケースを生成する
 
-リポジトリのルートで実行する。確認に使った上流コミットを一時ディレクトリに取得し、`aplusb` の入力、期待出力、公式チェッカーを生成する。Python の `colorlog` は色付きログ用で、未導入でもケースを生成できる。
+リポジトリのルートで実行する。確認に使った上流コミットを `.library-checker/problems`（Git の管理対象外）に取得し、`aplusb` の入力、期待出力、公式チェッカーを生成する。Windows では `python3` を `python` に読み替える。Python の `colorlog` は色付きログ用で、未導入でもケースを生成できる。
 
-```bash
-lc_root=$(mktemp -d)
-lc_problems="$lc_root/library-checker-problems"
-git init --quiet "$lc_problems"
-git -C "$lc_problems" fetch --depth=1 \
-  https://github.com/yosupo06/library-checker-problems.git \
-  6a94d97d96c5857de0c4b2a96ff85b49062ce9d3
-git -C "$lc_problems" checkout --quiet --detach FETCH_HEAD
-(cd "$lc_problems" && python3 generate.py -p aplusb)
+```
+git init --quiet .library-checker/problems
+git -C .library-checker/problems fetch --depth=1 https://github.com/yosupo06/library-checker-problems.git 6a94d97d96c5857de0c4b2a96ff85b49062ce9d3
+git -C .library-checker/problems checkout --quiet --detach FETCH_HEAD
+python3 .library-checker/problems/generate.py -p aplusb
 ```
 
 ## 提出形をコンパイルして検証する
 
+環境変数 `LIBRARY_CHECKER_PROBLEMS` に上流の場所を指定し、テスト名に問題 ID を指定する。
+
+Bash の場合:
+
 ```bash
-bash scripts/verify-library-checker-aplusb.sh "$lc_problems"
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --test library_checker -- --ignored --exact aplusb
 ```
 
-スクリプトは Rust ファイルを単体でコンパイルし、各入力に対する実出力を公式チェッカーに渡す。成功時は `aplusb: 12 ケース成功` と表示する。失敗時は終了コードが非ゼロになり、ケースの実行や判定に失敗した場合は `aplusb` とケース名を表示する。入力は `$lc_problems/sample/aplusb/in/` にある。
+PowerShell の場合:
+
+```powershell
+$env:LIBRARY_CHECKER_PROBLEMS = ".library-checker/problems"
+cargo test --test library_checker -- --ignored --exact aplusb
+```
+
+[テスト](../tests/library_checker.rs)は提出コードを `rustc --edition=2024 -O` で単体コンパイルし、各入力を 10 秒に制限して実行し、実出力を公式チェッカーに渡す。失敗時は問題 ID と、ケースの実行や判定に失敗した場合はケース名を表示する。成功時の件数は、末尾に `--nocapture` を追加すると表示される。入力は `.library-checker/problems/sample/aplusb/in/` にある。
+
+公式ケースが必要なテストは `#[ignore]` を付けているため、通常の `cargo test` では実行しない。

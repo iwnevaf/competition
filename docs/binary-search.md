@@ -33,11 +33,16 @@ assert_eq!((-8..3).last_true(|value| value < -2), Some(-3));
 
 [Library Checker の Kth Root (Integer)](https://judge.yosupo.jp/problem/kth_root_integer)（問題 ID `kth_root_integer`）の [提出例](../examples/library_checker_kth_root_integer.rs) では、`base^k <= a` を満たす最大の `base` を `last_true` で求める。`k >= 1` なので `0` は常に条件を満たす。終端の `a + 1` は `u128` で表す。`checked_pow` がオーバーフローを返した場合、数学上のべきは `a` より大きいため判定を偽とする。
 
-[Library Checker で検証する](library-checker.md) の手順で上流を取得し、リポジトリのルートで実行する。
+[Library Checker で検証する](library-checker.md) の手順で上流を取得し、ケースを生成する。
 
-```bash
-python3 "$lc_problems/generate.py" -p kth_root_integer
-bash scripts/verify-library-checker-kth-root-integer.sh "$lc_problems"
+```
+python3 .library-checker/problems/generate.py -p kth_root_integer
 ```
 
-スクリプトは doc コメントを省いた単一ファイルを `rustc --edition=2024 -O` でコンパイルする。各公式入力（最大 500,000 問）を GNU `timeout` で 10 秒に制限して実行し、公式チェッカーで出力を確認する。
+同じ手順の環境変数を指定し、次のテストを実行する。
+
+```
+cargo test --test library_checker -- --ignored --exact kth_root_integer
+```
+
+テストは doc コメントを省いた単一ファイルを `rustc --edition=2024 -O` でコンパイルする。各公式入力（最大 500,000 問）を 10 秒に制限して実行し、公式チェッカーで出力を確認する。
