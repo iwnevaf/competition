@@ -68,7 +68,7 @@ assert_eq!(comp_to, (0..comp.len()).first_true(|i| *comp.value(i) > 30));
 
 ## 提出形の検証
 
-[提出例](../examples/library_checker_static_range_count_distinct.rs)は Mo のアルゴリズムで区間 `[l, r)` の異なる値の個数を答える。値は最大 `10^9` なので、`compress` で値を順位 `0..k` に直し、窓の回数を長さ `k` の配列で持つ。
+[提出例](../examples/library_checker_static_range_count_distinct.rs)は Mo のアルゴリズムで区間 `[l, r)` の異なる値の個数を答える。値は最大 `10^9` なので、`compress` で値を順位 `0..k` に直し、窓の回数を長さ `k` の配列で持つ。同じ問題を、カウントテーブルで順位の表を作る提出例でも検証している（[カウントテーブル](count-table.md)の「提出形の検証」）。
 
 [Library Checker で検証する](library-checker.md) の手順で上流を取得し、ケースを生成する。
 
