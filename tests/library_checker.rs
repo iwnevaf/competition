@@ -12,7 +12,7 @@ const TIME_LIMIT: Duration = Duration::from_secs(10);
 #[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
 fn aplusb() {
     let source = read_source("examples/library_checker_aplusb.rs");
-    verify("sample", "aplusb", &source);
+    verify("sample", "aplusb", "aplusb", &source);
 }
 
 #[test]
@@ -30,14 +30,43 @@ fn kth_root_integer() {
         )
         .flat_map(|line| [line, "\n"])
         .collect();
-    verify("number_theory", "kth_root_integer", &source);
+    verify(
+        "number_theory",
+        "kth_root_integer",
+        "kth_root_integer",
+        &source,
+    );
 }
 
 #[test]
 #[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
 fn static_range_count_distinct() {
-    let library = read_source("src/count_table.rs");
+    let library = read_source("src/coordinate_compression.rs");
     let example = read_source("examples/library_checker_static_range_count_distinct.rs");
+    let source: String = library
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("///"))
+        .chain(
+            example
+                .lines()
+                .filter(|&line| line != "use competition::compress;"),
+        )
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    verify(
+        "data_structure",
+        "static_range_count_distinct",
+        "static_range_count_distinct",
+        &source,
+    );
+}
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn static_range_count_distinct_count_table() {
+    let library = read_source("src/count_table.rs");
+    let example =
+        read_source("examples/library_checker_static_range_count_distinct_count_table.rs");
     let source: String = library
         .lines()
         .filter(|line| !line.trim_start().starts_with("///"))
@@ -48,14 +77,21 @@ fn static_range_count_distinct() {
         )
         .flat_map(|line| [line, "\n"])
         .collect();
-    verify("data_structure", "static_range_count_distinct", &source);
+    verify(
+        "data_structure",
+        "static_range_count_distinct",
+        "static_range_count_distinct_count_table",
+        &source,
+    );
 }
 
 fn read_source(path: &str) -> String {
     fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
 }
 
-fn verify(category: &str, problem: &str, source: &str) {
+/// `label` は検証の名前で、作業ディレクトリと表示に使う。同じ問題を複数の提出コードで
+/// 検証するときにも、作業ディレクトリが衝突しないようにする。
+fn verify(category: &str, problem: &str, label: &str, source: &str) {
     let root = env::var_os(PROBLEMS_VAR)
         .unwrap_or_else(|| panic!("{PROBLEMS_VAR} に library-checker-problems の場所を指定する"));
     let problem_dir = std::path::absolute(root)
@@ -66,13 +102,13 @@ fn verify(category: &str, problem: &str, source: &str) {
     let inputs = input_files(&problem_dir.join("in"));
     assert!(
         checker.is_file() && !inputs.is_empty(),
-        "{problem}: 公式チェッカーまたは入力が見つかりません ({})",
+        "{label}: 公式チェッカーまたは入力が見つかりません ({})",
         problem_dir.display()
     );
 
-    let work_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(problem);
+    let work_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(label);
     fs::create_dir_all(&work_dir).unwrap();
-    let source_path = work_dir.join(format!("{problem}.rs"));
+    let source_path = work_dir.join(format!("{label}.rs"));
     let solution = work_dir.join(format!("solution{EXE_SUFFIX}"));
     let actual = work_dir.join("actual.out");
     fs::write(&source_path, source).unwrap();
@@ -85,7 +121,7 @@ fn verify(category: &str, problem: &str, source: &str) {
         .unwrap();
     assert!(
         status.success(),
-        "{problem}: 提出コードのコンパイルに失敗しました"
+        "{label}: 提出コードのコンパイルに失敗しました"
     );
 
     for input in &inputs {
@@ -93,14 +129,14 @@ fn verify(category: &str, problem: &str, source: &str) {
         let expected = problem_dir.join("out").join(format!("{case}.out"));
         assert!(
             expected.is_file(),
-            "{problem}: 期待出力が見つかりません ({case})"
+            "{label}: 期待出力が見つかりません ({case})"
         );
 
         let status = run_with_time_limit(&solution, input, &actual)
-            .unwrap_or_else(|| panic!("{problem}: 時間制限を超えました ({case})"));
+            .unwrap_or_else(|| panic!("{label}: 時間制限を超えました ({case})"));
         assert!(
             status.success(),
-            "{problem}: 提出コードの実行に失敗しました ({case}, {status})"
+            "{label}: 提出コードの実行に失敗しました ({case}, {status})"
         );
 
         let result = Command::new(&checker)
@@ -109,12 +145,12 @@ fn verify(category: &str, problem: &str, source: &str) {
             .unwrap();
         assert!(
             result.status.success(),
-            "{problem}: 公式チェッカーが失敗しました ({case})\n{}{}",
+            "{label}: 公式チェッカーが失敗しました ({case})\n{}{}",
             String::from_utf8_lossy(&result.stdout),
             String::from_utf8_lossy(&result.stderr)
         );
     }
-    println!("{problem}: {} ケース成功", inputs.len());
+    println!("{label}: {} ケース成功", inputs.len());
 }
 
 fn input_files(dir: &Path) -> Vec<PathBuf> {

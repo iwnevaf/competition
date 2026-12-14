@@ -38,7 +38,7 @@ assert_eq!(cnt, [1, 1, 2]);
 - `iter` と `into_iter` はキーの昇順で、各キーは 1 回だけ現れる。
 - `count_table_dense(values, size)` は長さ `size` の `Vec` を返す。`size` 以上の値があればパニックする。`add` / `remove` に当たる操作は、返された `Vec` に対して `cnt[v] += 1` と書けるので、専用の型は作らない。
 
-疎な表の裏は `BTreeMap` にした。キーの昇順が決まっていて出力が再現でき、ハッシュ衝突を狙った入力にも左右されないためである。`HashMap` 版は作っていない。`Ord` を満たさないキーは、整数や文字列などに直してから渡す。任意の値を配列で数えたい場合は、座標圧縮で値を `0..k` の順位に直す方法を別の仕様で検討する。
+疎な表の裏は `BTreeMap` にした。キーの昇順が決まっていて出力が再現でき、ハッシュ衝突を狙った入力にも左右されないためである。`HashMap` 版は作っていない。`Ord` を満たさないキーは、整数や文字列などに直してから渡す。任意の値を配列で数えたい場合は、[座標圧縮](coordinate-compression.md)で値を `0..k` の順位に直してから `count_table_dense` に渡す。
 
 ## 計算量
 
@@ -65,7 +65,14 @@ assert_eq!(cnt, [1, 1, 2]);
 
 ## 提出形の検証
 
-Library Checker に出現回数を数えるだけの問題はないので、窓に要素を足し引きする問題 [Static Range Count Distinct](https://judge.yosupo.jp/problem/static_range_count_distinct)（問題 ID `static_range_count_distinct`）で確認する。[提出例](../examples/library_checker_static_range_count_distinct.rs) は Mo のアルゴリズムで区間 `[l, r)` の異なる値の個数を答える。値は最大 `10^9` なので、`count_table()` が返す昇順のキーを使って順位 `0..k` に直し、窓の回数を長さ `k` の配列で持つ。`BTreeMap` の疎な表を窓にすると、Mo の数億回の `add` / `remove` が `log d` 倍になるので使わない。
+Library Checker に出現回数を数えるだけの問題はないので、窓に要素を足し引きする [Static Range Count Distinct](https://judge.yosupo.jp/problem/static_range_count_distinct)（問題 ID `static_range_count_distinct`）で確認する。同じ問題に、カウントテーブルを使う提出例と座標圧縮を使う提出例の 2 つを置き、どちらも公式ケースで検証する。
+
+| 提出例 | 使うもの | テスト名 |
+|---|---|---|
+| [`library_checker_static_range_count_distinct_count_table.rs`](../examples/library_checker_static_range_count_distinct_count_table.rs) | `count_table()` | `static_range_count_distinct_count_table` |
+| [`library_checker_static_range_count_distinct.rs`](../examples/library_checker_static_range_count_distinct.rs) | `compress`（[座標圧縮](coordinate-compression.md)） | `static_range_count_distinct` |
+
+どちらも Mo のアルゴリズムで区間 `[l, r)` の異なる値の個数を答える。値は最大 `10^9` なので、値を昇順の順位 `0..k` に直し、窓の回数を長さ `k` の配列で持つ。カウントテーブルの提出例では、`count_table()` が返す表のキー（昇順・重複なし）を順位の表にし、各要素の順位を二分探索で求める。窓を `BTreeMap` の `CountTable` にして Mo のアルゴリズムで解くと、約数億回の `add` / `remove` が `log d` 倍になり、制限（5 秒）に収まらないので使わない。この提出例は `count_table_dense` を使っていない。問題の入力が `0..m` の整数ではないためで、`count_table_dense` は `tests/count_table.rs` と `solve` 案 4 で確認している。
 
 [Library Checker で検証する](library-checker.md) の手順で上流を取得し、ケースを生成する。
 
@@ -76,7 +83,7 @@ python3 .library-checker/problems/generate.py -p data_structure/static_range_cou
 同じ手順の環境変数を指定し、次のテストを実行する。
 
 ```
-cargo test --test library_checker -- --ignored --exact static_range_count_distinct
+cargo test --test library_checker -- --ignored --exact static_range_count_distinct_count_table
 ```
 
 テストは doc コメントを省いた単一ファイルを `rustc --edition=2024 -O` でコンパイルし、各公式入力を 10 秒に制限して実行して、公式チェッカーで出力を確認する。
