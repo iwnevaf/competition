@@ -1,17 +1,10 @@
-use competition::CountTableExt;
+use competition::compress;
 use std::io::{self, Write};
 
 /// Mo のアルゴリズムで、半開区間 `[l, r)` に現れる異なる値の個数を答える。
 fn solve(a: &[u32], queries: &[(usize, usize)]) -> Vec<usize> {
     // 値を昇順の順位に直し、窓の回数を配列で持つ。
-    let keys: Vec<u32> = a
-        .iter()
-        .copied()
-        .count_table()
-        .into_iter()
-        .map(|(key, _)| key)
-        .collect();
-    let ranks: Vec<usize> = a.iter().map(|x| keys.binary_search(x).unwrap()).collect();
+    let (ranks, table) = compress(a.iter().copied());
 
     let block = (a.len() as f64 / (queries.len().max(1) as f64).sqrt()).max(1.0) as usize;
     let mut order: Vec<usize> = (0..queries.len()).collect();
@@ -24,7 +17,7 @@ fn solve(a: &[u32], queries: &[(usize, usize)]) -> Vec<usize> {
         )
     });
 
-    let mut window = vec![0_usize; keys.len()];
+    let mut window = vec![0_usize; table.len()];
     let mut distinct = 0;
     let (mut left, mut right) = (0, 0);
     let mut answers = vec![0; queries.len()];

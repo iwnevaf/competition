@@ -36,7 +36,7 @@ fn kth_root_integer() {
 #[test]
 #[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
 fn static_range_count_distinct() {
-    let library = read_source("src/count_table.rs");
+    let library = read_source("src/coordinate_compression.rs");
     let example = read_source("examples/library_checker_static_range_count_distinct.rs");
     let source: String = library
         .lines()
@@ -44,7 +44,7 @@ fn static_range_count_distinct() {
         .chain(
             example
                 .lines()
-                .filter(|&line| line != "use competition::CountTableExt;"),
+                .filter(|&line| line != "use competition::compress;"),
         )
         .flat_map(|line| [line, "\n"])
         .collect();
