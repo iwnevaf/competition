@@ -1,11 +1,13 @@
 //! 競技プログラミング用のアルゴリズムライブラリ。
 
+mod binary_power;
 mod binary_search;
 mod coordinate_compression;
 mod count_table;
 mod prefix_sums;
 mod union_find;
 
+pub use binary_power::{BinaryPower, binary_pow};
 pub use binary_search::{BinarySearchInteger, BinarySearchRangeExt, first_true, last_true};
 pub use coordinate_compression::{CoordinateCompression, CoordinateCompressionExt, compress};
 pub use count_table::{CountTable, CountTableExt, count_table, count_table_dense};

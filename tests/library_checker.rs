@@ -40,6 +40,30 @@ fn kth_root_integer() {
 
 #[test]
 #[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn pow_of_matrix() {
+    let library = read_source("src/binary_power.rs");
+    let example = read_source("examples/library_checker_pow_of_matrix.rs");
+    let source: String = library
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("///"))
+        .chain(
+            example
+                .lines()
+                .filter(|&line| line != "use competition::binary_pow;"),
+        )
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    verify_with_time_limit(
+        "linear_algebra",
+        "pow_of_matrix",
+        "pow_of_matrix",
+        &source,
+        Duration::from_secs(5),
+    );
+}
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
 fn static_range_count_distinct() {
     let library = read_source("src/coordinate_compression.rs");
     let example = read_source("examples/library_checker_static_range_count_distinct.rs");
@@ -92,6 +116,16 @@ fn read_source(path: &str) -> String {
 /// `label` は検証の名前で、作業ディレクトリと表示に使う。同じ問題を複数の提出コードで
 /// 検証するときにも、作業ディレクトリが衝突しないようにする。
 fn verify(category: &str, problem: &str, label: &str, source: &str) {
+    verify_with_time_limit(category, problem, label, source, TIME_LIMIT);
+}
+
+fn verify_with_time_limit(
+    category: &str,
+    problem: &str,
+    label: &str,
+    source: &str,
+    time_limit: Duration,
+) {
     let root = env::var_os(PROBLEMS_VAR)
         .unwrap_or_else(|| panic!("{PROBLEMS_VAR} に library-checker-problems の場所を指定する"));
     let problem_dir = std::path::absolute(root)
@@ -132,8 +166,8 @@ fn verify(category: &str, problem: &str, label: &str, source: &str) {
             "{label}: 期待出力が見つかりません ({case})"
         );
 
-        let status = run_with_time_limit(&solution, input, &actual)
-            .unwrap_or_else(|| panic!("{label}: 時間制限を超えました ({case})"));
+        let status = run_with_time_limit(&solution, input, &actual, time_limit)
+            .unwrap_or_else(|| panic!("{label}: 時間制限 {time_limit:?} を超えました ({case})"));
         assert!(
             status.success(),
             "{label}: 提出コードの実行に失敗しました ({case}, {status})"
@@ -165,7 +199,12 @@ fn input_files(dir: &Path) -> Vec<PathBuf> {
     inputs
 }
 
-fn run_with_time_limit(program: &Path, input: &Path, output: &Path) -> Option<ExitStatus> {
+fn run_with_time_limit(
+    program: &Path,
+    input: &Path,
+    output: &Path,
+    time_limit: Duration,
+) -> Option<ExitStatus> {
     let mut child = Command::new(program)
         .stdin(File::open(input).unwrap())
         .stdout(File::create(output).unwrap())
@@ -176,7 +215,7 @@ fn run_with_time_limit(program: &Path, input: &Path, output: &Path) -> Option<Ex
         if let Some(status) = child.try_wait().unwrap() {
             return Some(status);
         }
-        if start.elapsed() >= TIME_LIMIT {
+        if start.elapsed() >= time_limit {
             child.kill().unwrap();
             child.wait().unwrap();
             return None;
