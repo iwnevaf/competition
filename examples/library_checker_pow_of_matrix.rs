@@ -1,39 +1,36 @@
-use competition::binary_pow;
+use competition::{Monoid, binary_pow};
 use std::io::{self, Write};
-use std::ops;
 
 const MODULUS: u64 = 998_244_353;
 
-#[derive(Clone)]
-struct Matrix {
+/// 一辺 `size` の正方行列を行優先で並べた値と、その積のモノイド。
+struct MatMul {
     size: usize,
-    entries: Vec<u64>,
 }
 
-impl Matrix {
-    fn identity(size: usize) -> Self {
+impl Monoid for MatMul {
+    type Value = Vec<u64>;
+
+    fn identity(&self) -> Vec<u64> {
+        let size = self.size;
         let mut entries = vec![0; size * size];
         for index in 0..size {
             entries[index * size + index] = 1;
         }
-        Self { size, entries }
+        entries
     }
-}
 
-impl ops::Mul for Matrix {
-    type Output = Self;
-
-    fn mul(self, rhs: Self) -> Self::Output {
+    fn op(&self, a: &Vec<u64>, b: &Vec<u64>) -> Vec<u64> {
         let size = self.size;
         let mut transposed = vec![0; size * size];
-        for (row, values) in rhs.entries.chunks_exact(size).enumerate() {
+        for (row, values) in b.chunks_exact(size).enumerate() {
             for (column, &value) in values.iter().enumerate() {
                 transposed[column * size + row] = value;
             }
         }
 
         let mut entries = Vec::with_capacity(size * size);
-        for row in self.entries.chunks_exact(size) {
+        for row in a.chunks_exact(size) {
             for column in transposed.chunks_exact(size) {
                 let sum: u128 = row
                     .iter()
@@ -43,13 +40,12 @@ impl ops::Mul for Matrix {
                 entries.push((sum % u128::from(MODULUS)) as u64);
             }
         }
-        Self { size, entries }
+        entries
     }
 }
 
-fn solve(matrix: Matrix, exponent: u64) -> Matrix {
-    let identity = Matrix::identity(matrix.size);
-    binary_pow(matrix, exponent, identity)
+fn solve(matrix: Vec<u64>, exponent: u64, size: usize) -> Vec<u64> {
+    binary_pow(matrix, exponent, MatMul { size })
 }
 
 fn main() -> io::Result<()> {
@@ -58,10 +54,10 @@ fn main() -> io::Result<()> {
     let size: usize = tokens.next().unwrap().parse().unwrap();
     let exponent = tokens.next().unwrap().parse().unwrap();
     let entries = tokens.map(|token| token.parse().unwrap()).collect();
-    let matrix = solve(Matrix { size, entries }, exponent);
+    let matrix = solve(entries, exponent, size);
 
     let mut output = io::BufWriter::new(io::stdout().lock());
-    for row in matrix.entries.chunks_exact(size) {
+    for row in matrix.chunks_exact(size) {
         for (column, value) in row.iter().enumerate() {
             if column != 0 {
                 write!(output, " ")?;

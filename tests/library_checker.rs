@@ -41,15 +41,20 @@ fn kth_root_integer() {
 #[test]
 #[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
 fn pow_of_matrix() {
+    let monoid = read_source("src/monoid.rs");
     let library = read_source("src/binary_power.rs");
     let example = read_source("examples/library_checker_pow_of_matrix.rs");
-    let source: String = library
+    let source: String = monoid
         .lines()
-        .filter(|line| !line.trim_start().starts_with("///"))
+        .chain(library.lines())
+        .filter(|line| {
+            let line = line.trim_start();
+            !line.starts_with("///") && !line.starts_with("use crate::")
+        })
         .chain(
             example
                 .lines()
-                .filter(|&line| line != "use competition::binary_pow;"),
+                .filter(|&line| line != "use competition::{Monoid, binary_pow};"),
         )
         .flat_map(|line| [line, "\n"])
         .collect();
