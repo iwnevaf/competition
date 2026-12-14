@@ -46,3 +46,14 @@ cargo test --test library_checker -- --ignored --exact aplusb
 python3 .library-checker/problems/generate.py -p pow_of_matrix
 LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --test library_checker -- --ignored --exact pow_of_matrix --nocapture
 ```
+
+## Matrix Product を検証する
+
+[Matrix Product](https://judge.yosupo.jp/problem/matrix_product)（問題 ID `matrix_product`）では [提出例](../examples/library_checker_matrix_product.rs) と `monoid.rs`・`binary_power.rs`・`prime_field.rs` を用いる。展開時に doc コメントと `use crate::` の行を省き、単体コンパイルした提出コードを 1 ケース 10 秒以内で実行する。
+
+```bash
+python3 .library-checker/problems/generate.py -p matrix_product
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --test library_checker -- --ignored --exact matrix_product --nocapture
+```
+
+2026-12-14 に Linux（22 スレッド）、rustc 1.99.1、`rustc --edition=2024 -O` で 22 ケースすべてが成功した。上限の `N = M = K = 1024` の 3 ケース（`max_random_00`〜`02`）は、負荷の低い状態で 3 回ずつ測って各 1.1〜1.3 秒、最大メモリは約 35 MB だった。時間制限は公式と同じ 10 秒。

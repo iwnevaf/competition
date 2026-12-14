@@ -40,6 +40,33 @@ fn kth_root_integer() {
 
 #[test]
 #[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn matrix_product() {
+    let libraries = ["src/monoid.rs", "src/binary_power.rs", "src/prime_field.rs"].map(read_source);
+    let example = read_source("examples/library_checker_matrix_product.rs");
+    let source: String = libraries
+        .iter()
+        .flat_map(|library| library.lines())
+        .filter(|line| {
+            let line = line.trim_start();
+            !line.starts_with("///") && !line.starts_with("use crate::")
+        })
+        .chain(
+            example
+                .lines()
+                .filter(|&line| line != "use competition::Fp;"),
+        )
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    verify(
+        "linear_algebra",
+        "matrix_product",
+        "matrix_product",
+        &source,
+    );
+}
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
 fn pow_of_matrix() {
     let monoid = read_source("src/monoid.rs");
     let library = read_source("src/binary_power.rs");
