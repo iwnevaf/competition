@@ -28,10 +28,10 @@ fn hash_of<T: Hash>(value: &T) -> u64 {
 }
 
 /// 有効な `x`・`y` について、`Fp` の各演算を `i128` の愚直な剰余と比べる。
-fn check_pair<const P: u32>(x: u32, y: u32) {
+fn check_pair<const P: u32>(x: u32, y: u32, case: &str) {
     let (a, b) = (Fp::<P>::new(x), Fp::<P>::new(y));
     let (xi, yi) = (i128::from(x), i128::from(y));
-    let context = format!("P = {P}, x = {x}, y = {y}");
+    let context = format!("P = {P}, {case}x = {x}, y = {y}");
     assert_eq!((a + b).value(), naive_mod(xi + yi, P), "{context}");
     assert_eq!((a - b).value(), naive_mod(xi - yi, P), "{context}");
     assert_eq!((a * b).value(), naive_mod(xi * yi, P), "{context}");
@@ -58,9 +58,9 @@ fn check_pair<const P: u32>(x: u32, y: u32) {
 }
 
 /// 有効な `x` について、3 種の逆元が一致し、逆元であることを確かめる。
-fn check_inverse<const P: u32>(x: u32) {
+fn check_inverse<const P: u32>(x: u32, case: &str) {
     let a = Fp::<P>::new(x);
-    let context = format!("P = {P}, x = {x}");
+    let context = format!("P = {P}, {case}x = {x}");
     if x == 0 {
         assert_eq!(a.checked_inv(), None, "{context}");
         return;
@@ -73,10 +73,10 @@ fn check_inverse<const P: u32>(x: u32) {
 }
 
 /// `usize`・`isize` との演算が、`Fp::new` で写してからの演算と一致することを確かめる。
-fn check_integer_ops<const P: u32>(x: u32, u: usize, i: isize) {
+fn check_integer_ops<const P: u32>(x: u32, u: usize, i: isize, case: &str) {
     let a = Fp::<P>::new(x);
     let (fu, fi) = (Fp::<P>::new(u), Fp::<P>::new(i));
-    let context = format!("P = {P}, x = {x}, u = {u}, i = {i}");
+    let context = format!("P = {P}, {case}x = {x}, u = {u}, i = {i}");
 
     assert_eq!(a + u, a + fu, "{context}");
     assert_eq!(u + a, fu + a, "{context}");
@@ -118,20 +118,20 @@ fn check_integer_ops<const P: u32>(x: u32, u: usize, i: isize) {
 fn exhaustive<const P: u32>() {
     let integers: Vec<i64> = (-2 * i64::from(P)..=2 * i64::from(P)).collect();
     for x in 0..P {
-        check_inverse::<P>(x);
+        check_inverse::<P>(x, "");
         for y in 0..P {
-            check_pair::<P>(x, y);
+            check_pair::<P>(x, y, "");
         }
         for &v in &integers {
             let u = v.unsigned_abs() as usize;
-            check_integer_ops::<P>(x, u, v as isize);
+            check_integer_ops::<P>(x, u, v as isize, "");
         }
         for (u, i) in [
             (usize::MAX, isize::MIN),
             (usize::MAX - 1, isize::MAX),
             (P as usize, -(P as isize)),
         ] {
-            check_integer_ops::<P>(x, u, i);
+            check_integer_ops::<P>(x, u, i, "");
         }
     }
 }
@@ -165,9 +165,9 @@ fn fixed_large<const P: u32>() {
     assert_eq!(last.inv(), last);
 
     for x in boundary_values(P) {
-        check_inverse::<P>(x);
+        check_inverse::<P>(x, "");
         for y in boundary_values(P) {
-            check_pair::<P>(x, y);
+            check_pair::<P>(x, y, "");
         }
         for (u, i) in [
             (0, 0),
@@ -176,7 +176,7 @@ fn fixed_large<const P: u32>() {
             (usize::MAX, isize::MIN),
             (usize::MAX - 1, isize::MAX),
         ] {
-            check_integer_ops::<P>(x, u, i);
+            check_integer_ops::<P>(x, u, i, "");
         }
     }
 
@@ -238,6 +238,32 @@ fn fixed_large<const P: u32>() {
     assert_eq!(hash_of(&Fp::<P>::new(-1)), hash_of(&last));
 }
 
+/// 各整数型の最小値・最大値などからの変換を `i128`・`u128` の愚直な剰余と比べる。
+macro_rules! check_from_extremes {
+    ($p:expr; signed: $($s:ty),*; unsigned: $($u:ty),*) => {
+        $(
+            for v in [<$s>::MIN, <$s>::MIN + 1, -1, 0, 1, <$s>::MAX - 1, <$s>::MAX] {
+                let expected = naive_mod(v as i128, $p);
+                assert_eq!(Fp::<$p>::from(v).value(), expected, "P = {}, {} {v}", $p, stringify!($s));
+            }
+        )*
+        $(
+            for v in [0, 1, <$u>::MAX - 1, <$u>::MAX] {
+                let expected = (v as u128 % u128::from($p as u32)) as u32;
+                assert_eq!(Fp::<$p>::from(v).value(), expected, "P = {}, {} {v}", $p, stringify!($u));
+            }
+        )*
+    };
+}
+
+#[test]
+fn from_extremes_of_every_integer_type() {
+    check_from_extremes!(2147483647; signed: i8, i16, i32, i64, i128, isize; unsigned: u8, u16, u32, u64, u128, usize);
+    check_from_extremes!(1000000007; signed: i8, i16, i32, i64, i128, isize; unsigned: u8, u16, u32, u64, u128, usize);
+    check_from_extremes!(998244353; signed: i8, i16, i32, i64, i128, isize; unsigned: u8, u16, u32, u64, u128, usize);
+    check_from_extremes!(2; signed: i8, i16, i32, i64, i128, isize; unsigned: u8, u16, u32, u64, u128, usize);
+}
+
 #[test]
 fn fixed_large_primes() {
     fixed_large::<2147483647>();
@@ -253,15 +279,16 @@ fn random<const P: u32>(seed: u64) {
         let u = rng.next() as usize;
         let i = rng.next() as isize;
         let raw = rng.next() as i64;
-        let context = format!("P = {P}, seed = {seed:#x}, case = {case}");
+        let case_label = format!("seed = {seed:#x}, case = {case}, ");
+        let context = format!("P = {P}, {case_label}");
 
-        check_pair::<P>(x, y);
-        check_inverse::<P>(x);
-        check_integer_ops::<P>(x, u, i);
+        check_pair::<P>(x, y, &case_label);
+        check_inverse::<P>(x, &case_label);
+        check_integer_ops::<P>(x, u, i, &case_label);
         assert_eq!(
             Fp::<P>::new(raw).value(),
             naive_mod(raw.into(), P),
-            "{context}, raw = {raw}"
+            "{context}raw = {raw}"
         );
     }
 }
@@ -306,26 +333,39 @@ fn sum_and_product_of_iterators() {
 fn powers<const P: u32>(seed: u64) {
     let mut rng = XorShift(seed);
     assert_eq!(binary_pow_mul(Fp::<P>::ZERO, 0), Fp::ONE);
-    for _ in 0..1000 {
+    for case in 0..1000 {
         let base = Fp::<P>::new(rng.next());
-        assert_eq!(binary_pow_mul(base, 0), Fp::ONE);
+        let context = format!("P = {P}, seed = {seed:#x}, case = {case}, base = {base}");
+        assert_eq!(binary_pow_mul(base, 0), Fp::ONE, "{context}");
 
         // 愚直な繰り返し乗算と比べる
         let mut naive = Fp::ONE;
         let mut table = BinaryPower::new_mul(base);
         for exponent in 0..40 {
-            assert_eq!(binary_pow_mul(base, exponent), naive);
-            assert_eq!(table.pow(exponent), naive);
+            assert_eq!(
+                binary_pow_mul(base, exponent),
+                naive,
+                "{context}, exponent = {exponent}"
+            );
+            assert_eq!(
+                table.pow(exponent),
+                naive,
+                "{context}, exponent = {exponent}"
+            );
             naive *= base;
         }
 
         // 大きな指数で単発と固定底が一致する
         let exponent = rng.next();
-        assert_eq!(table.pow(exponent), binary_pow_mul(base, exponent));
+        assert_eq!(
+            table.pow(exponent),
+            binary_pow_mul(base, exponent),
+            "{context}, exponent = {exponent}"
+        );
 
         // フェルマーの小定理
         if base != Fp::ZERO {
-            assert_eq!(binary_pow_mul(base, u64::from(P - 1)), Fp::ONE);
+            assert_eq!(binary_pow_mul(base, u64::from(P - 1)), Fp::ONE, "{context}");
         }
     }
 }

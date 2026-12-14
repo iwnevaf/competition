@@ -23,6 +23,12 @@ const fn is_prime(p: u32) -> bool {
 ///
 /// `P` は素数かつ `P < 2^31` でなければならず、満たさない `P` で値を作るとコンパイルエラーになる。
 /// 加算・減算・乗算は `O(1)`、逆元と除算は `O(log P)`。`Ord` は代表元の大小で比べる。
+/// `usize`・`isize` とも `+ - * /` と複合代入で演算でき、整数は `Fp::from` で写してから演算する。
+/// 整数リテラルには `2usize` のように型を付ける（`x * 2` は `i32` と推論されコンパイルできない）。
+///
+/// # Panics
+///
+/// 除算（`/`・`/=`）は、除数が 0（整数なら `P` の倍数）のとき panic する。
 ///
 /// ```
 /// use competition::Fp;
@@ -69,7 +75,7 @@ impl<const P: u32> Fp<P> {
     pub const ZERO: Self = Self::from_reduced(0);
 
     /// 乗法単位元 1。
-    pub const ONE: Self = Self::from_reduced(1 % P);
+    pub const ONE: Self = Self::from_reduced(1);
 
     /// `0 <= value < P` の値から作る。
     const fn from_reduced(value: u32) -> Self {
