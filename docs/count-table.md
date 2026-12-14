@@ -1,0 +1,82 @@
+# カウントテーブル
+
+値ごとの出現回数を数える。キーの範囲が `0..m` と分かっているときは配列（`count_table_dense`）、任意の `Ord` なキーのときは疎な表（`CountTable`）を使う。どちらも、出現しないキーの回数は 0 として扱える。[Library Checker の Static Range Count Distinct](https://judge.yosupo.jp/problem/static_range_count_distinct)
+
+## 使い方
+
+```rust
+use competition::{CountTable, CountTableExt, count_table};
+
+// 疎な表。キーは Ord であればよい。
+let table = count_table([5, 1, 5, 3]);
+assert_eq!(table.count(&5), 2);
+assert_eq!(table.count(&4), 0);
+assert_eq!(table.mode(), Some((&5, 2)));
+assert_eq!("listen".chars().count_table(), "silent".chars().count_table());
+
+// 窓の更新のように、足したり引いたりする。
+let mut window = CountTable::new();
+window.add('a');
+window.add_many('b', 2);
+assert!(window.remove(&'b'));
+assert!(!window.remove(&'z'));
+assert_eq!(window.distinct(), 2);
+
+// 値が 0..m と分かっているときは配列。
+let cnt = [0_usize, 2, 2, 1].into_iter().count_table_dense(3);
+assert_eq!(cnt, [1, 1, 2]);
+```
+
+自由関数 `count_table`・`count_table_dense` と、`CountTableExt` の同名のメソッドは同じ実装を呼ぶ。`CountTable` は `collect`・`extend` でも作れ、結果は同じ表になる。キーが `String` のときも、`count("a")` や `remove("a")` のように借用した型で引ける。
+
+## 契約と選択
+
+- **回数 0 のキーは保持しない。** `remove` で 0 になったキーは表から消えるので、`distinct`・`iter`・`==` は回数が 1 以上のキーだけを見る。同じ多重集合は、作り方（`add` と `remove` の順序）によらず `==` になる。
+- `remove` は、回数が 1 以上のキーを 1 減らして `true` を返す。回数 0 のキーには何もせず `false` を返し、パニックしない。窓の更新のように引く対象が必ずある処理では戻り値を無視できる。
+- `add_many(key, 0)` は何もしない。回数と `total` は `usize` に収まる前提とし、溢れたときは `usize` の加算に従う。
+- `mode` は最大回数のキーと回数を返す。同数のときは最小のキーを返すので、出力が決定的になる。表が空なら `None`。
+- `iter` と `into_iter` はキーの昇順で、各キーは 1 回だけ現れる。
+- `count_table_dense(values, size)` は長さ `size` の `Vec` を返す。`size` 以上の値があればパニックする。`add` / `remove` に当たる操作は、返された `Vec` に対して `cnt[v] += 1` と書けるので、専用の型は作らない。
+
+疎な表の裏は `BTreeMap` にした。キーの昇順が決まっていて出力が再現でき、ハッシュ衝突を狙った入力にも左右されないためである。`HashMap` 版は作っていない。`Ord` を満たさないキーは、整数や文字列などに直してから渡す。任意の値を配列で数えたい場合は、座標圧縮で値を `0..k` の順位に直す方法を別の仕様で検討する。
+
+## 計算量
+
+`n` を入力の個数、`d` を異なるキーの種類数とする。キーの比較は定数時間とする。
+
+| 操作 | 疎な表 | 配列 |
+|---|---|---|
+| 構築 | `O(n log d)` | `O(n + size)` |
+| `add`・`remove`・`count` | `O(log d)` | `O(1)`（`Vec` の添字） |
+| `total`・`distinct`・`is_empty` | `O(1)` | — |
+| `mode`・`iter` の全走査 | `O(d)` | — |
+| メモリ | `O(d)` | `O(size)` |
+
+前処理やキャッシュはない。
+
+## 検証
+
+テストは `tests/count_table.rs` にある。
+
+- 固定ケース: 空入力、1 要素、全部同じ、全部異なる、`add_many(_, 0)`、`remove` の `true` / `false`、回数 0 になったキーが `distinct`・`iter`・`==` から消えること、`mode` の同数、`String` のキーを `&str` で引くこと、`size` 超過のパニック。
+- 乱択: 値の範囲が小さい `add` / `add_many` / `remove` の操作列（300 通りのシード）を、`Vec` で持つ愚直な多重集合と各ステップで比較する。配列と疎な表の `count` の一致も確かめる。失敗時には `seed` と `step` が表示される。
+- 大きな入力: `n = 500,000` 個の入力で、疎な表（値の範囲 `0..10^9`）と配列（値の範囲 `0..n`）の構築と、疎な表の全要素の `remove` を、それぞれ 5 秒以内に終えることを確認する。時間上限は余裕を持たせた値で、`cargo test` の既定のビルドと `--release` のどちらでも通る。測定環境（4 コア）では、このテスト全体で既定のビルドが約 1.0 秒、`--release` が約 0.4 秒だった。操作回数は数えていない。
+- 仕様 Issue の `solve` 案 1〜4（最頻値・アナグラム判定・窓の異なる値の個数・同じ値の組の数）も、このテストで動かしている。
+
+## 提出形の検証
+
+Library Checker に出現回数を数えるだけの問題はないので、窓に要素を足し引きする問題 [Static Range Count Distinct](https://judge.yosupo.jp/problem/static_range_count_distinct)（問題 ID `static_range_count_distinct`）で確認する。[提出例](../examples/library_checker_static_range_count_distinct.rs) は Mo のアルゴリズムで区間 `[l, r)` の異なる値の個数を答える。値は最大 `10^9` なので、`count_table()` が返す昇順のキーを使って順位 `0..k` に直し、窓の回数を長さ `k` の配列で持つ。`BTreeMap` の疎な表を窓にすると、Mo の数億回の `add` / `remove` が `log d` 倍になるので使わない。
+
+[Library Checker で検証する](library-checker.md) の手順で上流を取得し、ケースを生成する。
+
+```
+python3 .library-checker/problems/generate.py -p data_structure/static_range_count_distinct
+```
+
+同じ手順の環境変数を指定し、次のテストを実行する。
+
+```
+cargo test --test library_checker -- --ignored --exact static_range_count_distinct
+```
+
+テストは doc コメントを省いた単一ファイルを `rustc --edition=2024 -O` でコンパイルし、各公式入力を 10 秒に制限して実行して、公式チェッカーで出力を確認する。

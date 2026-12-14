@@ -33,6 +33,24 @@ fn kth_root_integer() {
     verify("number_theory", "kth_root_integer", &source);
 }
 
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn static_range_count_distinct() {
+    let library = read_source("src/count_table.rs");
+    let example = read_source("examples/library_checker_static_range_count_distinct.rs");
+    let source: String = library
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("///"))
+        .chain(
+            example
+                .lines()
+                .filter(|&line| line != "use competition::CountTableExt;"),
+        )
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    verify("data_structure", "static_range_count_distinct", &source);
+}
+
 fn read_source(path: &str) -> String {
     fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
 }
