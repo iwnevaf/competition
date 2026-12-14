@@ -40,7 +40,7 @@ cargo test --test library_checker -- --ignored --exact aplusb
 
 ## Pow of Matrix を検証する
 
-[Pow of Matrix](https://judge.yosupo.jp/problem/pow_of_matrix)（問題 ID `pow_of_matrix`）では [提出例](../examples/library_checker_pow_of_matrix.rs) と `binary_power.rs` を用いる。展開時に doc コメントを省き、単体コンパイルした提出コードを1ケース5秒以内で実行する。
+[Pow of Matrix](https://judge.yosupo.jp/problem/pow_of_matrix)（問題 ID `pow_of_matrix`）では [提出例](../examples/library_checker_pow_of_matrix.rs) と `monoid.rs`・`binary_power.rs` を用いる。展開時に doc コメントと `use crate::` の行を省き、単体コンパイルした提出コードを1ケース5秒以内で実行する。
 
 ```bash
 python3 .library-checker/problems/generate.py -p pow_of_matrix
