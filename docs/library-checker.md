@@ -37,3 +37,12 @@ cargo test --test library_checker -- --ignored --exact aplusb
 [テスト](../tests/library_checker.rs)は提出コードを `rustc --edition=2024 -O` で単体コンパイルし、各入力を 10 秒に制限して実行し、実出力を公式チェッカーに渡す。失敗時は問題 ID と、ケースの実行や判定に失敗した場合はケース名を表示する。成功時の件数は、末尾に `--nocapture` を追加すると表示される。入力は `.library-checker/problems/sample/aplusb/in/` にある。
 
 公式ケースが必要なテストは `#[ignore]` を付けているため、通常の `cargo test` では実行しない。
+
+## Pow of Matrix を検証する
+
+[Pow of Matrix](https://judge.yosupo.jp/problem/pow_of_matrix)（問題 ID `pow_of_matrix`）では [提出例](../examples/library_checker_pow_of_matrix.rs) と `binary_power.rs` を用いる。展開時に doc コメントを省き、単体コンパイルした提出コードを1ケース5秒以内で実行する。
+
+```bash
+python3 .library-checker/problems/generate.py -p pow_of_matrix
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --test library_checker -- --ignored --exact pow_of_matrix --nocapture
+```

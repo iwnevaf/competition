@@ -1,5 +1,7 @@
 # 目次
 
+- [繰り返し二乗法](binary-power.md)
+
 - [整数範囲の二分探索](binary-search.md)
 - [座標圧縮](coordinate-compression.md)
 - [カウントテーブル](count-table.md)
