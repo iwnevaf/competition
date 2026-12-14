@@ -18,7 +18,7 @@ assert_eq!(powers.pow(2), 9);
 | `BinaryPower::new(base, monoid)`・`binary_pow(base, exponent, monoid)` | `monoid` の `op` と `identity` |
 | `BinaryPower::new_mul(base)`・`binary_pow_mul(base, exponent)` | `Multiplicative::<T>::new()` を渡した場合と同じ。`T: One + Clone + Mul<Output = T>` |
 
-演算が結合的なら、行列など可換でない演算でも使える。結果は底を左から順に掛けた値 `a · a · … · a` に一致する。`op` は参照を受け取るため、表の値を複製せずに演算でき、値の型に `Clone` は要らない。行列の一辺のように演算が実行時の文脈を必要とする場合は、モノイドの値に持たせる。行列積の提出例は [Pow of Matrix](https://judge.yosupo.jp/problem/pow_of_matrix)。
+演算が結合的なら、行列など可換でない演算でも使える。結果は底を左から順に掛けた値 `a · a · … · a` に一致する。`op` は参照を受け取るため、表の値を複製せずに演算でき、値の型に `Clone` は要らない。行列の一辺のように演算が実行時の文脈を必要とする場合は、モノイドの値に持たせる。`BinaryPower` は二乗した値を保持するため、使い回す間は文脈（法など）を変えない。文脈が変わる場合は新しい `BinaryPower` を作る。底はモノイドの文脈で有効な値を渡す。行列積の提出例は [Pow of Matrix](https://judge.yosupo.jp/problem/pow_of_matrix)。
 
 ## 正しさ
 

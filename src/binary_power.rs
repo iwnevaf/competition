@@ -8,6 +8,10 @@ pub struct BinaryPower<M: Monoid> {
 
 impl<M: Monoid> BinaryPower<M> {
     /// 底 `base` とモノイド `monoid` を保持する。構築時に演算は行わない。
+    ///
+    /// `base` は `monoid` の文脈で有効な値でなければならない。二乗した値を再利用するため、
+    /// このインスタンスを使う間は単位元と演算の結果を決める文脈（法など）を変えてはならない。
+    /// 文脈が変わる場合は新しい `BinaryPower` を作る。
     pub fn new(base: M::Value, monoid: M) -> Self {
         Self {
             squares: vec![base],
