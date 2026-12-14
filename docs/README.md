@@ -7,5 +7,6 @@
 - [座標圧縮](coordinate-compression.md)
 - [カウントテーブル](count-table.md)
 - [累積和](prefix-sums.md)
+- [素数を法とする有限体](prime-field.md)
 - [Union Find](union-find.md)
 - [Library Checker で検証する](library-checker.md)

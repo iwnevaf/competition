@@ -6,6 +6,7 @@ mod coordinate_compression;
 mod count_table;
 mod monoid;
 mod prefix_sums;
+mod prime_field;
 mod union_find;
 
 pub use binary_power::{BinaryPower, binary_pow, binary_pow_mul};
@@ -14,4 +15,5 @@ pub use coordinate_compression::{CoordinateCompression, CoordinateCompressionExt
 pub use count_table::{CountTable, CountTableExt, count_table, count_table_dense};
 pub use monoid::{Monoid, Multiplicative, One};
 pub use prefix_sums::{PrefixSumsExt, prefix_sums};
+pub use prime_field::Fp;
 pub use union_find::UnionFind;
