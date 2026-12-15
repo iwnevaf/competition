@@ -3,6 +3,7 @@
 mod algebra;
 mod binary_power;
 mod binary_search;
+mod chmin_chmax;
 mod coordinate_compression;
 mod count_table;
 mod integer;
@@ -14,6 +15,7 @@ mod union_find;
 pub use algebra::{Additive, Bounded, Commutative, Group, Max, Min, Zero};
 pub use binary_power::{BinaryPower, binary_pow, binary_pow_mul};
 pub use binary_search::{BinarySearchInteger, BinarySearchRangeExt, first_true, last_true};
+pub use chmin_chmax::{ChminChmax, chmax, chmin};
 pub use coordinate_compression::{CoordinateCompression, CoordinateCompressionExt, compress};
 pub use count_table::{CountTable, CountTableExt, count_table, count_table_dense};
 pub use integer::{
