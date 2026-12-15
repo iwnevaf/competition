@@ -1,5 +1,6 @@
 //! 競技プログラミング用のアルゴリズムライブラリ。
 
+mod algebra;
 mod binary_power;
 mod binary_search;
 mod coordinate_compression;
@@ -9,6 +10,7 @@ mod prefix_sums;
 mod prime_field;
 mod union_find;
 
+pub use algebra::{Additive, Bounded, Commutative, Group, Max, Min, Zero};
 pub use binary_power::{BinaryPower, binary_pow, binary_pow_mul};
 pub use binary_search::{BinarySearchInteger, BinarySearchRangeExt, first_true, last_true};
 pub use coordinate_compression::{CoordinateCompression, CoordinateCompressionExt, compress};
