@@ -40,8 +40,8 @@ impl<T: PartialOrd> ChminChmax for T {}
 #[macro_export]
 macro_rules! chmin {
     ($target:expr, $value:expr $(,)?) => {{
-        let value = $value;
-        $crate::chmin(&mut $target, value)
+        let __competition_candidate = $value;
+        $crate::chmin(&mut $target, __competition_candidate)
     }};
 }
 
@@ -50,7 +50,7 @@ macro_rules! chmin {
 #[macro_export]
 macro_rules! chmax {
     ($target:expr, $value:expr $(,)?) => {{
-        let value = $value;
-        $crate::chmax(&mut $target, value)
+        let __competition_candidate = $value;
+        $crate::chmax(&mut $target, __competition_candidate)
     }};
 }

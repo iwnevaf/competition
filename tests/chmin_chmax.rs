@@ -111,3 +111,15 @@ fn macros_evaluate_value_then_index_once() {
     assert_eq!(log, [0, 1, 1, 0]);
     assert_eq!(dp, [2, 2]);
 }
+
+#[test]
+fn macros_accept_constant_imported_as_value() {
+    const LIMIT: i32 = 5;
+    use LIMIT as value;
+
+    let mut x = 8;
+    assert!(chmin!(x, value));
+    assert_eq!(x, 5);
+    assert!(chmax!(x, value + 1));
+    assert_eq!(x, 6);
+}
