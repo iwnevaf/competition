@@ -215,27 +215,30 @@ fn integer_right_hand_side_matches_from_integer() {
                 if n != 0 {
                     assert_eq!(x / n, x / q, "{x} / {n}");
                 }
+                // 複合代入 8 通りを、演算子の形と同じ結果になることで確かめる。
                 let mut y = x;
                 y += n;
+                assert_eq!(y, x + n);
+                y -= n;
+                assert_eq!(y, x);
+                y += q;
+                assert_eq!(y, x + q);
                 y -= q;
+                assert_eq!(y, x);
                 y *= n;
-                y *= q.recip_or_one();
-                assert_eq!(y, if n == 0 { Q::zero() } else { x }, "{x} assign {n}");
+                assert_eq!(y, x * n);
+                y = x;
+                y *= q;
+                assert_eq!(y, x * q);
+                if n != 0 {
+                    y = x;
+                    y /= n;
+                    assert_eq!(y, x / n);
+                    y = x;
+                    y /= q;
+                    assert_eq!(y, x / q);
+                }
             }
-        }
-    }
-}
-
-trait RecipOrOne {
-    fn recip_or_one(self) -> Self;
-}
-
-impl RecipOrOne for Q {
-    fn recip_or_one(self) -> Self {
-        if self == Q::zero() {
-            Q::one()
-        } else {
-            self.recip()
         }
     }
 }
@@ -353,7 +356,10 @@ fn multiplication_cross_reduces() {
 fn overflowing_results_panic_in_debug() {
     assert!(catch_unwind(|| Q::from(M) * Q::from(2)).is_err());
     assert!(catch_unwind(|| Q::new(1, M) * Q::new(1, 2)).is_err());
-    // 途中の値 t = M·3 + M·2 があふれる。
+    // a·(d/g)・c·(b/g) は収まり、和 t = M + M だけがあふれる（結果 M/1 は収まる）。
+    assert!(catch_unwind(|| Q::new(M, 2) + Q::new(M, 2)).is_err());
+    assert!(catch_unwind(|| Q::new(M, 2) - Q::new(-M, 2)).is_err());
+    // 積 a·(d/g) = M·3 があふれる。
     assert!(catch_unwind(|| Q::new(M, 2) + Q::new(M, 3)).is_err());
     assert!(catch_unwind(|| Q::new(1, 2) + M).is_err());
 }
@@ -397,6 +403,21 @@ fn other_integer_types() {
     assert_eq!(x, Rational::from(-1));
     assert_eq!(
         Rational::<i8>::new(100, 3).cmp(&Rational::new(99, 3)),
+        Ordering::Greater
+    );
+    assert_eq!(
+        Rational::<i16>::new(i16::MAX, -(i16::MAX - 1)).numer(),
+        -i16::MAX
+    );
+    assert_eq!(
+        Rational::<i16>::new(i16::MAX, i16::MAX - 1)
+            .cmp(&Rational::new(i16::MAX - 1, i16::MAX - 2)),
+        Ordering::Less
+    );
+    assert_eq!(Rational::<i32>::new(6, -4), Rational::new(-3, 2));
+    assert_eq!(
+        Rational::<i32>::new(i32::MAX - 1, i32::MAX)
+            .cmp(&Rational::new(i32::MAX - 2, i32::MAX - 1)),
         Ordering::Greater
     );
     let y = Rational::<i128>::new(i128::MAX, 2) * Rational::new(2, 3);

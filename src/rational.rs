@@ -9,6 +9,15 @@ use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssi
 /// `T` は符号付きのプリミティブ整数型。分子・分母と演算の結果に `T::MIN` が現れる入力は対象外。
 /// 演算の途中の値が `T` に収まらないときの挙動は `T` の演算に従う（debug は panic）。
 /// 収まる条件はメソッドごとに記す。
+///
+/// 生成と四則は `O(log)`（`gcd` を使う）、右辺が `T` の加減算は `O(1)`、
+/// 比較は連分数展開で `O(log min(b, d))`（`b`・`d` は分母）で、どの値でも桁あふれしない。
+/// 表現が一意なので、`Eq`・`Hash` はフィールドの比較になる。
+///
+/// # Panics
+///
+/// 分母が 0 の `new`、0 による `/`・`/=`（右辺が `Rational<T>` でも `T` でも）、0 の `recip`。
+/// release ビルドでも panic する。
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Rational<T> {
     num: T,
@@ -36,7 +45,7 @@ impl<T: Integer + Neg<Output = T>> Rational<T> {
         Self::checked_new(num, den).expect("有理数の分母が 0")
     }
 
-    /// `num / den` を既約にして作る。`den == 0` なら `None`。
+    /// `num / den` を既約にして作る。`den == 0` なら `None`。O(log min(|num|, |den|)) 時間。
     pub fn checked_new(num: T, den: T) -> Option<Self> {
         if den == T::zero() {
             return None;
@@ -55,12 +64,12 @@ impl<T: Integer + Neg<Output = T>> Rational<T> {
         Self::from_reduced(n, T::one())
     }
 
-    /// 既約の分子。
+    /// 既約の分子。O(1) 時間。
     pub fn numer(self) -> T {
         self.num
     }
 
-    /// 既約の分母。常に正。
+    /// 既約の分母。常に正。O(1) 時間。
     pub fn denom(self) -> T {
         self.den
     }
