@@ -1,6 +1,6 @@
 # 有理数
 
-> **一部が未実装。** このページは #59 の仕様である。`Rational<T>` は実装済み（#70）。`LazyRational<T>` と相互の型変換（`From<LazyRational<T>> for Rational<T>` を含む）はまだ実装していない（#71）。#71 の実装 PR でこの表記を外す。
+仕様は #59 で決め、`Rational<T>` を #70、`LazyRational<T>` と相互の型変換を #71 で実装した。
 
 分子・分母を整数で持つ有理数を、四則と大小比較ができる型として提供する。次の二つの型を用意し、相互に変換できるようにする。
 
@@ -263,13 +263,14 @@ Library Checker に対応する問題はないため、問題 ID はない。愚
 - `Rational::from(LazyRational::from(r)) == r`（往復で変わらない）。
 - `LazyRational` で計算して `Rational` に変換した値と、`Rational` で計算した値が、桁あふれしない範囲で一致すること。
 
-### 実装での検証（`Rational<T>`）
+### 実装での検証
 
-[テスト](../tests/rational.rs) と [提出例](../examples/rational_fraction_sum.rs) で確かめる。
+`Rational<T>` は [テスト](../tests/rational.rs) と [提出例](../examples/rational_fraction_sum.rs)、`LazyRational<T>` と相互の型変換は [テスト](../tests/lazy_rational.rs) と [提出例](../examples/lazy_rational_ratio_sort.rs) で確かめる。
 
-- 小さい値の全組み合わせ: 生成・`floor`・`ceil`・`Neg`・`abs`・`recip` は、$|num| \le 30$・$1 \le |den| \le 30$ の分子・分母の組をすべて試す。二項演算と比較は、そこから作った値を重複なく並べ、その全組を試す（同じ値の別の表現は、生成のテストで既約の形にそろうことを確かめているため）。
+- `Rational<T>` の小さい値: 生成・`floor`・`ceil`・`Neg`・`abs`・`recip` は、$|num| \le 30$・$1 \le |den| \le 30$ の分子・分母の組をすべて試す。二項演算と比較は、そこから作った値を重複なく並べ、その全組を試す（同じ値の別の表現は、生成のテストで既約の形にそろうことを確かめているため）。
 - 比較の反復回数は、`%` を数える型 `Counted` で数える。1 回の反復で余りを 2 回求めるので、`%` の回数の半分を反復回数とする。比べる前の生成で呼ぶ `gcd` の `%` は数えない。
-- 提出例は、`cargo run --example rational_fraction_sum` に入力を与えて確かめる。
+- `LazyRational<T>` の小さい値: 生成・`floor`・`ceil`・`Neg`・`abs`・`recip`・`reduce`・`Rational` への変換は、$|num| \le 30$・$1 \le |den| \le 30$ の組をすべて試す。二項演算と比較は、分母が正の組（生成で分母の符号がそろうことは別に確かめている）の全組を試し、結果の分子・分母が公式どおりであることと、値が `i128` の愚直解と等しいことを確かめる。
+- 提出例は、`cargo run --example rational_fraction_sum`・`cargo run --example lazy_rational_ratio_sort` に入力を与えて確かめる。
 
 ### 実行時間
 
