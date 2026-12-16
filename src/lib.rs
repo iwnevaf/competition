@@ -10,6 +10,7 @@ mod integer;
 mod monoid;
 mod prefix_sums;
 mod prime_field;
+mod rational;
 mod union_find;
 
 pub use algebra::{Additive, Bounded, Commutative, Group, Max, Min, Zero};
@@ -24,4 +25,5 @@ pub use integer::{
 pub use monoid::{Monoid, Multiplicative, One};
 pub use prefix_sums::{PrefixSumsExt, prefix_sums};
 pub use prime_field::Fp;
+pub use rational::Rational;
 pub use union_find::UnionFind;
