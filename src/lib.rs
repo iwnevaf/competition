@@ -25,5 +25,5 @@ pub use integer::{
 pub use monoid::{Monoid, Multiplicative, One};
 pub use prefix_sums::{PrefixSumsExt, prefix_sums};
 pub use prime_field::Fp;
-pub use rational::Rational;
+pub use rational::{LazyRational, Rational};
 pub use union_find::UnionFind;
