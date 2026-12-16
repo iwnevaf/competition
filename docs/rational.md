@@ -15,7 +15,7 @@
 type Q = Rational<i64>;
 type L = LazyRational<i64>;
 
-// 例 1: Σ 1/a_i を既約分数で出力する
+// 例 1: Σ 1/a_i を既約分数で出力する（a_i ≤ 40 なので、分母 lcm(a_i) ≤ lcm(1..40) ≈ 5.3·10^15 が i64 に収まる）
 let s: Q = a.iter().map(|&x| Q::new(1, x)).sum();
 println!("{} {}", s.numer(), s.denom());
 
@@ -67,8 +67,10 @@ impl<T: Integer + Neg<Output = T>> Rational<T> {
 実装するトレイト:
 
 - `Add`・`Sub`・`Mul`・`Div`（右辺が `Rational<T>` のときと `T` のとき）、`Neg`、各複合代入。
-- `PartialEq`・`Eq`・`Hash`（表現が一意なので、フィールドの比較で値の比較になる）、`PartialOrd`・`Ord`。
-- `Display`・`Debug`（どちらも `"n/d"`。整数でも `"n/1"`）、`Default`（0）、`Sum`・`Product`（空なら 0・1）。
+- `Clone`・`Copy`（`T: Copy` なので derive する）。
+- `PartialEq`・`Eq`・`Hash`（表現が一意なので、フィールドの比較で値の比較になる。derive する）、`Ord`・`PartialOrd`（`partial_cmp` は `Some(self.cmp(other))`）。
+- `Display`・`Debug`（どちらも `"n/d"`。整数でも `"n/1"`）、`Default`（0/1。derive すると 0/0 になるので手で実装する）。
+- `Sum`・`Product`（空なら 0・1）。値の `Sum<Self>` と参照の `Sum<&'a Self>`（`Product` も同じ）を実装し、`a.iter().sum()` とも書けるようにする。
 - `From<T>`、`From<LazyRational<T>>`。
 - `Zero`・`One`。これで `Additive<Rational<T>>`（`Group` にもなる）と `Multiplicative<Rational<T>>` が使える。`Bounded` は実装しないので、`Min`・`Max` のモノイドは使えない。
 
@@ -105,9 +107,11 @@ impl<T: Integer + Neg<Output = T>> LazyRational<T> {
 実装するトレイト:
 
 - `Add`・`Sub`・`Mul`・`Div`（右辺が `LazyRational<T>` のときと `T` のとき）、`Neg`、各複合代入。
-- `PartialEq`・`Eq`、`PartialOrd`・`Ord`（交差積で比べる。`2/4 == 1/2`）。
+- `Clone`・`Copy`（`T: Copy` なので derive する）。
+- `PartialEq`・`Eq`、`Ord`・`PartialOrd`（交差積で比べる。`2/4 == 1/2`。フィールドの比較になる derive はしない。`partial_cmp` は `Some(self.cmp(other))`）。
 - `Hash` は**実装しない**。約分していない値は同じ数でも表現が違うので、`Eq` と矛盾しない `Hash` を `O(1)` では作れない。キーにするときは `Rational<T>` に変換する。
-- `Display`・`Debug`（どちらも保持している `"n/d"`。約分しない）、`Default`（0/1）、`Sum`・`Product`（空なら 0/1・1/1）。
+- `Display`・`Debug`（どちらも保持している `"n/d"`。約分しない）、`Default`（0/1。手で実装する）。
+- `Sum`・`Product`（空なら 0/1・1/1）。`Rational` と同じく、値と参照の両方を実装する。
 - `From<T>`、`From<Rational<T>>`。
 - `Zero`・`One`（`Additive`・`Multiplicative` で使える。法則は `Eq` の意味で成り立つ）。
 
@@ -138,15 +142,16 @@ impl<T: Integer + Neg<Output = T>> LazyRational<T> {
   この右辺はすでに既約なので、**結果の分子・分母が `T` に収まれば、途中でも桁あふれしない**。除算は逆数との乗算として扱い、符号を分母から分子へ移す。
 - **加減算:** Knuth の方法を使う。$g = \gcd(b, d)$、$t = a\,(d/g) + c\,(b/g)$、$g' = \gcd(t, g)$ として
   $$\frac{a}{b} + \frac{c}{d} = \frac{t/g'}{(b/g)\,(d/g')}$$
-  この右辺は既約である。途中の値 $a\,(d/g)$・$c\,(b/g)$・$t$・$(b/g)\,d$ が `T` に収まることを条件とする。結果より最大で $g'$ 倍大きい途中の値がある。
-- **右辺が `T` のとき:** $\frac{a}{b} + n = \frac{a + n b}{b}$ は既約のままなので、`gcd` を使わない。乗除算は `Rational::from_integer(n)` との演算と同じ値を返す。
-- **比較:** 連分数展開で比べ、**どの値でも桁あふれしない**。整数部 $\lfloor a/b \rfloor$・$\lfloor c/d \rfloor$ を比べて異なれば、その順序で決まる。等しければ余り $r_1 \in [0, b)$・$r_2 \in [0, d)$ を `%` で求める（`q * b` は桁あふれしうるので使わない）。どちらかが 0 なら、それで決まる。どちらも正なら、$b/r_1$ と $d/r_2$ を比べた結果の逆を返す。反復回数は互除法と同じく `O(log min(b, d))`。
+  この右辺は既約である。途中の値 $a\,(d/g)$・$c\,(b/g)$・$t$ と、結果の分母 $(b/g)\,(d/g')$ が `T` に収まることを条件とする（$g' \mid g \mid d$ なので $d/g'$ は整数）。$t$ は結果の分子の $g'$ 倍である。$a\,(d/g)$・$c\,(b/g)$ は、打ち消し合うと結果よりずっと大きくなりうる（例: $\frac{10^{18}}{1} + \frac{1 - 10^{18}}{1} = 1$）。
+- **右辺が `T` のとき:** $\frac{a}{b} \pm n = \frac{a \pm n b}{b}$ は既約のままなので、`gcd` を使わない。$n b$ と $a \pm n b$ が `T` に収まることを条件とする。乗除算は `Rational::from_integer(n)` との演算と同じ値を返し、条件も同じ（結果が収まれば途中でもあふれない）。
+- **比較:** 連分数展開で比べ、**どの値でも桁あふれしない**。整数部 $\lfloor a/b \rfloor$・$\lfloor c/d \rfloor$ を比べて異なれば、その順序で決まる。整数部は `floor_div(a, b)` で求める。等しければ余り $r_1 \in [0, b)$・$r_2 \in [0, d)$ を求める。Rust の `%` は被除数と同じ符号を返すので、`r = a % b` が負なら `r + b` とする（$b > 0$ なので桁あふれしない）。`a - q * b` は `q * b` が桁あふれしうるので使わない。どちらかが 0 なら、それで決まる。どちらも正なら、$b/r_1$ と $d/r_2$ を比べた結果の逆を返す。反復回数は互除法と同じく `O(log min(b, d))`。
 
 ### `LazyRational<T>`
 
 - **正規化:** 分母の符号だけを常に直す（`new`、負の値での除算、`recip`）。約分は `reduce` と `Rational` への変換のときだけ行う。
 - **四則:** 公式どおりに `O(1)` で計算する。
   $$\frac{a}{b} \pm \frac{c}{d} = \frac{a d \pm c b}{b d},\qquad \frac{a}{b}\cdot\frac{c}{d} = \frac{a c}{b d},\qquad \frac{a}{b} \div \frac{c}{d} = \frac{a d}{b c}$$
+  右辺が `T` のときは $\frac{a}{b} \pm n = \frac{a \pm n b}{b}$、$\frac{a}{b} \cdot n = \frac{a n}{b}$、$\frac{a}{b} \div n = \frac{a}{b n}$（$n < 0$ なら符号を直す）とする。
   途中の値と結果の分子・分母が `T` に収まることを条件とする。約分した結果が収まっても、途中で桁あふれすることがある。演算を重ねると分母が積で増える（$k$ 個の和では最大で各分母の積）ので、必要なら途中で `reduce` するか、`Rational` を使う。`Sum`・`Product` も同じ。
 - **比較（`Eq`・`Ord`）:** $a d$ と $c b$ を比べる（分母が正なので場合分けは不要）。$|a|\,d$ と $|c|\,b$ が `T` に収まれば、正しい結果を返す。入力の分子・分母の絶対値が $10^9$ 以下なら `i64`、$10^{18}$ 以下なら `i128` で足りる。
 - **`reduce`:** 分子・分母を `gcd` で割る。`O(log min(|num|, den))`。
@@ -173,7 +178,8 @@ impl<T: Integer + Neg<Output = T>> LazyRational<T> {
 | 右辺が `T` の加減算 | `O(1)` | `O(1)` |
 | 比較 | `O(log min(b, d))` | `O(1)` |
 | `floor`・`ceil`・`abs`・`Neg` | `O(1)` | `O(1)` |
-| 相互の変換 | `O(1)`（→ Lazy） | `O(log)`（→ Rational） |
+
+相互の型変換は、`Rational` → `LazyRational` が `O(1)`、`LazyRational` → `Rational` が `O(log)`（[相互の型変換](#相互の型変換)）。
 
 `n` 個のソートは、`Rational` で `O(n log n · log V)`、`LazyRational` で `O(n log n)`（`V` は分母の最大値）。
 
@@ -182,7 +188,7 @@ impl<T: Integer + Neg<Output = T>> LazyRational<T> {
 ヘルパーを足すかどうかを、抽象版だけで書いた `solve` と、型を使わずに書いた `solve` で比べる。
 
 ```rust
-// 例 1: Σ 1/a_i（a_i ≤ 10^3、n ≤ 10）
+// 例 1: Σ 1/a_i（a_i ≤ 40。分母は lcm(1..40) ≈ 5.3·10^15 以下で、途中の値も i64 に収まる）
 // 型を使わない場合
 let (mut p, mut q) = (0i64, 1i64);
 for &x in &a {
@@ -195,12 +201,6 @@ for &x in &a {
 // 抽象版
 let s: Q = a.iter().map(|&x| Q::new(1, x)).sum();
 
-// 例 3: 比の降順ソート（v, w ≤ 10^9）
-// 型を使わない場合（交差積の向きと型を書き間違えやすい）
-items.sort_by(|&(v1, w1), &(v2, w2)| (v2 * w1).cmp(&(v1 * w2)));
-// 抽象版
-items.sort_by_key(|&(v, w)| Reverse(L::new(v, w)));
-
 // 例 2: 向きの種類数
 // 型を使わない場合（符号の正規化を忘れやすい）
 let slopes: HashSet<(i64, i64)> = pts.iter().map(|&(x, y)| {
@@ -210,6 +210,12 @@ let slopes: HashSet<(i64, i64)> = pts.iter().map(|&(x, y)| {
 }).collect();
 // 抽象版
 let slopes: HashSet<Q> = pts.iter().map(|&(x, y)| Q::new(y, x)).collect();
+
+// 例 3: 比の降順ソート（v, w ≤ 10^9）
+// 型を使わない場合（交差積の向きと型を書き間違えやすい）
+items.sort_by(|&(v1, w1), &(v2, w2)| (v2 * w1).cmp(&(v1 * w2)));
+// 抽象版
+items.sort_by_key(|&(v, w)| Reverse(L::new(v, w)));
 ```
 
 - 抽象版は、約分の忘れ・分母の符号の正規化・交差積の向きという書き間違えやすい箇所をなくす。これが型を採る理由である。
@@ -241,7 +247,8 @@ Library Checker に対応する問題はないため、問題 ID はない。愚
 - **約分で変わる値の等しさ:** `new(2, 4) == new(1, 2)`、`new(-6, -4) == new(3, 2)`、ハッシュ値も等しいこと。各演算の結果が既約で分母が正であること（`gcd(numer, denom) == 1`）。
 - **大小比較での桁あふれ:** 交差積では `i64` からあふれる組み合わせを正しく比べること。例: $M = 2^{63} - 1$ として $\frac{M-1}{M}$ と $\frac{M-2}{M-1}$、$\frac{M}{M-1}$ と $\frac{M-1}{M-2}$、整数部の等しい大きな値どうし、負の値どうし。
 - **乗算の上限:** 交差約分しなければ途中であふれ、結果は `i64` に収まる入力（例: $\frac{M}{2} \cdot \frac{2}{M}$）が正しく計算されること。結果が収まらない入力は debug で panic すること（`cfg(debug_assertions)` のときだけ検証）。
-- **比較の計算量:** 隣り合う Fibonacci 数の比どうしで、反復回数が `1.45 · log₂(min(b, d)) + 2` 以下であること（`integer` と同じく、演算を数える型で数える）。
+- **加減算の上限:** 素朴な $b d$ ではあふれ、Knuth の方法では収まる入力が正しく計算されること（例: $\frac{1}{M-1} + \frac{1}{M-1}$、$\frac{1}{M-1} - \frac{1}{M-1}$）。途中の値 $t$ があふれる入力は debug で panic すること（`cfg(debug_assertions)` のときだけ検証）。右辺が `T` の加減算で、$n b$ が収まる上限ちょうどの入力が正しく計算されること。
+- **比較の計算量:** 隣り合う Fibonacci 数の比どうしで、反復回数が `1.45 · log₂(min(b, d)) + 2` 以下であること。反復 1 回は、整数部どうしを 1 度比べることとする。数え方（演算を数える型を使う、テスト用の内部関数で数えるなど）は実装 PR で決める。
 
 ### `LazyRational<T>`
 
