@@ -10,6 +10,7 @@
 - [カウントテーブル](count-table.md)
 - [累積和](prefix-sums.md)
 - [整数の補助（GCD・LCM・除算）](integer.md)
+- [有理数](rational.md)
 - [素数を法とする有限体](prime-field.md)
 - [Union Find](union-find.md)
 - [Library Checker で検証する](library-checker.md)
