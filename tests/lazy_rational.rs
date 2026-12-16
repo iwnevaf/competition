@@ -140,9 +140,15 @@ fn small_values_match_brute_force() {
             assert_eq!(parts(-x), (-i128::from(n), i128::from(d)));
             assert_eq!(parts(x.abs()), (i128::from(n.abs()), i128::from(d)));
             if num != 0 {
+                // 公式どおり d/n（n < 0 なら符号を分子へ移す）で、値も逆数であること。
                 let r = x.recip();
-                assert!(r.denom() > 0);
-                assert!(same_value(parts(r), (d.into(), n.into())));
+                let expected = if n > 0 { (d, n) } else { (-d, -n) };
+                assert_eq!(
+                    parts(r),
+                    (expected.0.into(), expected.1.into()),
+                    "recip {x}"
+                );
+                assert!(same_value(parts(r * x), (1, 1)));
             }
             let reduced = x.reduce();
             assert!(reduced.denom() > 0);
@@ -164,9 +170,15 @@ fn small_values_match_brute_force() {
             assert_eq!(parts(x - y), (a * d - c * b, b * d), "- {context}");
             assert_eq!(parts(x * y), (a * c, b * d), "* {context}");
             if c != 0 {
+                // 公式どおり (a·d)/(b·c)（c < 0 なら符号を分子へ移す）で、値も愚直解と等しいこと。
                 let quotient = x / y;
-                assert!(quotient.denom() > 0, "/ {context}");
-                assert!(same_value(parts(quotient), (a * d, b * c)), "/ {context}");
+                let expected = if c > 0 {
+                    (a * d, b * c)
+                } else {
+                    (-(a * d), -(b * c))
+                };
+                assert_eq!(parts(quotient), expected, "/ {context}");
+                assert!(same_value(parts(quotient * y), (a, b)), "/ {context}");
             }
             let order = x.cmp(&y);
             assert_eq!(order, brute_cmp((a, b), (c, d)), "cmp {context}");
@@ -191,7 +203,17 @@ fn integer_right_hand_side_matches_from_integer() {
                 assert_eq!(x * n, x * q, "{x} * {n}");
                 if n != 0 {
                     assert_eq!(x / n, x / q, "{x} / {n}");
-                    assert!((x / n).denom() > 0);
+                    // 公式どおり a/(b·n)（n < 0 なら符号を分子へ移す）。
+                    let expected = if n > 0 {
+                        (num, den * n)
+                    } else {
+                        (-num, -(den * n))
+                    };
+                    assert_eq!(
+                        parts(x / n),
+                        (expected.0.into(), expected.1.into()),
+                        "{x} / {n}"
+                    );
                 }
 
                 // 複合代入 8 通りを、演算子の形と同じ結果になることで確かめる。
@@ -295,9 +317,14 @@ fn random_values_match_rational() {
 #[cfg(debug_assertions)]
 #[test]
 fn overflowing_results_panic_in_debug() {
-    // 約分した結果 (2/M) は収まるが、途中の値 M·M があふれる。
+    // 分子の和 1·M + 1·M があふれる（約分した結果 2/M は収まる）。
     assert!(catch_unwind(|| L::new(1, M) + L::new(1, M)).is_err());
+    // 分子は 0 で収まり、分母の積 M·M だけがあふれる（結果 0 は収まる）。
+    assert!(catch_unwind(|| L::new(1, M) - L::new(1, M)).is_err());
+    assert!(catch_unwind(|| L::new(0, M) + L::new(0, M)).is_err());
+    // 分子の積 M·2 があふれる（約分した結果 1 は収まる）。
     assert!(catch_unwind(|| L::new(M, 2) * L::new(2, M)).is_err());
+    // n·b = M·2 があふれる。
     assert!(catch_unwind(|| L::new(1, 2) + M).is_err());
     // 比較の交差積があふれる。
     assert!(catch_unwind(|| L::new(M, 2).cmp(&L::new(M - 1, 3))).is_err());
@@ -324,36 +351,44 @@ fn conversions_between_types() {
 }
 
 /// LazyRational で計算して Rational に変換した値と、Rational で計算した値が一致すること。
+/// 約分せずに演算を重ねる場合と、毎回 `reduce` する場合の両方を試す。
+/// 分子・分母が 30 以下で 4 回なので、約分しなくても分子の絶対値は 4·30^4、分母は 30^4 以下で、i64 に収まる。
 #[test]
 fn lazy_computation_matches_rational_computation() {
     let mut rng = XorShift(0x0bad_c0de_1234_5678);
     for _ in 0..2_000 {
         let mut lazy = L::zero();
+        let mut reduced = L::zero();
         let mut exact = Q::zero();
         for _ in 0..4 {
             let (a, b) = (rng.signed(30), rng.positive(30));
             match rng.next() % 4 {
                 0 => {
                     lazy += L::new(a, b);
+                    reduced += L::new(a, b);
                     exact += Q::new(a, b);
                 }
                 1 => {
                     lazy -= L::new(a, b);
+                    reduced -= L::new(a, b);
                     exact -= Q::new(a, b);
                 }
                 2 => {
                     lazy *= L::new(a, b);
+                    reduced *= L::new(a, b);
                     exact *= Q::new(a, b);
                 }
                 _ if a != 0 => {
                     lazy /= L::new(a, b);
+                    reduced /= L::new(a, b);
                     exact /= Q::new(a, b);
                 }
                 _ => {}
             }
-            lazy = lazy.reduce();
+            reduced = reduced.reduce();
         }
-        assert_eq!(Q::from(lazy), exact);
+        assert_eq!(Q::from(lazy), exact, "{lazy}");
+        assert_eq!(Q::from(reduced), exact, "{reduced}");
     }
     let values = [L::new(1, 2), L::new(1, 3), L::new(1, 6)];
     assert_eq!(Q::from(values.iter().sum::<L>()), Q::one());
@@ -403,7 +438,7 @@ fn other_integer_types() {
 
 /// n = 2·10^5 個の `LazyRational<i64>`（分子・分母の絶対値 ≤ 10^9）のソート。
 /// 上限は release ビルドで 1 秒（`cargo test --release`）。dev プロファイルでは 10 秒とする。
-/// 記録: Linux x86_64 のクラウド環境（4 コア）、rustc 1.97.0 で、release 約 0.01 秒。
+/// 記録: Linux x86_64 のクラウド環境（4 コア）、rustc 1.97.0 で、release 約 0.008 秒。
 #[test]
 fn sorting_many_values_finishes_within_the_time_limit() {
     const N: usize = 200_000;
