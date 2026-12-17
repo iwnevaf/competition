@@ -15,5 +15,4 @@
 - [Union Find](union-find.md)
 - [グラフ表現（隣接リスト）](graph.md)
 - [幅優先探索（BFS）・0-1 BFS](bfs.md)
-- [深さ優先探索（DFS）](dfs.md)
 - [Library Checker で検証する](library-checker.md)
