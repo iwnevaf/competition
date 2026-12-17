@@ -6,6 +6,7 @@ mod binary_search;
 mod chmin_chmax;
 mod coordinate_compression;
 mod count_table;
+mod graph;
 mod integer;
 mod monoid;
 mod prefix_sums;
@@ -19,6 +20,7 @@ pub use binary_search::{BinarySearchInteger, BinarySearchRangeExt, first_true, l
 pub use chmin_chmax::{ChminChmax, chmax, chmin};
 pub use coordinate_compression::{CoordinateCompression, CoordinateCompressionExt, compress};
 pub use count_table::{CountTable, CountTableExt, count_table, count_table_dense};
+pub use graph::{Edge, Graph, IntoEdge};
 pub use integer::{
     Integer, IntegerExt, IntegerIteratorExt, ceil_div, floor_div, gcd, gcd_all, lcm, lcm_all,
 };
