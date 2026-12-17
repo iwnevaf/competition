@@ -15,3 +15,4 @@
 - [Union Find](union-find.md)
 - [グラフ表現（隣接リスト）](graph.md)
 - [Library Checker で検証する](library-checker.md)
+- [自作の例題で検証する](self-made-problems.md)
