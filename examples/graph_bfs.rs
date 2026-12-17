@@ -41,3 +41,8 @@ fn distances_include_source_and_unreachable_vertices() {
         [0, 1, 2, -1, -1, 3]
     );
 }
+
+#[test]
+fn finds_the_shorter_of_two_paths() {
+    assert_eq!(solve("5 5\n1 2\n1 3\n3 4\n4 5\n2 5\n"), [0, 1, 1, 2, 2]);
+}

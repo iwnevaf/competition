@@ -11,7 +11,8 @@ pub struct Edge<W> {
 
 /// 頂点が `0..n` の、構築後に辺を変更できないグラフ。
 ///
-/// 重みなしでは `W = ()`。辺数を `m` として、メモリ使用量は `O(n + m)`。
+/// 重みなしでは `W = ()`。辺数を `m` として、重みが別途確保する領域を除く
+/// メモリ使用量は `O(n + m)`。
 #[derive(Clone, Debug)]
 pub struct Graph<W = ()> {
     start: Vec<usize>,
@@ -53,7 +54,8 @@ impl<W: Clone> IntoEdge<W> for &(usize, usize, W) {
 impl<W> Graph<W> {
     /// `n` 頂点の有向グラフを作る。入力の各辺を始点から終点への 1 要素として持つ。
     ///
-    /// 端点が `n` 以上ならパニックする。辺数を `m` として時間計算量は `O(n + m)`。
+    /// 端点が `n` 以上ならパニックする。参照からの重みの複製を含む辺の変換が
+    /// 1 本あたり定数時間なら、辺数を `m` として時間計算量は `O(n + m)`。
     pub fn directed(n: usize, edges: impl IntoIterator<Item = impl IntoEdge<W>>) -> Self {
         Self::build(n, edges, |u, v, w| [(u, v, w)])
     }
@@ -61,7 +63,8 @@ impl<W> Graph<W> {
     /// `n` 頂点の無向グラフを作る。重みを複製して両方向に同じ添字の辺を持つ。
     /// 自己ループは同じ頂点に 2 要素続けて現れる。
     ///
-    /// 端点が `n` 以上ならパニックする。辺数を `m` として時間計算量は `O(n + m)`。
+    /// 端点が `n` 以上ならパニックする。辺の変換と重みの複製が
+    /// 1 本あたり定数時間なら、辺数を `m` として時間計算量は `O(n + m)`。
     pub fn undirected(n: usize, edges: impl IntoIterator<Item = impl IntoEdge<W>>) -> Self
     where
         W: Clone,

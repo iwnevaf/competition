@@ -1,6 +1,6 @@
 use competition::{Edge, Graph, IntoEdge};
 use std::fmt::Debug;
-use std::panic::catch_unwind;
+use std::panic::{catch_unwind, resume_unwind};
 use std::time::{Duration, Instant};
 
 fn check<W: Clone + Debug + Eq>(
@@ -134,8 +134,20 @@ fn random_graphs_match_adjacency_lists() {
                 let edges: Vec<_> = (0..m)
                     .map(|_| (next() as usize % n, next() as usize % n, next()))
                     .collect();
-                check(&Graph::directed(n, &edges), n, &edges, false);
-                check(&Graph::undirected(n, &edges), n, &edges, true);
+                for undirected in [false, true] {
+                    let result = catch_unwind(|| {
+                        let graph = if undirected {
+                            Graph::undirected(n, &edges)
+                        } else {
+                            Graph::directed(n, &edges)
+                        };
+                        check(&graph, n, &edges, undirected);
+                    });
+                    if let Err(payload) = result {
+                        eprintln!("n={n}, edges={edges:?}, undirected={undirected}");
+                        resume_unwind(payload);
+                    }
+                }
             }
         }
     }
