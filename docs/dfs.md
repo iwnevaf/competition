@@ -241,7 +241,7 @@ for r in 0..n {
 
 ## 自作の例題
 
-`tree_diameter` のほかに、代表的な使い方ごとに例題を作り、[自作の例題で検証する](self-made-problems.md)の手順で確かめる。頂点は 0 始まり。グラフの種類 `t` は 0 が無向、1 が有向。共通の制約は $1 \le N \le 5\cdot 10^5$、$0 \le M \le 5\cdot 10^5$、頂点番号は $0$ 以上 $N$ 未満。木の例題以外は自己ループと並行辺を含んでよい。期待出力はライブラリと独立に書いた愚直解（再帰の DFS）で求めた。表の入力・出力の `/` は改行を表し、辺は 1 本ずつ別の行に書く。
+`tree_diameter` のほかに、代表的な使い方ごとに例題を作り、[自作の例題で検証する](self-made-problems.md)の手順で確かめる。頂点は 0 始まり。グラフの種類 `t` は 0 が無向、1 が有向。共通の制約は $1 \le N \le 5\cdot 10^5$、$0 \le M \le 5\cdot 10^5$、頂点番号は $0$ 以上 $N$ 未満。木の例題以外は自己ループと並行辺を含んでよい。期待出力はライブラリと独立に書いた愚直解（再帰の DFS）で求めた。表の入力・出力の `/` は改行を表し、辺は 1 本ずつ別の行に書く。`solve` の `join(" ")` は、要素を文字列にして空白でつなぐ処理の略記（`Iterator` には標準にない）。
 
 ### `dfs_order`: 訪問順そのもの
 
@@ -344,7 +344,7 @@ println!("{}", f(&t.depth));
 
 ## 検証条件
 
-Library Checker の [Tree Diameter](https://judge.yosupo.jp/problem/tree_diameter)（問題 ID `tree_diameter`）で、提出形の入力から出力までを確かめる（擬似 `solve` の例 5）。`n = 5·10^5` のパス状の木を含むので、反復の実装で深さに依存しないことも確かめられる。ほかに `graph/`・`tree/` の問題を確認したが、DFS だけで解けて出力が DFS の結果に直接対応する問題はなかった（`cycle_detection_undirected` は後退辺の検出、`vertex_add_subtree_sum` は Fenwick 木が必要で、範囲外）。
+Library Checker の [Tree Diameter](https://judge.yosupo.jp/problem/tree_diameter)（問題 ID `tree_diameter`）で、提出形の入力から出力までを確かめる（擬似 `solve` の例 5）。`n = 5·10^5` のパス状の木を含むので、反復の実装で深さに依存しないことも確かめられる。上流の生成スクリプトの解答例は再帰で書かれているため、ケースの生成時は `ulimit -s unlimited` でスタックを広げる（広げないと `line_00` で SIGSEGV になる）。ほかに `graph/`・`tree/` の問題を確認したが、DFS だけで解けて出力が DFS の結果に直接対応する問題はなかった（`cycle_detection_undirected` は後退辺の検出、`vertex_add_subtree_sum` は Fenwick 木が必要で、範囲外）。
 
 提出形は、`tree_diameter` に加えて上の「自作の例題」でも確かめる。ライブラリの単体テストでは次の愚直解と比べる。
 
