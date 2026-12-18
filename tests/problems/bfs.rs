@@ -20,6 +20,28 @@ enum Problem {
     MultiSource,
     ShortestPath,
     ZeroOne,
+    Target,
+    ZeroOneTarget,
+}
+
+impl Problem {
+    fn directed_target(self) -> bool {
+        matches!(self, Self::Target | Self::ZeroOneTarget)
+    }
+
+    fn weighted(self) -> bool {
+        matches!(self, Self::ZeroOne | Self::ZeroOneTarget)
+    }
+}
+
+#[test]
+fn bfs_target() {
+    verify("bfs_target", Problem::Target);
+}
+
+#[test]
+fn zero_one_bfs_target() {
+    verify("zero_one_bfs_target", Problem::ZeroOneTarget);
 }
 
 #[test]
@@ -94,13 +116,13 @@ impl Case {
                 }
                 input.push('\n');
             }
-            Problem::ShortestPath => {
+            Problem::ShortestPath | Problem::Target | Problem::ZeroOneTarget => {
                 writeln!(input, "{} {}", self.sources[0], self.target).unwrap()
             }
             _ => writeln!(input, "{} {}", self.directed as u8, self.sources[0]).unwrap(),
         }
         for &(u, v, w) in &self.edges {
-            if problem == Problem::ZeroOne {
+            if problem.weighted() || problem.directed_target() {
                 writeln!(input, "{u} {v} {w}").unwrap();
             } else {
                 writeln!(input, "{u} {v}").unwrap();
@@ -126,7 +148,7 @@ impl Case {
             }
             let reference = if large {
                 dijkstra
-            } else if problem == Problem::ZeroOne {
+            } else if problem.weighted() {
                 bellman_ford
             } else {
                 floyd_warshall
@@ -139,6 +161,11 @@ impl Case {
                     self.target,
                     dist[self.target],
                     &output,
+                );
+            } else if problem.directed_target() {
+                assert_eq!(
+                    output.trim(),
+                    dist[self.target].map_or(-1, |d| d as i64).to_string()
                 );
             } else {
                 let mut actual = output.split_whitespace().map(|s| s.parse::<i64>().unwrap());
@@ -170,8 +197,8 @@ fn verify(id: &str, problem: Problem) {
     let mut rng = Rng(0x704f_9472_a385_f332);
     for n in 1..=8 {
         for m in 0..=20 {
-            let directed =
-                matches!(problem, Problem::Distance | Problem::ZeroOne) && rng.next(2) == 1;
+            let directed = problem.directed_target()
+                || (matches!(problem, Problem::Distance | Problem::ZeroOne) && rng.next(2) == 1);
             let k = if problem == Problem::MultiSource {
                 rng.next(4)
             } else {
@@ -189,7 +216,7 @@ fn verify(id: &str, problem: Problem) {
     }
     const N: usize = 500_000;
     let mut edges = rng.edges(N, N);
-    if problem != Problem::ZeroOne {
+    if !problem.weighted() {
         for edge in &mut edges {
             edge.2 = 1;
         }
@@ -202,13 +229,13 @@ fn verify(id: &str, problem: Problem) {
     Case {
         n: N,
         edges,
-        directed: false,
+        directed: problem.directed_target(),
         sources,
         target: N - 1,
     }
     .check(&submission, problem);
 
-    let weights: &[Option<u8>] = if problem == Problem::ZeroOne {
+    let weights: &[Option<u8>] = if problem.weighted() {
         &[Some(0), Some(1), None]
     } else {
         &[Some(1)]
@@ -220,7 +247,7 @@ fn verify(id: &str, problem: Problem) {
         Case {
             n: N,
             edges,
-            directed: problem == Problem::ZeroOne,
+            directed: problem.directed_target() || problem.weighted(),
             sources: vec![0],
             target: N - 1,
         }

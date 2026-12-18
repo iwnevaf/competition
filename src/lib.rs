@@ -19,7 +19,10 @@ mod union_find;
 pub use algebra::{Additive, Bounded, Commutative, Group, Max, Min, Zero};
 pub use binary_power::{BinaryPower, binary_pow, binary_pow_mul};
 pub use binary_search::{BinarySearchInteger, BinarySearchRangeExt, first_true, last_true};
-pub use breadth_first_search::{Bfs, bfs, zero_one_bfs};
+pub use breadth_first_search::{
+    Bfs, BfsGoal, bfs, bfs_distance, bfs_distances, bfs_to, zero_one_bfs, zero_one_bfs_distance,
+    zero_one_bfs_distances, zero_one_bfs_to,
+};
 pub use chmin_chmax::{ChminChmax, chmax, chmin};
 pub use coordinate_compression::{CoordinateCompression, CoordinateCompressionExt, compress};
 pub use count_table::{CountTable, CountTableExt, count_table, count_table_dense};
