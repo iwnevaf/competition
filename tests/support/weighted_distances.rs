@@ -9,9 +9,9 @@ impl Rng {
     }
 }
 
-pub fn bellman_ford(
+pub fn bellman_ford<W: Copy + Into<u128>>(
     n: usize,
-    edges: &[(usize, usize, u8)],
+    edges: &[(usize, usize, W)],
     directed: bool,
     sources: &[usize],
 ) -> Vec<Option<u128>> {
@@ -20,11 +20,23 @@ pub fn bellman_ford(
         d[s] = 0;
     }
     for _ in 1..n {
+        let mut changed = false;
         for &(u, v, w) in edges {
-            d[v] = d[v].min(d[u].saturating_add(w.into()));
-            if !directed {
-                d[u] = d[u].min(d[v].saturating_add(w.into()));
+            let next = d[u].saturating_add(w.into());
+            if next < d[v] {
+                d[v] = next;
+                changed = true;
             }
+            if !directed {
+                let next = d[v].saturating_add(w.into());
+                if next < d[u] {
+                    d[u] = next;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
         }
     }
     d.into_iter()

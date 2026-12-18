@@ -84,4 +84,23 @@ fn verify(id: &str, goal: bool) {
         output
     };
     assert_eq!(program.run(&input, limit), expected);
+
+    if !goal {
+        let mut rng = Rng(42);
+        let mut input = format!("{n} {m} 1\n0\n");
+        let edges: Vec<_> = (0..m)
+            .map(|_| {
+                let (u, v, w) = (rng.next(n), rng.next(n), rng.next(1_000_000_001) as u32);
+                writeln!(input, "{u} {v} {w}").unwrap();
+                (u, v, w)
+            })
+            .collect();
+        let dist = bellman_ford(n, &edges, false, &[0]);
+        assert!(dist.iter().flatten().count() > n / 2);
+        let mut expected = String::new();
+        for d in dist {
+            writeln!(expected, "{}", d.map_or(-1, |x| x as i128)).unwrap();
+        }
+        assert_eq!(program.run(&input, limit), expected);
+    }
 }
