@@ -68,3 +68,12 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --test library_che
 (ulimit -s unlimited && python3 .library-checker/problems/generate.py -p tree_diameter)
 LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact tree_diameter --nocapture
 ```
+
+## Shortest Path を検証する
+
+[Shortest Path](https://judge.yosupo.jp/problem/shortest_path)（問題 ID `shortest_path`）では [提出例](../examples/library_checker_shortest_path.rs) に `graph`・`dijkstra` と `Zero` の依存先を含めて展開する。公式チェッカーが距離と経路を検査する。制限は 1 ケース 5 秒。
+
+```bash
+python3 .library-checker/problems/generate.py -p shortest_path
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact shortest_path --nocapture
+```

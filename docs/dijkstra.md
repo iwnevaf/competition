@@ -1,6 +1,6 @@
 # Dijkstra 法
 
-> #42 の仕様。ここで追加する API は未実装。
+[実装](../src/dijkstra.rs)・[契約テスト](../tests/dijkstra.rs)・[時間比較](../tests/dijkstra_compare.rs)
 
 [Graph](graph.md) の非負重み付きグラフで、最も近い始点からの距離を求める。単一始点は [BFS](bfs.md) と同じく `[s]` で渡す。
 
@@ -118,3 +118,31 @@ m を隣接リストの辺数、k を重複込みの始点数とする。各出�
 - 固定ケースに空グラフ、重複始点、全点始点、範囲外、負辺、自己ループ、並行辺、0 閉路、同距離、上限ちょうど、上限超過だけの経路と迂回路の共存を含める。小さい有向・無向グラフの乱択では u8 の重みを u128 に広げた Bellman-Ford 法と全点・全ゴールを照合し、失敗シードを残す。親辺と確定順も検査する。
 - 自作例の上限で一本道と追加辺、孤立したゴールを用意し、各探索が release で 2 秒以内か、追加回数が上限内かを検証する。環境と条件を記録する。
 - debug・release で近距離、遠距離、乱択、到達不能を比較する。全点・指定点ごとに構造体から距離だけを取り出す版と距離専用版の出力を毎回照合する。構築と経路復元を除き、配列の確保・解放を含め、順番を交互に替えて 20 回の中央値を記録する。速度差の有無にかかわらず両 API を提供する。
+
+## 検証の実行方法
+
+[最寄りの病院](../examples/dijkstra_distances.rs)・[運賃](../examples/dijkstra_distance.rs) は [提出形のテスト](../tests/problems/dijkstra.rs) でサンプル、各 50 個の乱択、上限の入力を確認する。提出形は両ビルドで `rustc --edition=2024 -O` を使い、上限入力の実行時間制限は debug で 10 秒、release で 2 秒とする。[shortest_path の提出例](../examples/library_checker_shortest_path.rs) は [Library Checker の手順](library-checker.md#shortest-path-を検証する) で検査する。
+
+```sh
+cargo test --lib dijkstra
+cargo test --test dijkstra
+cargo test --test problems dijkstra
+cargo test --release --lib dijkstra
+cargo test --release --test dijkstra
+cargo test --release --test problems dijkstra
+cargo test --test dijkstra_compare -- --ignored --nocapture
+cargo test --release --test dijkstra_compare -- --ignored --nocapture
+```
+
+### 距離だけを取り出すときの実測例
+
+Linux x86_64、Xeon Platinum 8573C、rustc 1.100.1、Cargo の標準 test・release プロファイルで測定した。単位は μs。各欄は「距離専用 / 構造体から距離を取得」の順で、出力は全回一致した。計測値は負荷などで変わり、距離専用版が常に高速とは限らない。
+
+| 入力 | debug 全点 | debug 指定点 | release 全点 | release 指定点 |
+|---|---:|---:|---:|---:|
+| 近距離 | 2133.04 / 2407.69 | 7.79 / 14.53 | 187.30 / 227.63 | 6.56 / 13.05 |
+| 遠距離 | 1942.30 / 2337.70 | 2450.41 / 2458.82 | 225.36 / 256.23 | 199.18 / 214.23 |
+| 乱択 | 33739.16 / 36847.69 | 7419.63 / 7800.02 | 6670.36 / 7161.25 | 1490.66 / 1445.28 |
+| 未到達 | 33285.72 / 37393.81 | 32517.75 / 35219.23 | 6765.32 / 6615.46 | 5880.07 / 5774.89 |
+
+始点は 0。近距離と遠距離では 0 から 19999 まで重み 1 の有向パスを作り、孤立点 20000 を加える。指定点は順に 10 と 19999。乱択と未到達では同じパス上の頂点間に乱択の有向辺 80001 本を追加し、指定点は順に 19999 と 20000。全点探索はゴールに依存しないため、同じグラフを 2 回ずつ測っている。各組で最初の 2 回を除き、上記条件の中央値を求めた。
