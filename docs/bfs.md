@@ -2,6 +2,8 @@
 
 [グラフ表現](graph.md)の `Graph<W>` と始点の集合を受け取り、各頂点への最短距離と最短路木を返す。重みを無視して辺の本数を数える `bfs` と、重みが 0 か 1 の辺で重みの和を数える `zero_one_bfs` を同じ戻り値の型で提供する。
 
+距離だけを求める場合と目的地が決まっている場合の [追加仕様](#距離専用とゴール指定) は未実装。
+
 | 項目 | 決めたこと |
 |---|---|
 | 入力 | `&Graph<W>` と始点の列 `impl IntoIterator<Item = usize>`（複数始点） |
@@ -144,7 +146,7 @@ impl<W> Graph<W> {
 
 ### 距離以外も返す理由
 
-`parent`・`parent_edge`・`order` は、距離を求める途中で `O(n)` の追加だけで得られる。戻り値を構造体にして公開フィールドで持てば、距離だけ欲しいときは `bfs(&g, [s]).dist` と書け、経路復元や木の集約が必要になったときに関数を呼び直さずに済む。距離だけを返す関数を別に設けると、同じ処理の版が増える。
+`parent`・`parent_edge`・`order` は、距離を求める途中で `O(n)` の追加だけで得られる。戻り値を構造体にして公開フィールドで持てば、距離だけ欲しいときは `bfs(&g, [s]).dist` と書け、経路復元や木の集約が必要になったときに関数を呼び直さずに済む。距離専用版と探索処理を共有すれば、親と確定順の記録を省きながら、探索の実装を一つに保てる。
 
 ### 始点を列で受け取る理由
 
@@ -441,3 +443,82 @@ release ビルドで、次がそれぞれ 1 秒以内に終わること。入力
 
 - `n = m = 5·10^5` の乱択の無向グラフと、長さ `5·10^5` のパスで `bfs`。
 - `n = m = 5·10^5`、重みが乱択の 0・1 の有向グラフと無向グラフで `zero_one_bfs`。キューに入れた回数が `2n` 以下であることも数える。
+
+## 距離専用とゴール指定
+
+> #87 の追加 API は未実装。既存の `bfs`・`zero_one_bfs` と `Bfs` の契約は変えない。
+
+### 提出例の比較
+
+上の自作例題で、構造体から距離を取り出す式と距離専用の式を入れ替える。どちらも 1 行で書ける。距離専用版は親・親辺・確定順を確保せずに探索する。単一始点に限定したヘルパーは追加しない。
+
+| 例題 | 構造体から取得 | 距離専用 |
+|---|---|---|
+| bfs_distance | `g.bfs([s]).dist` | `g.bfs_distances([s])` |
+| bfs_multi_source | `g.bfs(sources).dist` | `g.bfs_distances(sources)` |
+| zero_one_bfs_distance | `g.zero_one_bfs([s]).dist` | `g.zero_one_bfs_distances([s])` |
+
+`bfs_shortest_path` の経路は `g.bfs([s]).path_to(t)` と `g.bfs_to([s], t).map(|r| r.path())` で同じになる。後者は t が確定すれば残りの探索を省ける。
+
+### シグネチャ
+
+既存の `breadth_first_search` モジュールに置き、クレート直下で公開する。
+
+```rust
+pub struct BfsGoal {
+    pub dist: usize,
+    // 経路復元用の非公開フィールド
+}
+impl BfsGoal {
+    pub fn path(&self) -> Vec<usize>;
+}
+
+pub fn bfs_distances<W>(g: &Graph<W>, sources: impl IntoIterator<Item = usize>) -> Vec<Option<usize>>;
+pub fn bfs_to<W>(g: &Graph<W>, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<BfsGoal>;
+pub fn bfs_distance<W>(g: &Graph<W>, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<usize>;
+
+pub fn zero_one_bfs_distances<W: Copy + PartialEq + Zero + One>(g: &Graph<W>, sources: impl IntoIterator<Item = usize>) -> Vec<Option<usize>>;
+pub fn zero_one_bfs_to<W: Copy + PartialEq + Zero + One>(g: &Graph<W>, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<BfsGoal>;
+pub fn zero_one_bfs_distance<W: Copy + PartialEq + Zero + One>(g: &Graph<W>, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<usize>;
+
+impl<W> Graph<W> {
+    pub fn bfs_distances(&self, sources: impl IntoIterator<Item = usize>) -> Vec<Option<usize>>;
+    pub fn bfs_to(&self, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<BfsGoal>;
+    pub fn bfs_distance(&self, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<usize>;
+}
+impl<W: Copy + PartialEq + Zero + One> Graph<W> {
+    pub fn zero_one_bfs_distances(&self, sources: impl IntoIterator<Item = usize>) -> Vec<Option<usize>>;
+    pub fn zero_one_bfs_to(&self, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<BfsGoal>;
+    pub fn zero_one_bfs_distance(&self, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<usize>;
+}
+```
+
+### 追加の契約
+
+- 自由関数とメソッドは同じ契約。始点列は最後まで読み、重複と空列を許す。範囲外の始点・ゴールは両ビルドで panic。全点距離は長さ n。空の始点列なら全要素が `None`。
+- 有効な同一入力で、各探索を F と書くと `F_distances(S) == F(S).dist`。任意の有効な t で `F_distance(S, t) == F_to(S, t).map(|r| r.dist) == F(S).dist[t]`。未到達なら両ゴール指定版が `None`、始点なら距離 0、経路は `[t]`。
+- ゴール指定版は古い候補を捨て、t をキューから取り出して確定した直後、出辺を見る前に終了する。通常の BFS は重みを無視する。0-1 BFS は初回発見後に改善できるため発見時には終了しない。走査した辺の重みが 0・1 以外なら両ビルドで panic。早期終了で未走査の辺は検査しない。
+- `path()` は両端を含む最短路の頂点列を返す。BFS は既存の始点順・入力辺順に従い、0-1 BFS は同距離なら任意の最短路を許す。確定前の他頂点の距離は公開しない。
+- 全形式とも既存のキューの順序と緩和条件を保つので、確定までの正しさと追加回数の上限は上記と同じ。最悪時間 O(n + m + k)、追加領域 O(n)。早期終了時も距離配列の初期化は O(n)。経路は呼び出したときに復元し、時間・追加領域は頂点列の長さに比例する。
+
+### 自作例題と追加の検証条件
+
+`bfs_target` と `zero_one_bfs_target` では、有向グラフで s から t までの最小辺数と最小重み和をそれぞれ求める。上の自作例題の共通制約を使う。入力は `N M s t` の後に M 行の `u v w`（w は 0 または 1）。出力は距離を 1 行、未到達なら -1。次は手計算の期待値で、各列と完全一致させる。
+
+| 入力 | bfs_target | zero_one_bfs_target | 確認点 |
+|---|---|---|---|
+| `3 3 0 2 / 0 2 1 / 0 1 0 / 1 2 0` | 1 | 0 | 初回発見後の改善 |
+| `2 1 1 0 / 0 1 0` | -1 | -1 | 未到達 |
+| `1 0 0 0` | 0 | 0 | 始点がゴール |
+
+```rust
+let g = Graph::directed(n, edges); // 入力順の (usize, usize, u8)
+let d = g.bfs_distance([s], t); // bfs_target
+// zero_one_bfs_target では上の行を次に置き換える
+// let d = g.zero_one_bfs_distance([s], t);
+println!("{}", d.map_or(-1, |x| x as i64));
+```
+
+- 既存の固定・乱択ケースで全ゴールの等式を検査する。小規模では辺のコストを各仕様に合わせた愚直解とも照合し、失敗シードを保存する。経路の始点、終点、辺、費用と頂点の重複がないことを検査する。0-1 BFS の並行辺には最小重みを使う。
+- 空列、重複、範囲外、0 閉路、同距離、ゴールの出辺だけが不正な場合も含める。最後の例で 0-1 BFS の全点版は panic、ゴール指定版は正常終了する。
+- 上記の release での時間上限と追加回数の検査を各形式にも適用する。debug・release の両方で近距離、遠距離、乱択、未到達を比較する。全点・指定点ごとに構造体から距離だけを取り出す版と距離専用版の出力を毎回照合する。構築と経路復元を除き、配列の確保・解放を含め、順番を交互に替えて 20 回の中央値を記録する。速度差の有無にかかわらず両 API を提供する。
