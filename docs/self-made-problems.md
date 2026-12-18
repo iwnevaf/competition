@@ -29,4 +29,13 @@ Library Checker に対応する問題がない場合や、代表的な使い方�
 
 既存の [`examples/graph_bfs.rs`](../examples/graph_bfs.rs) のように、提出例のファイル内に `#[test]` で `solve` を確かめる書き方もある。ただしこれは `cargo test --example <名前>` で実行し、通常の `cargo test` では走らない。また、ライブラリを `use competition::…` で使うので、展開した提出形のコンパイルは確かめられない。自作の例題の検証には上のテストを使う。
 
-最初の実装 PR でテストの仕組みを作り、以降の例題はサンプルと提出例を足すだけで検証できるようにする。決めた詳細（ファイル名、展開する `src` の指定の仕方など）は、その実装 PR でこのページに追記する。
+## 提出形のテストを追加する
+
+[共通処理](../tests/problems.rs)と [BFS の例](../tests/problems/bfs.rs)を参照する。検証には Rust 2024 edition に対応する Cargo と rustc を使う。
+
+1. `examples/<問題 ID>.rs` と `tests/problems/<問題 ID>/` のサンプルを用意する。既存の問題のサンプルを増やすときは、詳細文書と `.in`・`.out` の組を追加すればよい。
+2. 問題ごとのテストは `tests/problems/<分野>.rs` に置く。新しいファイルは `tests/problems.rs` から `#[path = "problems/<分野>.rs"] mod <分野>;` で読み込む。問題 ID をテストの関数名にする。
+3. テストの最初に `Submission::compile(id, modules)` を 1 回呼ぶ。`modules` は依存先も含めた `src` のファイル名から `.rs` を除いた列。例えば BFS では `Zero` を定義する `algebra` が `Fp` を使うため、`prime_field` とその依存先も含める。展開時には各ファイルを同名のモジュールで囲み、公開項目を再エクスポートする。これで複数のファイルが同じ名前を `use` しても衝突しない。取り除く `use crate::` と `use competition::` は 1 行で書く。
+4. `submission.samples(id, check)` はディレクトリ内の全 `.in` を実行し、対応する `.out` とトークン列を比較してから `check(input, output)` を呼ぶ。追加の検査が不要なら `|_, _| {}` を渡す。乱択と上限の入力には `submission.run(input, limit)` を使い、返された文字列を愚直解やチェッカーで検査する。時間制限の型は `Duration`。
+
+`cargo test --test problems` で全問、`cargo test --release --test problems bfs_shortest_path -- --nocapture` で指定した問題の実行時間を確認できる。展開したソースとバイナリは Cargo のテスト用一時ディレクトリ（`CARGO_TARGET_TMPDIR`）の問題 ID ごとのディレクトリに置く。提出形のコンパイルはどちらも `rustc --edition=2024 -O` で行う。

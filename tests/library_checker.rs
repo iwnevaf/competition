@@ -1,9 +1,12 @@
+#[path = "support/run.rs"]
+mod run;
+
+use run::run_with_time_limit;
 use std::env::{self, consts::EXE_SUFFIX};
-use std::fs::{self, File};
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::process::Command;
+use std::time::Duration;
 
 const PROBLEMS_VAR: &str = "LIBRARY_CHECKER_PROBLEMS";
 const TIME_LIMIT: Duration = Duration::from_secs(10);
@@ -229,29 +232,4 @@ fn input_files(dir: &Path) -> Vec<PathBuf> {
         .collect();
     inputs.sort();
     inputs
-}
-
-fn run_with_time_limit(
-    program: &Path,
-    input: &Path,
-    output: &Path,
-    time_limit: Duration,
-) -> Option<ExitStatus> {
-    let mut child = Command::new(program)
-        .stdin(File::open(input).unwrap())
-        .stdout(File::create(output).unwrap())
-        .spawn()
-        .unwrap();
-    let start = Instant::now();
-    loop {
-        if let Some(status) = child.try_wait().unwrap() {
-            return Some(status);
-        }
-        if start.elapsed() >= time_limit {
-            child.kill().unwrap();
-            child.wait().unwrap();
-            return None;
-        }
-        thread::sleep(Duration::from_millis(5));
-    }
 }
