@@ -2,8 +2,12 @@
 mod bfs;
 #[path = "problems/dfs.rs"]
 mod dfs;
+#[path = "problems/dijkstra.rs"]
+mod dijkstra;
 #[path = "support/distances.rs"]
 mod distances;
+#[path = "support/expand.rs"]
+mod expand;
 #[path = "problems/output_templates.rs"]
 mod output_templates;
 #[path = "support/dfs.rs"]
@@ -26,30 +30,7 @@ impl Submission {
     fn compile(id: &str, modules: &[&str]) -> Self {
         let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(id);
         fs::create_dir_all(&dir).unwrap();
-        let mut source = String::new();
-        for name in modules {
-            let library = fs::read_to_string(format!("src/{name}.rs"))
-                .unwrap_or_else(|err| panic!("src/{name}.rs: {err}"));
-            source.push_str(&format!(
-                "mod {name} {{\n#[allow(unused_imports)] use super::*;\n"
-            ));
-            for line in library.lines() {
-                let trimmed = line.trim_start();
-                if !trimmed.starts_with("///") && !trimmed.starts_with("use crate::") {
-                    source.push_str(line);
-                    source.push('\n');
-                }
-            }
-            source.push_str(&format!("}}\npub use {name}::*;\n"));
-        }
-        let example = fs::read_to_string(format!("examples/{id}.rs"))
-            .unwrap_or_else(|err| panic!("examples/{id}.rs: {err}"));
-        for line in example.lines() {
-            if !line.trim_start().starts_with("use competition::") {
-                source.push_str(line);
-                source.push('\n');
-            }
-        }
+        let source = expand::submission(id, modules);
         let path = dir.join(format!("{id}.rs"));
         fs::write(&path, source).unwrap();
         let executable = dir.join(format!("solution{EXE_SUFFIX}"));

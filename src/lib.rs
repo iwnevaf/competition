@@ -8,6 +8,7 @@ mod chmin_chmax;
 mod coordinate_compression;
 mod count_table;
 mod depth_first_search;
+mod dijkstra;
 mod display_line;
 mod graph;
 mod index_or_minus_one;
@@ -30,6 +31,10 @@ pub use chmin_chmax::{ChminChmax, chmax, chmin};
 pub use coordinate_compression::{CoordinateCompression, CoordinateCompressionExt, compress};
 pub use count_table::{CountTable, CountTableExt, count_table, count_table_dense};
 pub use depth_first_search::{Dfs, dfs};
+pub use dijkstra::{
+    Dijkstra, DijkstraGoal, DijkstraWeight, dijkstra, dijkstra_distance, dijkstra_distances,
+    dijkstra_to,
+};
 pub use display_line::{DisplayLine, println_display, write_line};
 pub use graph::{Edge, Graph, IntoEdge};
 pub use index_or_minus_one::{

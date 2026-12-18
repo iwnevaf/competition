@@ -262,3 +262,29 @@ fn tree_diameter() {
         Duration::from_secs(5),
     );
 }
+
+#[path = "support/expand.rs"]
+mod expand;
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn shortest_path() {
+    let source = expand::submission(
+        "library_checker_shortest_path",
+        &[
+            "monoid",
+            "binary_power",
+            "prime_field",
+            "algebra",
+            "graph",
+            "dijkstra",
+        ],
+    );
+    verify_with_time_limit(
+        "graph",
+        "shortest_path",
+        "shortest_path",
+        &source,
+        Duration::from_secs(5),
+    );
+}
