@@ -8,6 +8,8 @@ mod dijkstra;
 mod distances;
 #[path = "support/expand.rs"]
 mod expand;
+#[path = "problems/output_templates.rs"]
+mod output_templates;
 #[path = "support/dfs.rs"]
 mod reference;
 #[path = "support/run.rs"]
