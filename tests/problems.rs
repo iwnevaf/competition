@@ -4,6 +4,8 @@ mod bfs;
 mod dfs;
 #[path = "support/distances.rs"]
 mod distances;
+#[path = "problems/output_templates.rs"]
+mod output_templates;
 #[path = "support/dfs.rs"]
 mod reference;
 #[path = "support/run.rs"]

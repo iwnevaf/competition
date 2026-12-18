@@ -1,6 +1,6 @@
 # 出力テンプレート（Yes/No・-1 出力・Display の 1 行出力）
 
-> この仕様で追加する API は未実装。
+> #94 の仕様。#95 で実装済み。
 
 アルゴリズムではなく、提出コードの `solve` の末尾で繰り返し書く出力の定型をまとめる。標準入出力は提出コードで扱う方針なので、ここの API は値を文字列や符号付き整数に直すだけにし、`println` を呼ぶのは [Display の 1 行出力](#display-の-1-行出力) だけとする。
 
@@ -144,12 +144,29 @@ Library Checker に対応する問題はない。
 - `println_display` / `println`: 標準出力は直接検証しにくいため、子プロセスとして自作例題を実行し、`println!("{}", x)` を使った版と標準出力が完全に一致することを確かめる（整数・文字列・`f64`・独自 `Display` 型）。メソッド形が `write_line` と同じ文字列を出力すること。
 - 提出形: 上の 3 つの擬似 `solve` を、標準入力の読み取りを含む形に直し、自作例題として次のサンプルで通ること。
 
-| 例題 | 入力 | 期待出力 |
-|---|---|---|
-| yes_no_sorted | `3` / `1 2 2` | `Yes` |
-| yes_no_sorted | `3` / `1 3 2` | `No` |
-| first_index_or_minus_one | `4 5` / `1 3 5 7` | `2` |
-| first_index_or_minus_one | `3 10` / `1 3 5` | `-1` |
-| queries_or_minus_one | `4 3` / `1 3 5 7` / `5 2 1`（クエリ 3 個） | `2 -1 0` |
+入力は 1 行目に個数（と `x` や `q`）、続く行に数列とクエリを空白区切りで並べる。提出例は `examples/`、サンプルは `tests/problems/<問題 ID>/` に置く。
 
-入力形式は例題の `examples/` で定める。例題の書き方と検証の手順は [自作の例題で検証する](self-made-problems.md) に従う。
+| 例題 | 入力 | 期待出力 | 確かめる境界 |
+|---|---|---|---|
+| yes_no_sorted | `3` / `1 2 2` | `Yes` | 同値を含む昇順 |
+| yes_no_sorted | `3` / `1 3 2` | `No` | 昇順でない |
+| yes_no_sorted | `1` / `5` | `Yes` | 要素 1 個 |
+| yes_no_sorted | `4` / `3 3 3 3` | `Yes` | すべて同値 |
+| yes_no_sorted | `3` / `3 2 1` | `No` | 降順 |
+| yes_no_sorted | `3` / `-5 -5 0` | `Yes` | 負の値 |
+| first_index_or_minus_one | `4 5` / `1 3 5 7` | `2` | 見つかる |
+| first_index_or_minus_one | `3 10` / `1 3 5` | `-1` | 見つからない |
+| first_index_or_minus_one | `3 0` / `1 3 5` | `0` | 先頭 |
+| first_index_or_minus_one | `3 5` / `1 3 5` | `2` | 末尾 |
+| first_index_or_minus_one | `1 1` / `1` | `0` | 要素 1 個 |
+| queries_or_minus_one | `4 3` / `1 3 5 7` / `5 2 1` | `2 -1 0` | 見つかる・見つからない混在 |
+| queries_or_minus_one | `2 2` / `4 4` / `4 4` | `0 0` | 重複は最初の添字 |
+| queries_or_minus_one | `1 1` / `9` / `8` | `-1` | すべて見つからない |
+| queries_or_minus_one | `3 1` / `1 2 3` / `3` | `2` | クエリ 1 個 |
+| display_line_types | `7` | `7`・`1.75`・`n=7`・`x`・`日本語`・空行・`(7, -7)`（各 1 行） | 整数・`f64`・`String`・`char`・`str`・空文字列・独自 `Display` |
+| display_line_types | `0` | `0`・`0`・`n=0`・`x`・`日本語`・空行・`(0, 0)` | 0 と整数に見える `f64` |
+| display_line_types | `-3` | `-3`・`-0.75`・`n=-3`・`x`・`日本語`・空行・`(-3, 3)` | 負の値 |
+
+`display_line_types` は、`println!("{}", x)` で作った参照出力とバイト列まで一致することを、複数の `n` で `tests/problems/output_templates.rs` が確かめる。乱択（シード固定）では、3 問を愚直な参照実装と照合する。
+
+例題の書き方と検証の手順は [自作の例題で検証する](self-made-problems.md) に従う。
