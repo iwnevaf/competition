@@ -3,7 +3,7 @@ use crate::distances::{Edge, Rng, arcs, bellman_ford, dijkstra, floyd_warshall};
 use std::collections::HashSet;
 use std::fmt::Write;
 use std::panic::{catch_unwind, resume_unwind};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const MODULES: &[&str] = &[
     "monoid",
@@ -14,7 +14,7 @@ const MODULES: &[&str] = &[
     "breadth_first_search",
 ];
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Problem {
     Distance,
     MultiSource,
@@ -114,7 +114,16 @@ impl Case {
         let large = self.n > 8;
         let result = catch_unwind(|| {
             let seconds = if cfg!(debug_assertions) { 20 } else { 2 };
+            let start = Instant::now();
             let output = submission.run(&input, Duration::from_secs(seconds));
+            if large {
+                eprintln!(
+                    "{problem:?} n={}, m={}: {:?}",
+                    self.n,
+                    self.edges.len(),
+                    start.elapsed()
+                );
+            }
             let reference = if large {
                 dijkstra
             } else if problem == Problem::ZeroOne {

@@ -222,7 +222,7 @@ fn invalid_vertices_panic() {
 
 #[test]
 fn validates_every_reachable_weight_only() {
-    for e in [(0, 1, 2i32), (0, 0, 2), (1, 0, 2), (1, 2, -1)] {
+    for e in [(0, 1, 2i32), (0, 0, 2), (1, 0, 2), (1, 2, 2), (1, 2, -1)] {
         let g = Graph::directed(3, [(0, 1, 1), e]);
         assert!(catch_unwind(|| g.zero_one_bfs([0])).is_err(), "{e:?}");
     }
@@ -280,9 +280,12 @@ fn large_random_graphs() {
         } else {
             Graph::undirected(N, &edges)
         };
-        let tree = timed("0-1 BFS 乱択", || {
-            graph.zero_one_bfs(sources.iter().copied())
-        });
+        let label = if directed {
+            "0-1 BFS 有向"
+        } else {
+            "0-1 BFS 無向"
+        };
+        let tree = timed(label, || graph.zero_one_bfs(sources.iter().copied()));
         assert_eq!(tree.dist, dijkstra(N, &edges, directed, &sources));
     }
     for e in &mut edges {

@@ -9,7 +9,7 @@ use std::env::consts::EXE_SUFFIX;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 struct Submission {
     dir: PathBuf,
@@ -22,7 +22,8 @@ impl Submission {
         fs::create_dir_all(&dir).unwrap();
         let mut source = String::new();
         for name in modules {
-            let library = fs::read_to_string(format!("src/{name}.rs")).unwrap();
+            let library = fs::read_to_string(format!("src/{name}.rs"))
+                .unwrap_or_else(|err| panic!("src/{name}.rs: {err}"));
             source.push_str(&format!(
                 "mod {name} {{\n#[allow(unused_imports)] use super::*;\n"
             ));
@@ -35,7 +36,8 @@ impl Submission {
             }
             source.push_str(&format!("}}\npub use {name}::*;\n"));
         }
-        let example = fs::read_to_string(format!("examples/{id}.rs")).unwrap();
+        let example = fs::read_to_string(format!("examples/{id}.rs"))
+            .unwrap_or_else(|err| panic!("examples/{id}.rs: {err}"));
         for line in example.lines() {
             if !line.trim_start().starts_with("use competition::") {
                 source.push_str(line);
@@ -60,13 +62,9 @@ impl Submission {
         let stdin = self.dir.join("input.in");
         let stdout = self.dir.join("actual.out");
         fs::write(&stdin, input).unwrap();
-        let start = Instant::now();
         let status = run::run_with_time_limit(&self.executable, &stdin, &stdout, limit)
             .unwrap_or_else(|| panic!("時間制限 {limit:?} を超過"));
         assert!(status.success(), "提出コードの実行に失敗 {status}");
-        if input.len() > 1_000_000 {
-            eprintln!("{}: {:?}", self.dir.display(), start.elapsed());
-        }
         fs::read_to_string(stdout).unwrap()
     }
 

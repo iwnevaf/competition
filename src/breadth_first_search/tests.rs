@@ -28,3 +28,13 @@ fn zero_one_queue_push_bound() {
         .collect();
     check_pushes(N, &edges);
 }
+
+#[test]
+fn every_non_source_can_enter_twice() {
+    let n = 128;
+    let graph = Graph::directed(n, (1..n).flat_map(|v| [(0, v, 1u8), (0, v, 0)]));
+    let (tree, pushes) = search(&graph, [0, 0], |&w| w == 1);
+    assert_eq!(pushes, 2 * n - 1);
+    assert_eq!(tree.order.len(), n);
+    assert_eq!(tree.dist, vec![Some(0); n]);
+}
