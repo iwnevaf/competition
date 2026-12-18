@@ -67,7 +67,7 @@ pub fn yes_no(value: bool) -> &'static str;
 
 // module index_or_minus_one
 /// 符号なし整数と、同じ幅の符号付き整数の対応。
-/// `usize`↔`isize`、`u32`↔`i32`、`u64`↔`i64`、`u128`↔`i128` に実装する。
+/// `usize`↔`isize`、`u8`↔`i8`、`u16`↔`i16`、`u32`↔`i32`、`u64`↔`i64`、`u128`↔`i128` に実装する。
 pub trait UnsignedToSigned: Copy {
     type Signed: std::fmt::Display;
     /// 値を保ったまま符号付きにする。表せない値（`Signed::MAX` 超）は panic する。
@@ -101,7 +101,7 @@ pub fn println_display<T: std::fmt::Display + ?Sized>(value: &T);
 pub trait YesNo { fn yes_no(self) -> &'static str; }
 impl YesNo for bool {}
 
-/// `Option<T>`（`T: UnsignedToSigned`、つまり `usize`・`u32`・`u64`・`u128`）に生やす。
+/// `Option<T>`（`T: UnsignedToSigned`、つまり `usize`・`u8`・`u16`・`u32`・`u64`・`u128`）に生やす。
 /// `to_signed_or_minus_one(x)`・`to_string_or_minus_one(x)` と同じ。
 pub trait IndexOrMinusOne {
     type Signed;
@@ -128,7 +128,7 @@ impl<T: std::fmt::Display + ?Sized> DisplayLine for T {}
 ## 契約
 
 - `yes_no`: 引数が `true` のとき完全一致で `"Yes"`、`false` のとき `"No"`。先頭のみ大文字。
-- `to_signed_or_minus_one`: `None` は `-1`。`Some(i)` は `i` を同じ幅の符号付き整数にしたもの（`i = 0` は `0`）。戻り値の型は `usize`→`isize`、`u32`→`i32`、`u64`→`i64`、`u128`→`i128`。`i` が符号付き側の最大値を超えるときは panic（`debug` / `release` を問わない）。`u8`・`u16` と、符号付き整数の `Option` は対象外とする。
+- `to_signed_or_minus_one`: `None` は `-1`。`Some(i)` は `i` を同じ幅の符号付き整数にしたもの（`i = 0` は `0`）。戻り値の型は `usize`→`isize`、`u8`→`i8`、`u16`→`i16`、`u32`→`i32`、`u64`→`i64`、`u128`→`i128`。`i` が符号付き側の最大値を超えるときは panic（`debug` / `release` を問わない）。符号付き整数の `Option` は対象外とする。
 - `to_string_or_minus_one`: `to_signed_or_minus_one` の結果を `to_string` したものと常に一致する。先頭に `+` や余分な空白は付けない。
 - `write_line` / `println_display`: 整形の結果は `format!("{}", value)` に改行 1 文字（`\n`）を足したものと一致する。幅・精度などの指定は持たず、`value` 側の `Display` の実装に従う。`value` が空文字列でも改行だけを出力する。
 - 計算量はいずれも出力の長さに比例する。
@@ -138,7 +138,7 @@ impl<T: std::fmt::Display + ?Sized> DisplayLine for T {}
 Library Checker に対応する問題はない。
 
 - `yes_no`: `true` / `false`。メソッド形が自由関数と同じ結果になること。
-- `to_signed_or_minus_one`: `None`、`Some(0)`、`Some(1)`、各型（`usize`・`u32`・`u64`・`u128`）について、`Some(符号付き側の MAX)` が変換でき、`Some(MAX + 1)` と `Some(符号なし側の MAX)` が panic すること。戻り値の型が対応する符号付き型になること（型を指定した `let` で確かめる）。
+- `to_signed_or_minus_one`: `None`、`Some(0)`、`Some(1)`、各型（`usize`・`u8`・`u16`・`u32`・`u64`・`u128`）について、`Some(符号付き側の MAX)` が変換でき、`Some(MAX + 1)` と `Some(符号なし側の MAX)` が panic すること。戻り値の型が対応する符号付き型になること（型を指定した `let` で確かめる）。
 - `to_string_or_minus_one`: `None` → `"-1"`、`Some(0)` → `"0"`、各型の `Some(符号付き側の MAX)` の 10 進表記（`u128` は 39 桁近い値）。乱択で `to_signed_or_minus_one(x).to_string()` と一致すること。
 - `write_line`: `Vec<u8>` に書いて、整数・負の数・`f64`・`char`・`str`・`String`・空文字列・日本語を含む文字列・独自 `Display` 型で、`format!("{}\n", x)` のバイト列と一致すること。呼び出しを 2 回続けると 2 行になること。書き込み失敗（常に `Err` を返す `Write`）を `Err` として返すこと。
 - `println_display` / `println`: 標準出力は直接検証しにくいため、子プロセスとして自作例題を実行し、`println!("{}", x)` を使った版と標準出力が完全に一致することを確かめる（整数・文字列・`f64`・独自 `Display` 型）。メソッド形が `write_line` と同じ文字列を出力すること。
