@@ -93,7 +93,7 @@ fn order_output(tree: Dfs) -> String {
     out
 }
 
-fn sizes(n: usize, edges: &[Edge], root: usize) -> String {
+fn bottom_up(n: usize, edges: &[Edge], root: usize) -> impl Iterator<Item = (usize, usize)> {
     let adj = adjacency(n, edges, false);
     let mut parent = vec![None; n];
     let mut queue = VecDeque::from([root]);
@@ -107,11 +107,16 @@ fn sizes(n: usize, edges: &[Edge], root: usize) -> String {
             }
         }
     }
+    order
+        .into_iter()
+        .rev()
+        .filter_map(move |v| parent[v].map(|p| (v, p)))
+}
+
+fn sizes(n: usize, edges: &[Edge], root: usize) -> String {
     let mut size = vec![1usize; n];
-    for v in order.into_iter().rev() {
-        if let Some(p) = parent[v] {
-            size[p] += size[v];
-        }
+    for (v, p) in bottom_up(n, edges, root) {
+        size[p] += size[v];
     }
     let mut out = String::new();
     line(&mut out, size);
@@ -136,28 +141,32 @@ fn independent(edges: &[Edge], weights: &[u64]) -> u64 {
             .max()
             .unwrap();
     }
-    // 生成した木では小さい番号が親。葉から順に、選んだ場合の利得を親の重みから引く。
-    let mut parent = vec![0; n];
-    for &(u, v) in edges {
-        parent[u.max(v)] = u.min(v);
-    }
+    // 葉から順に、選んだ場合の利得を親の重みから引く。
     let mut gain = weights.to_vec();
-    for v in (1..n).rev() {
-        let p = parent[v];
+    for (v, p) in bottom_up(n, edges, 0) {
         gain[p] = gain[p].saturating_sub(gain[v]);
     }
     gain.iter().sum()
 }
 
 fn components(n: usize, edges: &[Edge]) -> String {
-    let mut uf = UnionFind::new(n);
+    fn root(parent: &mut [usize], mut v: usize) -> usize {
+        while parent[v] != v {
+            parent[v] = parent[parent[v]];
+            v = parent[v];
+        }
+        v
+    }
+    let mut parent: Vec<_> = (0..n).collect();
     for &(u, v) in edges {
-        uf.unite(u, v);
+        let a = root(&mut parent, u);
+        let b = root(&mut parent, v);
+        parent[a] = b;
     }
     let mut groups: Vec<Vec<usize>> = vec![];
     let mut index = vec![usize::MAX; n];
     for v in 0..n {
-        let r = uf.root(v);
+        let r = root(&mut parent, v);
         if index[r] == usize::MAX {
             index[r] = groups.len();
             groups.push(vec![]);
@@ -255,10 +264,18 @@ impl Case<'_> {
     }
 }
 
-fn shuffle(edges: &mut [Edge], next: &mut impl FnMut(usize) -> usize) {
-    for i in (1..edges.len()).rev() {
-        edges.swap(i, next(i + 1));
+fn shuffle<T>(items: &mut [T], next: &mut impl FnMut(usize) -> usize) {
+    for i in (1..items.len()).rev() {
+        items.swap(i, next(i + 1));
     }
+}
+
+fn random_tree(n: usize, next: &mut impl FnMut(usize) -> usize) -> Vec<Edge> {
+    let mut labels: Vec<_> = (0..n).collect();
+    shuffle(&mut labels, next);
+    let mut edges: Vec<_> = (1..n).map(|v| (labels[next(v)], labels[v])).collect();
+    shuffle(&mut edges, next);
+    edges
 }
 
 /// 50 万頂点、Linux x86_64、Intel Core Ultra 7 155H、rustc 1.99.1。
@@ -268,25 +285,24 @@ fn verify(id: &str, problem: Problem) {
     submission.samples(id, |_, _| {});
     let mut next = random(0xa23b_96d5_f243_1587);
     let tree_only = matches!(problem, Problem::Size | Problem::Independent);
-    for n in 1..=if problem == Problem::Independent {
+    let max_n = if problem == Problem::Independent {
         12
     } else {
         8
-    } {
+    };
+    for n in 1..=max_n {
         for m in 0..=20 {
-            let mut edges: Vec<_> = if tree_only {
-                (1..n).map(|v| (next(v), v)).collect()
+            let edges: Vec<_> = if tree_only {
+                random_tree(n, &mut next)
             } else {
                 (0..m).map(|_| (next(n), next(n))).collect()
             };
-            shuffle(&mut edges, &mut next);
-            let roots: Vec<_> = (0..if problem == Problem::Order {
+            let k = if problem == Problem::Order {
                 next(n + 2)
             } else {
                 1
-            })
-                .map(|_| next(n))
-                .collect();
+            };
+            let roots: Vec<_> = (0..k).map(|_| next(n)).collect();
             let weights: Vec<_> = (0..n).map(|_| next(1_000_000_001) as u64).collect();
             Case {
                 n,
@@ -321,7 +337,7 @@ fn verify(id: &str, problem: Problem) {
     }
     let star: Vec<_> = (1..N).map(|v| (0, v)).collect();
     run(&star, &[0], "星");
-    let tree: Vec<_> = (1..N).map(|v| (next(v), v)).collect();
+    let tree = random_tree(N, &mut next);
     run(&tree, &[0], "乱択木");
     if !tree_only {
         let edges: Vec<_> = (0..N).map(|_| (next(N), next(N))).collect();
