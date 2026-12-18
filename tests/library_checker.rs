@@ -233,3 +233,32 @@ fn input_files(dir: &Path) -> Vec<PathBuf> {
     inputs.sort();
     inputs
 }
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn tree_diameter() {
+    let files = [
+        "src/graph.rs",
+        "src/depth_first_search.rs",
+        "examples/library_checker_tree_diameter.rs",
+    ]
+    .map(read_source);
+    let source: String = files
+        .iter()
+        .flat_map(|file| file.lines())
+        .filter(|line| {
+            let line = line.trim_start();
+            !line.starts_with("///")
+                && !line.starts_with("use crate::")
+                && !line.starts_with("use competition::")
+        })
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    verify_with_time_limit(
+        "tree",
+        "tree_diameter",
+        "tree_diameter",
+        &source,
+        Duration::from_secs(5),
+    );
+}

@@ -7,6 +7,7 @@ mod breadth_first_search;
 mod chmin_chmax;
 mod coordinate_compression;
 mod count_table;
+mod depth_first_search;
 mod graph;
 mod integer;
 mod monoid;
@@ -22,6 +23,7 @@ pub use breadth_first_search::{Bfs, bfs, zero_one_bfs};
 pub use chmin_chmax::{ChminChmax, chmax, chmin};
 pub use coordinate_compression::{CoordinateCompression, CoordinateCompressionExt, compress};
 pub use count_table::{CountTable, CountTableExt, count_table, count_table_dense};
+pub use depth_first_search::{Dfs, dfs};
 pub use graph::{Edge, Graph, IntoEdge};
 pub use integer::{
     Integer, IntegerExt, IntegerIteratorExt, ceil_div, floor_div, gcd, gcd_all, lcm, lcm_all,

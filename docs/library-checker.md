@@ -57,3 +57,14 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --test library_che
 ```
 
 2026-12-14 に Linux（22 スレッド）、rustc 1.99.1、`rustc --edition=2024 -O` で 22 ケースすべてが成功した。上限の `N = M = K = 1024` の 3 ケース（`max_random_00`〜`02`）は、負荷の低い状態で 3 回ずつ測って各 1.1〜1.3 秒、最大メモリは約 35 MB だった。時間制限は公式と同じ 10 秒。
+
+## Tree Diameter を検証する
+
+[Tree Diameter](https://judge.yosupo.jp/problem/tree_diameter)（問題 ID `tree_diameter`）では [提出例](../examples/library_checker_tree_diameter.rs) と `graph.rs`・`depth_first_search.rs` を展開し、公式チェッカーで直径の長さと経路を検証する。最遠頂点が複数ある場合はどの直径を出してもよい。制限は 1 ケース 5 秒。
+
+上流の解答例は再帰を使い、50 万頂点のパス `line_00` の生成でスタックを使い切る場合がある。Linux の Bash では、次のように生成用のサブシェルだけスタック上限を広げる。提出形は反復 DFS を使うため、通常のスタック上限で実行できる。
+
+```bash
+(ulimit -s unlimited && python3 .library-checker/problems/generate.py -p tree_diameter)
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact tree_diameter --nocapture
+```
