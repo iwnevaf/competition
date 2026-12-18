@@ -312,9 +312,10 @@ u_0 v_0
 到達しなければ `-1` を出力する。到達するなら、1 行目に辺の本数 $L$、2 行目に経路の頂点 $s = x_0, x_1, \dots, x_L = t$ を空白区切りで出力する。最短路は複数ありうるので、チェッカーで「$x_0 = s$、$x_L = t$、隣り合う頂点の間に辺があり、$L$ が愚直解の距離と等しい」ことを確かめる。下の期待出力は `bfs` の契約どおりの経路で、提出例はこれと完全に一致することも確かめる。
 
 ```rust
-match bfs(&g, [s]).path_to(t) {
-    Some(path) => {
-        println!("{}", path.len() - 1);
+match g.bfs_to([s], t) {
+    Some(result) => {
+        let path = result.path();
+        println!("{}", result.dist);
         println!("{}", path.iter().join(" "));
     }
     None => println!("-1"),
@@ -503,13 +504,20 @@ impl<W: Copy + PartialEq + Zero + One> Graph<W> {
 
 ### 自作例題と追加の検証条件
 
-[`bfs_target`](../examples/bfs_target.rs) と [`zero_one_bfs_target`](../examples/zero_one_bfs_target.rs) では、有向グラフで s から t までの最小辺数と最小重み和をそれぞれ求める。上の自作例題の共通制約を使う。入力は `N M s t` の後に M 行の `u v w`（w は 0 または 1）。出力は距離を 1 行、未到達なら -1。次は手計算の期待値で、各列と完全一致させる。
+[`bfs_target`](../examples/bfs_target.rs) と [`zero_one_bfs_target`](../examples/zero_one_bfs_target.rs) では、有向グラフで s から t までの最小辺数と最小重み和をそれぞれ求める。上の自作例題の共通制約を使う。入力は `N M s t` の後に M 行の `u v w`（w は 0 または 1）。出力は距離を 1 行、未到達なら -1。次は Bellman–Ford 法でも確認した期待値で、各列と完全一致させる。
 
 | 名前 | 入力 | bfs_target | zero_one_bfs_target | 確認点 |
 |---|---|---|---|---|
 | `improvement` | `3 3 0 2 / 0 2 1 / 0 1 0 / 1 2 0` | 1 | 0 | 初回発見後の改善 |
 | `unreachable` | `2 1 1 0 / 0 1 0` | -1 | -1 | 未到達 |
 | `same` | `1 0 0 0` | 0 | 0 | 始点がゴール |
+| `lifo_trap` | `5 5 0 4 / 0 1 1 / 0 2 1 / 2 3 1 / 3 4 1 / 1 4 1` | 2 | 2 | スタックを使う誤りを検出する |
+| `zero_edge` | `2 1 0 1 / 0 1 0` | 1 | 0 | 重みを足す誤りを検出する |
+| `long_zero_chain` | `5 5 0 4 / 0 4 1 / 0 1 0 / 1 2 0 / 2 3 0 / 3 4 0` | 1 | 0 | 先に重み 1 で見つけたゴールが、後から重み 0 の鎖で短くなる |
+| `zero_cycle` | `4 4 0 3 / 0 1 0 / 1 2 0 / 2 0 0 / 2 3 1` | 3 | 1 | 重み 0 の閉路を通ってゴールに着く |
+| `parallel_self_loop` | `2 3 0 1 / 0 0 0 / 0 1 1 / 0 1 0` | 1 | 0 | 自己ループと、重みの違う並行辺 |
+| `target_zero` | `3 2 2 0 / 2 1 1 / 1 0 0` | 2 | 1 | 始点が 0 以外で、ゴールが 0 |
+| `target_out_only` | `3 2 0 2 / 0 1 1 / 2 0 0` | -1 | -1 | ゴールから出る辺しかない |
 
 ```rust
 let g = Graph::directed(n, edges); // 入力順の (usize, usize, u8)
@@ -518,6 +526,32 @@ let d = g.bfs_distance([s], t); // bfs_target
 // let d = g.zero_one_bfs_distance([s], t);
 println!("{}", d.map_or(-1, |x| x as i64));
 ```
+
+### 重み 0・1 の最短路の復元
+
+[`zero_one_bfs_shortest_path`](../examples/zero_one_bfs_shortest_path.rs) は `zero_one_bfs_target` と同じ入力と制約で、最小重み和と最短路を求める。到達不能なら -1、到達時は 1 行目に最小重み和、2 行目に両端を含む頂点列を出力する。
+
+```rust
+match g.zero_one_bfs_to([s], t) {
+    Some(result) => {
+        println!("{}", result.dist);
+        println!("{}", result.path().iter().join(" "));
+    }
+    None => println!("-1"),
+}
+```
+
+[固定サンプル](../tests/problems/zero_one_bfs_shortest_path/) は頂点列が一意で、出力例との一致も確認する。乱択では複数の最短路を許し、チェッカーで端点、頂点の重複がないこと、辺の向きと最小重み和を検査する。重み 0 の辺があるため、辺数は距離と一致しなくてもよい。
+
+| 名前 | 入力 | 出力 | 確認点 |
+|---|---|---|---|
+| `improvement` | `3 3 0 2 / 0 2 1 / 0 1 0 / 1 2 0` | `0 / 0 1 2` | 初回発見後に親を更新 |
+| `zero_cycle` | `4 4 0 3 / 0 1 0 / 1 2 0 / 2 0 0 / 2 3 1` | `1 / 0 1 2 3` | 重み 0 の閉路 |
+| `parallel_self_loop` | `2 3 0 1 / 0 0 0 / 0 1 1 / 0 1 0` | `0 / 0 1` | 並行辺の最小重み |
+| `same` | `1 0 0 0` | `0 / 0` | 始点とゴールが同じ |
+| `unreachable` | `2 1 1 0 / 0 1 0` | `-1` | 到達不能 |
+
+### 追加の検証条件
 
 - 既存の固定・乱択ケースで全ゴールの等式を検査する。小規模では辺のコストを各仕様に合わせた愚直解とも照合し、失敗シードを保存する。経路の始点、終点、辺、費用と頂点の重複がないことを検査する。0-1 BFS の並行辺には最小重みを使う。
 - 空列、重複、範囲外、0 閉路、同距離、ゴールの出辺だけが不正な場合も含める。最後の例で 0-1 BFS の全点版は panic、ゴール指定版は正常終了する。

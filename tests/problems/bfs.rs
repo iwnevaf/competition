@@ -1,6 +1,6 @@
 use super::Submission;
 use crate::distances::{Edge, Rng, arcs, bellman_ford, dijkstra, floyd_warshall};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 use std::panic::{catch_unwind, resume_unwind};
 use std::time::{Duration, Instant};
@@ -22,15 +22,23 @@ enum Problem {
     ZeroOne,
     Target,
     ZeroOneTarget,
+    ZeroOnePath,
 }
 
 impl Problem {
+    fn outputs_path(self) -> bool {
+        matches!(self, Self::ShortestPath | Self::ZeroOnePath)
+    }
+
     fn directed_target(self) -> bool {
-        matches!(self, Self::Target | Self::ZeroOneTarget)
+        matches!(self, Self::Target | Self::ZeroOneTarget | Self::ZeroOnePath)
     }
 
     fn weighted(self) -> bool {
-        matches!(self, Self::ZeroOne | Self::ZeroOneTarget)
+        matches!(
+            self,
+            Self::ZeroOne | Self::ZeroOneTarget | Self::ZeroOnePath
+        )
     }
 }
 
@@ -64,7 +72,19 @@ fn zero_one_bfs_distance() {
     verify("zero_one_bfs_distance", Problem::ZeroOne);
 }
 
-fn check_path(edges: &[Edge], s: usize, t: usize, distance: Option<usize>, output: &str) {
+#[test]
+fn zero_one_bfs_shortest_path() {
+    verify("zero_one_bfs_shortest_path", Problem::ZeroOnePath);
+}
+
+fn check_path(
+    problem: Problem,
+    edges: &[Edge],
+    s: usize,
+    t: usize,
+    distance: Option<usize>,
+    output: &str,
+) {
     let Some(d) = distance else {
         assert!(output.split_whitespace().eq(["-1"]));
         return;
@@ -74,27 +94,44 @@ fn check_path(edges: &[Edge], s: usize, t: usize, distance: Option<usize>, outpu
         .map(|x| x.parse::<usize>().unwrap());
     assert_eq!(tokens.next(), Some(d));
     let path: Vec<_> = tokens.collect();
-    assert_eq!(path.len(), d + 1);
-    assert_eq!(path[0], s);
-    assert_eq!(path[d], t);
-    let pairs: HashSet<_> = arcs(edges, false).map(|(u, v, _)| (u, v)).collect();
-    assert!(path.windows(2).all(|p| pairs.contains(&(p[0], p[1]))));
+    assert_eq!(path.first(), Some(&s));
+    assert_eq!(path.last(), Some(&t));
+    assert_eq!(path.iter().collect::<HashSet<_>>().len(), path.len());
+    let mut weights = HashMap::new();
+    for (u, v, w) in arcs(edges, problem.directed_target()) {
+        let cost = if problem.weighted() { w as usize } else { 1 };
+        let min = weights.entry((u, v)).or_insert(cost);
+        *min = cost.min(*min);
+    }
+    assert_eq!(
+        path.windows(2)
+            .map(|p| weights[&(p[0], p[1])])
+            .sum::<usize>(),
+        d
+    );
 }
 
-fn check_path_sample(input: &str, output: &str) {
+fn check_path_sample(problem: Problem, input: &str, output: &str) {
     let mut tokens = input
         .split_whitespace()
         .map(|x| x.parse::<usize>().unwrap());
     let mut next = || tokens.next().unwrap();
     let (n, m, s, t) = (next(), next(), next(), next());
-    let edges: Vec<_> = (0..m).map(|_| (next(), next(), 1)).collect();
-    check_path(
-        &edges,
-        s,
-        t,
-        floyd_warshall(n, &edges, false, &[s])[t],
-        output,
-    );
+    let edges: Vec<_> = (0..m)
+        .map(|_| {
+            (
+                next(),
+                next(),
+                if problem.weighted() {
+                    u8::try_from(next()).unwrap()
+                } else {
+                    1
+                },
+            )
+        })
+        .collect();
+    let dist = bellman_ford(n, &edges, problem.directed_target(), &[s]);
+    check_path(problem, &edges, s, t, dist[t], output);
 }
 
 struct Case {
@@ -116,7 +153,10 @@ impl Case {
                 }
                 input.push('\n');
             }
-            Problem::ShortestPath | Problem::Target | Problem::ZeroOneTarget => {
+            Problem::ShortestPath
+            | Problem::Target
+            | Problem::ZeroOneTarget
+            | Problem::ZeroOnePath => {
                 writeln!(input, "{} {}", self.sources[0], self.target).unwrap()
             }
             _ => writeln!(input, "{} {}", self.directed as u8, self.sources[0]).unwrap(),
@@ -154,8 +194,9 @@ impl Case {
                 floyd_warshall
             };
             let dist = reference(self.n, &self.edges, self.directed, &self.sources);
-            if problem == Problem::ShortestPath {
+            if problem.outputs_path() {
                 check_path(
+                    problem,
                     &self.edges,
                     self.sources[0],
                     self.target,
@@ -189,8 +230,8 @@ impl Case {
 fn verify(id: &str, problem: Problem) {
     let submission = Submission::compile(id, MODULES);
     submission.samples(id, |input, output| {
-        if problem == Problem::ShortestPath {
-            check_path_sample(input, output);
+        if problem.outputs_path() {
+            check_path_sample(problem, input, output);
         }
     });
 

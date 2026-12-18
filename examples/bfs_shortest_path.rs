@@ -1,4 +1,4 @@
-use competition::{Graph, bfs};
+use competition::Graph;
 
 fn solve(input: &str) -> String {
     let mut tokens = input
@@ -10,14 +10,15 @@ fn solve(input: &str) -> String {
     let t = tokens.next().unwrap();
     let edges = (0..m).map(|_| (tokens.next().unwrap(), tokens.next().unwrap()));
     let g = Graph::undirected(n, edges);
-    match bfs(&g, [s]).path_to(t) {
-        Some(path) => {
+    match g.bfs_to([s], t) {
+        Some(result) => {
+            let path = result.path();
             let vertices = path
                 .iter()
                 .map(usize::to_string)
                 .collect::<Vec<_>>()
                 .join(" ");
-            format!("{}\n{vertices}", path.len() - 1)
+            format!("{}\n{vertices}", result.dist)
         }
         None => "-1".to_owned(),
     }
