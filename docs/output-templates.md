@@ -2,7 +2,7 @@
 
 > この仕様で追加する API は未実装。
 
-アルゴリズムではなく、提出コードの `solve` の末尾で繰り返し書く出力の定型をまとめる。標準入出力は提出コードで扱う方針なので、ここの API は値を文字列や `isize` に直すだけにし、`println` を呼ぶのは [Display の 1 行出力](#display-の-1-行出力) だけとする。
+アルゴリズムではなく、提出コードの `solve` の末尾で繰り返し書く出力の定型をまとめる。標準入出力は提出コードで扱う方針なので、ここの API は値を文字列や符号付き整数に直すだけにし、`println` を呼ぶのは [Display の 1 行出力](#display-の-1-行出力) だけとする。
 
 ## 提出例と使い分け
 
@@ -32,9 +32,9 @@ match a.iter().position(|&v| v >= x) {
     None => println!("-1"),
 }
 // 抽象版
-println!("{}", to_isize_or_minus_one(a.iter().position(|&v| v >= x)));
+println!("{}", to_signed_or_minus_one(a.iter().position(|&v| v >= x)));
 // ヘルパー（メソッド形）
-a.iter().position(|&v| v >= x).to_isize_or_minus_one().println();
+a.iter().position(|&v| v >= x).to_signed_or_minus_one().println();
 ```
 
 ### 複数の答えを 1 行にそろえる（自作 queries_or_minus_one）
@@ -52,8 +52,8 @@ line.println();
 ### 判断
 
 - `yes_no`: 3 つの書き方のうち、`if` 式を書く形は文字列の綴り（`Yes`・`YES`）の書き間違いが起こりうる。メソッド形は `.yes_no()` の補完で探せる。**採用**（書き間違えやすい箇所をなくす）。
-- `to_isize_or_minus_one`: `match` 3 行が 1 式になり、`-1` の書き忘れもなくなる。2 問で同じ形が出る。**採用**。
-- `to_string_or_minus_one`: 文字列に連結する場面で使う。`to_isize_or_minus_one().to_string()` でも書けるが、同じ連結が繰り返されるので **採用**。
+- `to_signed_or_minus_one`: `match` 3 行が 1 式になり、`-1` の書き忘れもなくなる。2 問で同じ形が出る。**採用**。
+- `to_string_or_minus_one`: 文字列に連結する場面で使う。`to_signed_or_minus_one().to_string()` でも書けるが、同じ連結が繰り返されるので **採用**。
 - `println`（Display のメソッド）: `println!("{}", x)` を値の後ろに連ねるメソッドチェーンにでき、上の 3 例すべてで使う。**採用**。
 
 自由関数を抽象版、メソッド形をヘルパーとする。どれも抽象版の呼び出しだけで実装する。
@@ -66,11 +66,20 @@ line.println();
 pub fn yes_no(value: bool) -> &'static str;
 
 // module index_or_minus_one
-/// `Some(i)` なら `i as isize`、`None` なら `-1`。
-/// `i > isize::MAX` のときは panic する（添字としては起こらない）。
-pub fn to_isize_or_minus_one(value: Option<usize>) -> isize;
-/// `to_isize_or_minus_one(value)` の 10 進表記。`Some(3)` → `"3"`、`None` → `"-1"`。
-pub fn to_string_or_minus_one(value: Option<usize>) -> String;
+/// 符号なし整数と、同じ幅の符号付き整数の対応。
+/// `usize`↔`isize`、`u32`↔`i32`、`u64`↔`i64`、`u128`↔`i128` に実装する。
+pub trait UnsignedToSigned: Copy {
+    type Signed: std::fmt::Display;
+    /// 値を保ったまま符号付きにする。表せない値（`Signed::MAX` 超）は panic する。
+    fn to_signed(self) -> Self::Signed;
+    /// `Self::Signed` の `-1`。
+    fn minus_one() -> Self::Signed;
+}
+/// `Some(i)` なら `i` を符号付きにした値、`None` なら `-1`。
+/// `i` が符号付き側の最大値を超えるときは panic する（添字としては起こらない）。
+pub fn to_signed_or_minus_one<T: UnsignedToSigned>(value: Option<T>) -> T::Signed;
+/// `to_signed_or_minus_one(value)` の 10 進表記。`Some(3)` → `"3"`、`None` → `"-1"`。
+pub fn to_string_or_minus_one<T: UnsignedToSigned>(value: Option<T>) -> String;
 
 // module display_line
 /// `value` を `Display` で整形して末尾に `\n` を付けて `writer` に書く。
@@ -92,12 +101,14 @@ pub fn println_display<T: std::fmt::Display + ?Sized>(value: &T);
 pub trait YesNo { fn yes_no(self) -> &'static str; }
 impl YesNo for bool {}
 
-/// `Option<usize>` に生やす。`to_isize_or_minus_one(x)`・`to_string_or_minus_one(x)` と同じ。
+/// `Option<T>`（`T: UnsignedToSigned`、つまり `usize`・`u32`・`u64`・`u128`）に生やす。
+/// `to_signed_or_minus_one(x)`・`to_string_or_minus_one(x)` と同じ。
 pub trait IndexOrMinusOne {
-    fn to_isize_or_minus_one(self) -> isize;
+    type Signed;
+    fn to_signed_or_minus_one(self) -> Self::Signed;
     fn to_string_or_minus_one(self) -> String;
 }
-impl IndexOrMinusOne for Option<usize> {}
+impl<T: UnsignedToSigned> IndexOrMinusOne for Option<T> {}
 
 /// `Display` を実装するすべての型（`str` などサイズ不定の型を含む）に生やす。
 /// `x.println()` は `println_display(&x)`、`x.write_line(w)` は `write_line(w, &x)`。
@@ -109,7 +120,7 @@ impl<T: std::fmt::Display + ?Sized> DisplayLine for T {}
 ```
 
 - `yes_no` は `Yes` / `No` の綴りに固定する。`YES` / `NO` など別の綴りは、必要な問題が出たときに別の関数として仕様 Issue で追加する。
-- `Option<usize>` の `Some(i)` を `i + 1` で出す 1 始まりの出力は、`map(|i| i + 1)` と合成すれば書けるので、今回は提供しない。
+- `Option<usize>` など符号なし整数の `Some(i)` を `i + 1` で出す 1 始まりの出力は、`map(|i| i + 1)` と合成すれば書けるので、今回は提供しない。
 - `x.println()` はメソッド、`println!` はマクロで名前空間が別なので衝突しない。`Display` を実装する型が同名の固有メソッドを持つ場合は固有メソッドが優先される。
 - `Vec` や `Option` など `Display` を持たない型には使えない。空白区切りなど複数要素の出力は対象外とする。
 - 標準出力の書き込みに失敗（閉じたパイプなど）した場合は、`println!` と同じく panic する。
@@ -117,8 +128,8 @@ impl<T: std::fmt::Display + ?Sized> DisplayLine for T {}
 ## 契約
 
 - `yes_no`: 引数が `true` のとき完全一致で `"Yes"`、`false` のとき `"No"`。先頭のみ大文字。
-- `to_isize_or_minus_one`: `None` は `-1`。`Some(i)` は `i` を符号付きにしたもの（`i = 0` は `0`）。`i > isize::MAX` は panic（`debug` / `release` を問わない）。
-- `to_string_or_minus_one`: `to_isize_or_minus_one` の結果を `to_string` したものと常に一致する。先頭に `+` や余分な空白は付けない。
+- `to_signed_or_minus_one`: `None` は `-1`。`Some(i)` は `i` を同じ幅の符号付き整数にしたもの（`i = 0` は `0`）。戻り値の型は `usize`→`isize`、`u32`→`i32`、`u64`→`i64`、`u128`→`i128`。`i` が符号付き側の最大値を超えるときは panic（`debug` / `release` を問わない）。`u8`・`u16` と、符号付き整数の `Option` は対象外とする。
+- `to_string_or_minus_one`: `to_signed_or_minus_one` の結果を `to_string` したものと常に一致する。先頭に `+` や余分な空白は付けない。
 - `write_line` / `println_display`: 整形の結果は `format!("{}", value)` に改行 1 文字（`\n`）を足したものと一致する。幅・精度などの指定は持たず、`value` 側の `Display` の実装に従う。`value` が空文字列でも改行だけを出力する。
 - 計算量はいずれも出力の長さに比例する。
 
@@ -127,8 +138,8 @@ impl<T: std::fmt::Display + ?Sized> DisplayLine for T {}
 Library Checker に対応する問題はない。
 
 - `yes_no`: `true` / `false`。メソッド形が自由関数と同じ結果になること。
-- `to_isize_or_minus_one`: `None`、`Some(0)`、`Some(1)`、`Some(isize::MAX as usize)`、`Some(isize::MAX as usize + 1)` と `Some(usize::MAX)` が panic すること。
-- `to_string_or_minus_one`: `None` → `"-1"`、`Some(0)` → `"0"`、`Some(isize::MAX as usize)` の 10 進表記。乱択で `to_isize_or_minus_one(x).to_string()` と一致すること。
+- `to_signed_or_minus_one`: `None`、`Some(0)`、`Some(1)`、各型（`usize`・`u32`・`u64`・`u128`）について、`Some(符号付き側の MAX)` が変換でき、`Some(MAX + 1)` と `Some(符号なし側の MAX)` が panic すること。戻り値の型が対応する符号付き型になること（型を指定した `let` で確かめる）。
+- `to_string_or_minus_one`: `None` → `"-1"`、`Some(0)` → `"0"`、各型の `Some(符号付き側の MAX)` の 10 進表記（`u128` は 39 桁近い値）。乱択で `to_signed_or_minus_one(x).to_string()` と一致すること。
 - `write_line`: `Vec<u8>` に書いて、整数・負の数・`f64`・`char`・`str`・`String`・空文字列・日本語を含む文字列・独自 `Display` 型で、`format!("{}\n", x)` のバイト列と一致すること。呼び出しを 2 回続けると 2 行になること。書き込み失敗（常に `Err` を返す `Write`）を `Err` として返すこと。
 - `println_display` / `println`: 標準出力は直接検証しにくいため、子プロセスとして自作例題を実行し、`println!("{}", x)` を使った版と標準出力が完全に一致することを確かめる（整数・文字列・`f64`・独自 `Display` 型）。メソッド形が `write_line` と同じ文字列を出力すること。
 - 提出形: 上の 3 つの擬似 `solve` を、標準入力の読み取りを含む形に直し、自作例題として次のサンプルで通ること。
