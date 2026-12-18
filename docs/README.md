@@ -17,6 +17,6 @@
 - [幅優先探索（BFS）・0-1 BFS](bfs.md)
 - [深さ優先探索（DFS）](dfs.md)
 - [Dijkstra 法（仕様・未実装）](dijkstra.md)
-- [出力テンプレート（仕様・未実装）](output-templates.md)
+- [出力テンプレート（Yes/No・-1 出力・Display の 1 行出力）](output-templates.md)
 - [Library Checker で検証する](library-checker.md)
 - [自作の例題で検証する](self-made-problems.md)
