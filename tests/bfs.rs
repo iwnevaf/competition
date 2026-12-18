@@ -1,7 +1,10 @@
 #[path = "support/distances.rs"]
 mod distances;
 
-use competition::{Bfs, Graph, bfs, zero_one_bfs};
+use competition::{
+    Bfs, Graph, bfs, bfs_distance, bfs_distances, bfs_to, zero_one_bfs, zero_one_bfs_distance,
+    zero_one_bfs_distances, zero_one_bfs_to,
+};
 use distances::{Edge, Rng, bellman_ford, dijkstra, floyd_warshall};
 use std::collections::VecDeque;
 use std::panic::{catch_unwind, resume_unwind};
@@ -103,6 +106,52 @@ fn check(n: usize, edges: &[Edge], directed: bool, sources: &[usize]) -> (Bfs, B
     assert_eq!(weighted, g.zero_one_bfs(sources.iter().copied()));
     assert_eq!(weighted.dist, bellman_ford(n, edges, directed, sources));
     check_tree(&weighted, edges, directed, sources, true);
+    let starts = || sources.iter().copied();
+    assert_eq!(g.bfs_distances(starts()), plain.dist);
+    assert_eq!(bfs_distances(&g, starts()), plain.dist);
+    assert_eq!(g.zero_one_bfs_distances(starts()), weighted.dist);
+    assert_eq!(zero_one_bfs_distances(&g, starts()), weighted.dist);
+    for t in 0..n {
+        assert_eq!(g.bfs_distance(starts(), t), plain.dist[t]);
+        assert_eq!(bfs_distance(&g, starts(), t), plain.dist[t]);
+        for result in [g.bfs_to(starts(), t), bfs_to(&g, starts(), t)] {
+            assert_eq!(result.as_ref().map(|r| r.dist), plain.dist[t]);
+            assert_eq!(result.map(|r| r.path()), plain.path_to(t));
+        }
+        assert_eq!(g.zero_one_bfs_distance(starts(), t), weighted.dist[t]);
+        assert_eq!(zero_one_bfs_distance(&g, starts(), t), weighted.dist[t]);
+        for result in [
+            g.zero_one_bfs_to(starts(), t),
+            zero_one_bfs_to(&g, starts(), t),
+        ] {
+            assert_eq!(result.as_ref().map(|r| r.dist), weighted.dist[t]);
+            if let Some(r) = result {
+                let path = r.path();
+                assert!(sources.contains(&path[0]));
+                assert_eq!(path.last(), Some(&t));
+                if sources.contains(&t) {
+                    assert_eq!(path, [t]);
+                }
+                let mut seen = vec![false; n];
+                for &v in &path {
+                    assert!(!seen[v]);
+                    seen[v] = true;
+                }
+                let cost = path
+                    .windows(2)
+                    .map(|p| {
+                        g.edges(p[0])
+                            .iter()
+                            .filter(|e| e.to == p[1])
+                            .map(|e| e.weight as usize)
+                            .min()
+                            .unwrap()
+                    })
+                    .sum::<usize>();
+                assert_eq!(cost, r.dist);
+            }
+        }
+    }
     (plain, weighted)
 }
 
@@ -218,6 +267,26 @@ fn invalid_vertices_panic() {
     assert!(catch_unwind(|| g.bfs([0, 2])).is_err());
     assert!(catch_unwind(|| g.zero_one_bfs([0, 2])).is_err());
     assert!(catch_unwind(|| g.bfs([]).path_to(2)).is_err());
+    assert!(catch_unwind(|| g.bfs_distances([0, 2])).is_err());
+    assert!(catch_unwind(|| g.zero_one_bfs_distances([0, 2])).is_err());
+    for (sources, t) in [(vec![0, 2], 0), (vec![], 2)] {
+        assert!(catch_unwind(|| g.bfs_distance(sources.clone(), t)).is_err());
+        assert!(catch_unwind(|| g.zero_one_bfs_distance(sources.clone(), t)).is_err());
+        assert!(catch_unwind(|| g.bfs_to(sources.clone(), t)).is_err());
+        assert!(catch_unwind(|| g.zero_one_bfs_to(sources.clone(), t)).is_err());
+    }
+}
+
+#[test]
+fn goal_weight_validation_stops_at_settlement() {
+    let g = Graph::directed(3, [(0, 1, 1u8), (1, 2, 2)]);
+    assert!(catch_unwind(|| g.zero_one_bfs_distances([0])).is_err());
+    assert!(catch_unwind(|| g.zero_one_bfs_distance([0], 2)).is_err());
+    assert!(catch_unwind(|| g.zero_one_bfs_to([0], 2)).is_err());
+    assert_eq!(g.zero_one_bfs_distance([0], 1), Some(1));
+    assert_eq!(g.zero_one_bfs_to([0], 1).unwrap().path(), [0, 1]);
+    assert_eq!(g.bfs_distance([0], 2), Some(2));
+    assert_eq!(g.bfs_to([0], 2).unwrap().path(), [0, 1, 2]);
 }
 
 #[test]
@@ -247,7 +316,7 @@ fn bfs_ignores_weights_without_cloning() {
 
 /// Linux x86_64、Intel Core Ultra 7 155H、rustc 1.99.1。
 /// 探索のみ cargo test --release で 1 秒、dev で 10 秒以内。
-fn timed(label: &str, search: impl FnOnce() -> Bfs) -> Bfs {
+fn timed<T>(label: &str, search: impl FnOnce() -> T) -> T {
     let start = Instant::now();
     let tree = search();
     let elapsed = start.elapsed();
@@ -267,6 +336,32 @@ fn long_path_and_reconstruction() {
     let zero = graph.zero_one_bfs([0]);
     assert_eq!(zero.dist[N - 1], Some(0));
     assert_eq!(zero.path_to(N - 1).unwrap(), path);
+    assert_eq!(timed("パス全点", || graph.bfs_distances([0])), tree.dist);
+    assert_eq!(
+        timed("パス指定点", || graph.bfs_distance([0], N - 1)),
+        Some(N - 1)
+    );
+    assert_eq!(
+        timed("パス復元用", || graph.bfs_to([0], N - 1))
+            .unwrap()
+            .path(),
+        path
+    );
+    assert_eq!(
+        timed("0 パス全点", || graph.zero_one_bfs_distances([0])),
+        zero.dist
+    );
+    assert_eq!(
+        timed("0 パス指定点", || graph
+            .zero_one_bfs_distance([0], N - 1)),
+        Some(0)
+    );
+    assert_eq!(
+        timed("0 パス復元用", || graph.zero_one_bfs_to([0], N - 1))
+            .unwrap()
+            .path(),
+        path
+    );
 }
 
 #[test]
@@ -287,6 +382,19 @@ fn large_random_graphs() {
         };
         let tree = timed(label, || graph.zero_one_bfs(sources.iter().copied()));
         assert_eq!(tree.dist, dijkstra(N, &edges, directed, &sources));
+        let starts = || sources.iter().copied();
+        assert_eq!(
+            timed(label, || graph.zero_one_bfs_distances(starts())),
+            tree.dist
+        );
+        assert_eq!(
+            timed(label, || graph.zero_one_bfs_distance(starts(), N - 1)),
+            tree.dist[N - 1]
+        );
+        assert_eq!(
+            timed(label, || graph.zero_one_bfs_to(starts(), N - 1)).map(|r| r.dist),
+            tree.dist[N - 1]
+        );
     }
     for e in &mut edges {
         e.2 = 1;
@@ -294,4 +402,80 @@ fn large_random_graphs() {
     let graph = Graph::undirected(N, &edges);
     let tree = timed("bfs 乱択", || graph.bfs(sources.iter().copied()));
     assert_eq!(tree.dist, dijkstra(N, &edges, false, &sources));
+    let starts = || sources.iter().copied();
+    assert_eq!(timed("全点", || graph.bfs_distances(starts())), tree.dist);
+    assert_eq!(
+        timed("指定点", || graph.bfs_distance(starts(), N - 1)),
+        tree.dist[N - 1]
+    );
+    assert_eq!(
+        timed("復元用", || graph.bfs_to(starts(), N - 1)).map(|r| r.dist),
+        tree.dist[N - 1]
+    );
+}
+
+fn compare_times<T: Eq>(label: &str, structure: impl Fn() -> T, distances: impl Fn() -> T) {
+    let expected = structure();
+    let measure = |run: &dyn Fn() -> T| {
+        let start = Instant::now();
+        let actual = std::hint::black_box(run());
+        let compute = start.elapsed();
+        assert!(actual == expected, "{label}");
+        let start = Instant::now();
+        drop(actual);
+        compute + start.elapsed()
+    };
+    let mut full = Vec::new();
+    let mut only = Vec::new();
+    for i in 0..22 {
+        let (a, b) = if i % 2 == 0 {
+            (measure(&structure), measure(&distances))
+        } else {
+            let b = measure(&distances);
+            (measure(&structure), b)
+        };
+        if i >= 2 {
+            full.push(a);
+            only.push(b);
+        }
+    }
+    let median = |mut v: Vec<Duration>| {
+        v.sort_unstable();
+        (v[9] + v[10]).as_secs_f64() * 500.
+    };
+    println!("{label}: {:.3} / {:.3} ms", median(full), median(only));
+}
+
+#[test]
+#[ignore = "他のテストと分けて時間を比較する"]
+fn compare_bfs_distances() {
+    const N: usize = 20_000;
+    let line = Graph::directed(N, (1..N).map(|v| (v - 1, v, (v % 2) as u8)));
+    let mut edges = Rng(0x704f_9472_a385_f332).edges(N, 4 * N);
+    edges.extend((1..N).map(|v| (v - 1, v, 1)));
+    let random = Graph::directed(N + 1, edges);
+    for (name, g, t) in [
+        ("近距離", &line, 10),
+        ("遠距離", &line, N - 1),
+        ("乱択", &random, N - 1),
+        ("未到達", &random, N),
+    ] {
+        println!("{name}（構造体 / 距離専用）");
+        compare_times("BFS 全点", || g.bfs([0]).dist, || g.bfs_distances([0]));
+        compare_times(
+            "BFS 指定点",
+            || g.bfs_to([0], t).map(|r| r.dist),
+            || g.bfs_distance([0], t),
+        );
+        compare_times(
+            "0-1 全点",
+            || g.zero_one_bfs([0]).dist,
+            || g.zero_one_bfs_distances([0]),
+        );
+        compare_times(
+            "0-1 指定点",
+            || g.zero_one_bfs_to([0], t).map(|r| r.dist),
+            || g.zero_one_bfs_distance([0], t),
+        );
+    }
 }
