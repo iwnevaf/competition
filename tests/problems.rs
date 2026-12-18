@@ -1,7 +1,11 @@
 #[path = "problems/bfs.rs"]
 mod bfs;
+#[path = "problems/dfs.rs"]
+mod dfs;
 #[path = "support/distances.rs"]
 mod distances;
+#[path = "support/dfs.rs"]
+mod reference;
 #[path = "support/run.rs"]
 mod run;
 
