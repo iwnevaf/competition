@@ -37,7 +37,7 @@ Library Checker に対応する問題がない場合や、代表的な使い方�
 2. 問題ごとのテストは `tests/problems/<分野>.rs` に置く。新しいファイルは `tests/problems.rs` から `#[path = "problems/<分野>.rs"] mod <分野>;` で読み込む。問題 ID をテストの関数名にする。
 3. テストの最初に `Submission::compile(id, modules)` を 1 回呼ぶ。`modules` は依存先も含めた `src` のファイル名から `.rs` を除いた列。例えば BFS では `Zero` を定義する `algebra` が `Fp` を使うため、`prime_field` とその依存先も含める。
 
-   [展開処理](../tests/support/expand.rs)は、`count_table` に必要な `collection` と、`collection` に必要な `chmin_chmax` が省かれていれば自動で補う（[回数表の提出形](count-table.md#提出形の検証)）。展開時には各ファイルを同名のモジュールで囲み、`collection` からはトレイトだけを、他のモジュールからは公開項目を再エクスポートする。これで複数のファイルが同じ名前を `use` しても衝突しない。取り除く `use crate::` と `use competition::` は 1 行で書く。
+   [展開処理](../tests/support/expand.rs)は、`count_table` に必要な `collection` と、`collection` に必要な `chmin_chmax` が省かれていれば自動で補う（[回数表の提出形](count-table.md#提出形の検証)）。[`prefix_sums` の依存先](prefix-sums.md#提出形を検証する)も自動で補う。展開時には各ファイルを同名のモジュールで囲み、`collection` からはトレイトだけを、他のモジュールからは公開項目を再エクスポートする。これで複数のファイルが同じ名前を `use` しても衝突しない。取り除く `use crate::` と `use competition::` は 1 行で書く。
 4. `submission.samples(id, check)` はディレクトリ内の全 `.in` を実行し、対応する `.out` とトークン列を比較してから `check(input, output)` を呼ぶ。追加の検査が不要なら `|_, _| {}` を渡す。乱択と上限の入力には `submission.run(input, limit)` を使い、返された文字列を愚直解やチェッカーで検査する。時間制限の型は `Duration`。
 
 `cargo test --test problems` で全問、`cargo test --release --test problems bfs_shortest_path -- --nocapture` で指定した問題の実行時間を確認できる。展開したソースとバイナリは Cargo のテスト用一時ディレクトリ（`CARGO_TARGET_TMPDIR`）の問題 ID ごとのディレクトリに置く。提出形のコンパイルはどちらも `rustc --edition=2024 -O` で行う。

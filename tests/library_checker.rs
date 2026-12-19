@@ -306,3 +306,18 @@ fn associative_array() {
         );
     }
 }
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn static_range_sum() {
+    for label in ["static_range_sum", "static_range_sum_unsigned"] {
+        let source = expand::submission(&format!("library_checker_{label}"), &["prefix_sums"]);
+        verify_with_time_limit(
+            "data_structure",
+            "static_range_sum",
+            label,
+            &source,
+            Duration::from_secs(5),
+        );
+    }
+}

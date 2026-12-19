@@ -41,9 +41,9 @@ pub use breadth_first_search::{
 };
 pub use chmin_chmax::{ChminChmax, chmax, chmin};
 pub use collection::{
-    AddAtExt, ChmaxAtExt, ChminAtExt, ClearExt, CollectionTypes, EntriesExt, EraseExt, HasKeyExt,
-    InsertAtExt, InsertIfAbsentExt, IsEmptyExt, LenExt, LookupExt, PopExt, PushExt, RemoveAtExt,
-    SetExt, SwapExt,
+    AddAtExt, ChmaxAtExt, ChminAtExt, ClearExt, CollectionTypes, EntriesExt, EraseExt, FoldExt,
+    HasKeyExt, InsertAtExt, InsertIfAbsentExt, IsEmptyExt, LenExt, LookupExt, PopExt, PushExt,
+    RemoveAtExt, SetExt, SwapExt,
 };
 pub use coordinate_compression::{CoordinateCompression, CoordinateCompressionExt, compress};
 pub use count_table::{CountTable, CountTableExt, count_table, count_table_dense};
@@ -61,7 +61,7 @@ pub use integer::{
     Integer, IntegerExt, IntegerIteratorExt, ceil_div, floor_div, gcd, gcd_all, lcm, lcm_all,
 };
 pub use monoid::{Monoid, Multiplicative, One};
-pub use prefix_sums::{PrefixSumsExt, prefix_sums};
+pub use prefix_sums::{PrefixSums, PrefixSumsExt, prefix_sums};
 pub use prime_field::Fp;
 pub use rational::{LazyRational, Rational};
 pub use union_find::UnionFind;

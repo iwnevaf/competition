@@ -1,6 +1,6 @@
 # 区間集約トレイト（FoldExt）
 
-**未実装の仕様（#101）。** 列の半開区間を、モノイドの演算で左から順にまとめた値を返す操作を、[コレクションの操作別トレイト](collection.md) の一つ `FoldExt` として定める。データ構造ごとの得意な条件は異なるが、呼び出しは `a.fold(l..r)` にそろえる。用途に合う構造を選べば、`solve` の照会の行は変えずに済む。
+[`FoldExt`](../src/collection.rs) は、列の半開区間をモノイドの演算で左から順に集約する[コレクションの操作別トレイト](collection.md)。データ構造ごとの得意な条件は異なるが、呼び出しは `a.fold(l..r)` にそろえる。用途に合う構造を選べば、`solve` の照会の行は変えずに済む。
 
 | 更新 | 演算に必要な条件 | 構造 | 区間集約の時間 | 仕様 |
 |---|---|---|---|---|
@@ -9,7 +9,7 @@
 | 一点加算 | 可換群 | Fenwick 木 | O(log n) | [#43](https://github.com/iwnevaf/competition/issues/43) |
 | なし | 冪等なモノイド（Min・Max など） | スパーステーブル | O(1) | 未起票 |
 
-表の後ろ 3 行は、この仕様では作らない。`FoldExt` の形と契約をそれらにも適用できるように決める。
+現在は `PrefixSums` が `FoldExt` を実装している。後ろの 3 行は今後の適用先を示す。
 
 ## 抽象版のインターフェース
 
@@ -43,24 +43,38 @@ where
 
 `LookupExt` を同時に実装する構造では、すべての `i < n` について `a.fold(i..i + 1) == *a.lookup(&i).unwrap()` が成り立つ。Fenwick 木のように要素を保持しない構造には `LookupExt` を要求しない（[collection.md](collection.md#後続の木への適用)）。
 
+## 使用例
+
+```rust
+use competition::{FoldExt, PrefixSums, collection};
+
+fn middle<C: FoldExt + ?Sized>(a: &C) -> C::Value {
+    a.fold(1..3)
+}
+
+let a = PrefixSums::from_unsigned([2_u64, 3, 5, 7]);
+assert_eq!(middle(&a), 8);
+assert_eq!(collection::fold(&a, ..=2), 10);
+```
+
 ## 契約テスト
 
-差し替え可能な実装に同じ検証を適用するため、実装 PR で次の形の検査関数をテスト側に用意する。要素の値は、`LookupExt` を持たない構造でも検証できるように別に渡す。
+差し替え可能な実装には[共通の検査関数](../tests/support/fold.rs)を使う。要素の値は、`LookupExt` を持たない構造でも検証できるように別に渡す。
 
 ```rust
 /// `a` の `fold` を、`values` を `m` で左から畳み込んだ値と比べる。
 fn check_fold_contract<C, M>(a: &C, m: &M, values: &[M::Value])
 where
-    C: FoldExt<Value = M::Value>,
+    C: FoldExt<Value = M::Value> + ?Sized,
     M: Monoid,
     M::Value: PartialEq + Debug;
 ```
 
 - すべての `0 <= l <= r <= n` について、`a.fold(l..r)` が `values[l..r]` の左からの畳み込みと一致する。空区間では `m.identity()` と一致する。
 - 同じ区間 `[l, r)` を、それを表せる `RangeBounds` の各形で渡しても結果が同じになる。`l..r` は常に、`l..=r - 1` は `r >= 1` のとき、`..r` と `..=r - 1` は `l == 0` のとき、`l..` は `r == n` のとき、`..` は `l == 0` かつ `r == n` のとき、`Bound` の組 `(Excluded(l - 1), Excluded(r))` と `(Excluded(l - 1), Included(r - 1))` は `l >= 1`（後者はさらに `r >= 1`）のときに使う。
-- `l > r`、`r > n`、`..=usize::MAX`、始点が `Excluded(usize::MAX)` の区間でパニックする。`std::panic::catch_unwind` で確かめる。`&C` を閉包に渡すので、実装では `AssertUnwindSafe` で包むか `C: RefUnwindSafe` を境界に加える。上の検査関数のシグネチャは最終形ではなく、実装 PR で調整してよい。
+- `l > r`、`r > n`、`..=usize::MAX`、始点が `Excluded(usize::MAX)` の区間でパニックする。`std::panic::catch_unwind` で確かめる。`&C` を閉包に渡すので、検査用の閉包を `AssertUnwindSafe` で包む。
 - 自由関数 `collection::fold` がメソッドと同じ結果を返す。
 - 非可換な演算（$\mathbb{F}_p$ 上の一次関数の合成など）で、左右を入れ替えた畳み込みと区別できる入力を含める。
 - `n = 0, 1, 2, 3` と、2 のべきでない長さを含める。乱択では長さ 0〜20 程度の小さな入力を広く試す。
 
-#39・#43 の実装でも同じ関数を使う。各構造の更新操作を挟んだ検証は、それぞれの仕様で追加する。
+[`PrefixSums` のテスト](../tests/static_prefix_sums.rs)は `cargo test --test static_prefix_sums` で実行できる。#39・#43 の実装でも同じ関数を使う。各構造の更新操作を挟んだ検証は、それぞれの仕様で追加する。

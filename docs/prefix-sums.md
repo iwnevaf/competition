@@ -2,7 +2,7 @@
 
 先頭からの和を 1 回計算しておくと、同じ列に対する区間和を差で求められる。[Library Checker の Static Range Sum](https://judge.yosupo.jp/problem/static_range_sum)
 
-このモジュールは、累積和を `Vec` で返す関数 `prefix_sums` と、群の演算で区間集約を返す構造体 [`PrefixSums`](#静的な累積和-prefixsums)（**未実装の仕様、#101**）を提供する。
+このモジュールは、累積和を `Vec` で返す関数 `prefix_sums` と、群の演算で区間集約を返す構造体 [`PrefixSums`](#静的な累積和-prefixsums)を提供する。
 
 | 使いたいもの | 選ぶ API |
 |---|---|
@@ -34,39 +34,18 @@ assert_eq!(sums, [0, 2, 6, 12]);
 
 ## 提出形を検証する
 
-[Library Checker で検証する](library-checker.md) の手順で公式リポジトリを取得し、`lc_problems` をその作業ディレクトリに設定する。次の Bash コマンドは、doc コメントを省いた単一の提出ファイルを作り、問題 ID `static_range_sum` の公式チェッカーで検証する。
+[Library Checker の準備手順](library-checker.md)で公式リポジトリを取得した後、次のコマンドで `static_range_sum` の[既存の提出例](../examples/library_checker_static_range_sum.rs)と [`from_unsigned` 版](../examples/library_checker_static_range_sum_unsigned.rs)を検証する。各提出例を 1 ファイルに展開し、`rustc --edition=2024 -O` でコンパイルして、公式チェッカーで照合する。
 
 ```bash
-(
-    set -euo pipefail
-    shopt -s nullglob
-
-    python3 "$lc_problems/generate.py" -p static_range_sum
-    problem_dir="$lc_problems/data_structure/static_range_sum"
-    inputs=("$problem_dir"/in/*.in)
-    test "${#inputs[@]}" -gt 0
-
-    submission_dir=$(mktemp -d)
-    {
-        sed '/^[[:space:]]*\/\/\//d' src/prefix_sums.rs
-        sed '/^use competition::PrefixSumsExt;$/d' examples/library_checker_static_range_sum.rs
-    } > "$submission_dir/static_range_sum.rs"
-    rustc --edition=2024 -O "$submission_dir/static_range_sum.rs" -o "$submission_dir/static_range_sum"
-
-    for input in "${inputs[@]}"; do
-        case_name=${input##*/}
-        printf 'static_range_sum: %s\n' "$case_name"
-        "$submission_dir/static_range_sum" < "$input" > "$submission_dir/actual.out"
-        "$problem_dir/checker" "$input" "$submission_dir/actual.out" "$problem_dir/out/${case_name%.in}.out"
-    done
-    printf 'static_range_sum: %d ケース成功\n' "${#inputs[@]}"
-    printf '提出ファイル: %s/static_range_sum.rs\n' "$submission_dir"
-)
+python3 .library-checker/problems/generate.py -p static_range_sum
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact static_range_sum --nocapture
 ```
+
+`src/prefix_sums.rs` には `PrefixSums` も含まれるため、既存の関数だけを使う場合も依存先の展開が必要になる。[共通の展開処理](../tests/support/expand.rs)に `&["prefix_sums"]` を渡すと、`index_or_minus_one`・`algebra`・`collection` と、それらが使う `prime_field`・`binary_power`・`monoid`・`chmin_chmax` を補う。提出ファイルは `CARGO_TARGET_TMPDIR` の下の `static_range_sum/static_range_sum.rs` と `static_range_sum_unsigned/static_range_sum_unsigned.rs` に生成される。
 
 ## 静的な累積和 `PrefixSums`
 
-**未実装の仕様（#101）。** 更新のない列を受け取り、群の演算で任意区間の集約を O(1) で返す。[区間集約トレイト `FoldExt`](fold.md) を実装するので、照会はセグメント木（#39）や Fenwick 木（#43）と同じ `a.fold(l..r)` で書ける。元の値も保持し、`a[i]` で読み取れる。更新の操作は持たない。
+[`PrefixSums`](../src/prefix_sums.rs) は更新のない列を受け取り、群の演算で任意区間の集約を O(1) で返す。[区間集約トレイト `FoldExt`](fold.md) を実装するので、照会はセグメント木（#39）や Fenwick 木（#43）と同じ `a.fold(l..r)` で書ける。元の値も保持し、`a[i]` で読み取れる。更新の操作は持たない。
 
 ### 提出コードで何が変わるか
 
@@ -270,9 +249,17 @@ $$
 | `none` | `a` を含まない、`N = 1` | `1 3` / `b` / `0 1` / `0 0` / `1 1` | `0` / `0` / `0` |
 | `all` | すべて `a` | `4 3` / `aaaa` / `0 4` / `1 3` / `2 2` | `4` / `2` / `0` |
 
-### 実装 PR での検証条件
+### 検証条件
 
-- **`FoldExt` の契約テスト:** [fold.md の検査関数](fold.md#契約テスト)を、`Additive<i64>`・`Additive<Fp<998244353>>`・上の `Affine` の `PrefixSums` に適用する。固定ケースは長さ 0〜3 と 2 のべきでない長さ、乱択は長さ 0〜20 で、愚直な畳み込みと比べる。シードを固定し、失敗した入力を出力する。
+[既存の関数とメソッド](../tests/prefix_sums.rs)と[静的な累積和](../tests/static_prefix_sums.rs)は、次のコマンドで検証できる。
+
+```bash
+cargo test --test prefix_sums --test static_prefix_sums
+cargo test --release --test prefix_sums --test static_prefix_sums
+cargo test --doc
+```
+
+- **`FoldExt` の契約テスト:** [fold.md の検査関数](fold.md#契約テスト)を、`Additive<i64>`・`Additive<Fp<998244353>>`・上の `Affine` の `PrefixSums` に適用する。固定ケースは長さ 0〜3 と 2 のべきでない長さ、乱択は長さ 0〜20 の各 10 件で、愚直な畳み込みと比べる。シードを固定し、失敗した入力を出力する。
 - **空入力:** `len() == 0`、`is_empty()`、`fold(..)` と `fold(0..0)` が単位元、`a[0]` がパニック、`lookup(&0)` が `None`、`entries()` が空、`as_slice()` が空。
 - **読み取り:** `a[i]`・`lookup`・`has_key`・`entries`・`as_slice`・`len` が入力と一致する。すべての `i < n` で `fold(i..i + 1) == a[i]`。範囲外の `a[i]` がパニックする。
 - **演算の回数:** 呼び出しを数えるモノイドで、`new` が `identity` 1 回・`op` `n` 回・`inv` 0 回、`fold` が `inv` 1 回・`op` 1 回であることを確かめる。
@@ -281,5 +268,35 @@ $$
 - **更新系がないこと:** `a[i] = x`、`a.set(i, x)` が `compile_fail` になることを、通る通常例と対にして `cargo test --doc` で確かめる。`a.set` の例では `use competition::SetExt;` を書き、トレイトを読み込んでいないことが失敗の理由にならないようにする。
 - **整数の境界:** `Additive<i64>` で累積値が `i64::MAX` に達する入力が正しく扱える。すべての $P_k$ が範囲内のまま、区間の値が `i64::MIN` や `i64::MAX` になる入力（例: $P_s = 1$、$P_e = $ `i64::MIN + 1`）が正しく扱える。$P_k$ が `i64::MIN` になる入力は契約の範囲外なので、乱択の範囲から除く。
 - **`from_unsigned`:** 各符号なし型（`u8`〜`u128`・`usize`）で、`new` と `map` で書いた場合と一致する。要素が $2^{b-1} - 1$ なら構築でき、$2^{b-1}$ ならパニックする。要素は収まるが累積値だけが変換先を超える入力は契約の範囲外なので、`cfg(debug_assertions)` で `overflow-checks` が有効な既定の debug ビルドに限り、パニックすることを参考として確かめる（release ビルドでは検査しない）。
-- **提出形:** Library Checker の `static_range_sum` の全公式ケースを、ヘルパー版の提出例（新しい `examples/` ファイル）で通す。自作の `prefix_sums_composite`・`prefix_sums_count` はサンプルの全件と、愚直解との乱択比較を行う。上限の入力（$N = Q = 5 \times 10^5$）はテスト内で生成し、release ビルドで 1 ケース 5 秒以内に終わることを確かめる。debug ビルドの停止検知は 15 秒とする。提出形は `rustc --edition=2024 -O` でコンパイルし、入力条件・時間上限・ビルド設定・実行環境・実測値を記録する。
-- **既存の経路:** `prefix_sums` モジュールが `collection`・`algebra`・`monoid`・`index_or_minus_one`（と `algebra` が依存する `prime_field`）に依存するようになる。[提出形を検証する](#提出形を検証する) の連結コマンドは `src/prefix_sums.rs` だけを連結しているので、実装 PR で依存先も含めるように更新し（または提出形の展開の共通処理を使い）、既存の `prefix_sums` の提出例と単体テストが通ることを確かめる。既存の `prefix_sums` だけを使う提出でも、展開されるライブラリのコードは増える。AGENTS.md §2 の方針どおり、展開されるコード量は問わない。
+- **提出形**は[公式チェック](#提出形を検証する)と[自作例のテスト](../tests/problems/prefix_sums.rs)で検証する。
+
+### 自作例の検証方法
+
+```bash
+cargo test --release --test problems prefix_sums:: -- --test-threads=1 --nocapture
+cargo test --test problems prefix_sums:: -- --test-threads=1 --nocapture
+```
+
+各問のサンプルに加え、固定シードの乱択 42 件（各 50 照会）と、上限の $N = Q = 500000$ の 1 件を検証する。上限では $l = 0, \ldots, N-1$ について区間 $[l, N)$ を順に照会し、全出力を比較する。
+
+- [一次関数の区間合成](../examples/prefix_sums_composite.rs)の乱択では、各関数を入力順に整数の剰余演算で直接適用する。上限では $f_i(x) = 2x + 1 - i$ とし、照会ごとに $x = l + 1$ を与える。$f_i(i + d) = i + 1 + 2d$ なので、答えは $N + 2^{N-l}$ を 998244353 で割った余りになる。期待値は 2 のべきの表から求める。
+- [文字の出現回数](../examples/prefix_sums_count.rs)の乱択では部分文字列に含まれる `a` を数える。上限では `abc` を繰り返して長さ $N$ に切り、先頭 $k$ 文字の `a` の個数 $\lceil k/3 \rceil$ の差で照合する。
+
+### 提出形の計測結果
+
+Debian GNU/Linux 13（x86_64）、AMD EPYC 9V74（3 論理 CPU、割り当て上限 2 コア相当）、メモリ上限 8 GiB、rustc 1.100.1 で確認した。提出形はテスト側のプロファイルにかかわらず `rustc --edition=2024 -O` でビルドした。[計測区間](../tests/support/run.rs)は起動直後から終了確認までで、入出力を含み、入力生成・コンパイル・出力照合を除く。終了確認の間隔は最大約 5 ms で、表の値は ms 単位に丸めた。
+
+公式ケースは [Library Checker の手順](library-checker.md)に記載した上流版を使い、全問を直列に実行した。次のコマンドは他の問題の公式データも必要とする。`static_range_sum` だけを検証する場合は[上のコマンド](#提出形を検証する)を使う。
+
+```bash
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --test-threads=1 --nocapture
+```
+
+| 提出例 | 入力 | release | debug |
+|---|---|---:|---:|
+| `static_range_sum`（既存の関数） | 公式 11 件の最長 | 91 ms | — |
+| `static_range_sum_unsigned`（`from_unsigned`） | 公式 11 件の最長 | 97 ms | — |
+| `prefix_sums_composite` | 50 万要素・50 万照会 | 102 ms | 92 ms |
+| `prefix_sums_count` | 50 万文字・50 万照会 | 41 ms | 41 ms |
+
+公式ケースは両提出例とも全件成功し、最長はどちらも `max_random_00`（50 万要素・50 万照会）だった。自作例は両プロファイルでサンプル計 7 件、乱択計 84 件、上限計 2 件の全出力が一致した。性能判定は release で 1 ケース 5 秒以内とし、自作例の debug では停止検知の上限を 15 秒とした。
