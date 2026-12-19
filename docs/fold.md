@@ -18,7 +18,7 @@ pub trait FoldExt: CollectionTypes<Key = usize> {
     fn fold(&self, range: impl RangeBounds<usize>) -> Self::Value;
 }
 
-pub fn fold<C>(collection: &C, range: impl RangeBounds<usize>) -> C::Value
+pub fn fold<C>(a: &C, range: impl RangeBounds<usize>) -> C::Value
 where
     C: FoldExt + ?Sized;
 ```
@@ -26,7 +26,7 @@ where
 - トレイトは `collection` モジュールに置き、他の操作別トレイトと同じくクレート直下に名前を指定して再公開する。自由関数 `fold` は `competition::collection` 配下に置き、`collection::fold(&a, l..r)` と呼ぶ。一般名を `use competition::*;` で持ち込まない方針（[collection.md](collection.md#公開-api)）に従う。
 - `CollectionTypes` を上位トレイトにする。セグメント木が `LookupExt` や `SetExt` も実装するとき、`FoldExt + LookupExt` と組み合わせても `Value` が一つに決まる。`Key = usize` は列の添字を表す。
 - トレイトはモノイドを公開せず、群や可換性も要求しない。演算に必要な条件は、各構造の構築関数の型境界で表す。冪等なモノイドを使うスパーステーブルなど、群でない構造も実装できる。
-- `range` に `RangeBounds<usize>` を使うので、`..`・`l..`・`..r`・`l..r`・`..=r`・`l..=r` のどれでも書ける。ジェネリックなメソッドを持つので `dyn FoldExt` にはできない。必要になった用途はない。
+- `range` に `RangeBounds<usize>` を使うので、`..`・`l..`・`..r`・`l..r`・`..=r`・`l..=r` のどれでも書ける。ジェネリックなメソッドを持つので `dyn FoldExt` にはできない。必要とする用途はまだない。
 - 戻り値は値で返す。集約値の多くは計算で作られ、参照を返せないため。
 
 ## 契約
@@ -57,8 +57,8 @@ where
 ```
 
 - すべての `0 <= l <= r <= n` について、`a.fold(l..r)` が `values[l..r]` の左からの畳み込みと一致する。空区間では `m.identity()` と一致する。
-- 同じ区間を `RangeBounds` の各形（`..`・`l..`・`..r`・`l..r`・`r >= 1` のときの `..=r - 1`・`l..=r - 1`、`l >= 1` のときの `Bound` の組 `(Excluded(l - 1), Excluded(r))`）で渡しても結果が同じになる。
-- `l > r`、`r > n`、`..=usize::MAX`、始点が `Excluded(usize::MAX)` の区間でパニックする。`std::panic::catch_unwind` で確かめる。
+- 同じ区間 `[l, r)` を、それを表せる `RangeBounds` の各形で渡しても結果が同じになる。`l..r` は常に、`l..=r - 1` は `r >= 1` のとき、`..r` と `..=r - 1` は `l == 0` のとき、`l..` は `r == n` のとき、`..` は `l == 0` かつ `r == n` のとき、`Bound` の組 `(Excluded(l - 1), Excluded(r))` と `(Excluded(l - 1), Included(r - 1))` は `l >= 1`（後者はさらに `r >= 1`）のときに使う。
+- `l > r`、`r > n`、`..=usize::MAX`、始点が `Excluded(usize::MAX)` の区間でパニックする。`std::panic::catch_unwind` で確かめる。`&C` を閉包に渡すので、実装では `AssertUnwindSafe` で包むか `C: RefUnwindSafe` を境界に加える。上の検査関数のシグネチャは最終形ではなく、実装 PR で調整してよい。
 - 自由関数 `collection::fold` がメソッドと同じ結果を返す。
 - 非可換な演算（$\mathbb{F}_p$ 上の一次関数の合成など）で、左右を入れ替えた畳み込みと区別できる入力を含める。
 - `n = 0, 1, 2, 3` と、2 のべきでない長さを含める。乱択では長さ 0〜20 程度の小さな入力を広く試す。

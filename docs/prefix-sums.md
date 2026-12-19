@@ -138,11 +138,21 @@ let c = PrefixSums::from_unsigned(s.bytes().map(|b| usize::from(b == b'a')));
 let answer = c.fold(l..r);
 ```
 
+**注意:** `u32` で読んだ値をヘルパーに渡すと `i32` で累積するので、和が約 $2.1 \times 10^9$ を超えると[前提条件](#契約)を外れる。$10^9$ 程度の値は `u64` か `i64` で読む。
+
 比較の結果は次のとおり。
 
 - 加法だけなら、既存の `prefix_sums` が最も短い。`PrefixSums` に置き換える理由は書く量ではなく、`s[r] - s[l]` の添字の取り違えをなくすこと、更新が必要になったときに構築の行だけをセグメント木や Fenwick 木に変えればよいこと、`a[i]` で元の値を読めること、非可換な群を扱えることにある。
-- 符号なし整数には `Neg` がなく、`Additive<u64>` は `Group` にならない。抽象版では、読み取りの型か `map` で符号付きに直し、`Additive::new()` を渡す必要がある。`from_unsigned` はこの 2 か所を省き、1 問目と 3 問目で同じ書き方になる。変換先の型を選ぶ手間もない。そこで、[ヘルパーの採用基準](../AGENTS.md)の「複数の例題で同じ書き方が繰り返される」に当たるとして採用する。
-- 符号付きの値に対する `PrefixSums::additive(values)` のような短縮形は採用しない。省けるのは `Additive::new()` だけで、型は推論されるため型注釈も要らない。
+- 符号なし整数には `Neg` がなく、`Additive<u64>` は `Group` にならない。1 問目と 3 問目のように値を自分で読み取るなら、読み取りの型を符号付きにすれば抽象版でも書く量はほぼ変わらない。`from_unsigned` が効くのは、別の処理で得た値（`CountTable` の回数、添字、他の関数が返す `Vec<usize>` など）がすでに符号なしの型で手元にある場合である。
+
+  ```rust
+  // counts: Vec<usize> は別の処理で求めた値
+  let a = PrefixSums::new(counts.iter().map(|&c| isize::try_from(c).unwrap()), Additive::new()); // 抽象版
+  let a = PrefixSums::from_unsigned(counts.iter().copied());                                    // ヘルパー
+  ```
+
+  抽象版では変換先の型を選び、`try_from` と `unwrap` を書く必要がある。`c as i64` と短く書くと、範囲外の値が黙って負の数になる。`from_unsigned` は同じ幅の符号付き整数を選び、範囲外ならパニックするので、[ヘルパーの採用基準](../AGENTS.md)の「書き間違えやすい箇所をなくせる」と「`solve` で書く量が明らかに減る」に当たるとして採用する。1 問目と 3 問目のヘルパー版も同じ書き方で書ける。
+- 符号付きの値に対する `PrefixSums::additive(values)` のような短縮形は採用しない。省けるのは `Additive::new()` だけで、型の選択や変換の書き間違いも起きないため。
 - `PrefixSumsExt` に `PrefixSums` を作るメソッドは追加しない。`new` が `IntoIterator` を受け取るので、イテレーターチェーンを 1 回の呼び出しで包めば足りる。既存の `PrefixSumsExt::prefix_sums` は今までどおり `Vec` を返す。
 
 ### 公開 API
@@ -180,7 +190,7 @@ impl<M: Group> CollectionTypes for PrefixSums<M> {
 
 - `prefix_sums` モジュールに置き、`PrefixSums` をクレート直下で再公開する。`UnsignedToSigned` は [出力テンプレート](output-templates.md) で定義済みのトレイトを使う。
 - `fold`・`len`・`is_empty` は固有メソッドとしても持ち、トレイトを `use` しなくても呼べる。トレイトの実装は固有メソッドに委譲する。
-- `Clone` は `M` と `M::Value` がともに `Clone` のとき、`Debug` はともに `Debug` のときに実装する。`derive` では `M::Value` の境界が付かないので、手で実装する。
+- `#[derive(Clone, Debug)]` を付ける。`Clone` は `M` と `M::Value` がともに `Clone` のとき、`Debug` はともに `Debug` のときに実装される。
 - `IndexMut`・`SetExt` などの更新系は実装しない。元の値を書き換えると累積値と食い違うため。`Deref<Target = [M::Value]>` も実装しない。スライスの `len` などが `LenExt` と重なるうえ、スマートポインタでない型への `Deref` は意図を読み取りにくくする。スライスが必要なら `as_slice()` を使う。
 
 ### 契約
@@ -192,7 +202,7 @@ impl<M: Group> CollectionTypes for PrefixSums<M> {
 - **`a[i]`・`lookup(&i)`:** `i < n` なら $v_i$ への参照を返す。`a[i]` は `i >= n` でパニックし、`lookup` は `None` を返す。`has_key(&i)` は `i < n`。
 - **`entries()`・`as_slice()`:** 添字の昇順に $(i, v_i)$ を返す。`as_slice()` は入力順の元の値のスライス。
 - **`len()`・`is_empty()`:** 要素数 `n` と `n == 0`。
-- **値の複製をしない。** `M::Value: Clone` を要求せず、構築・照会・読み取りのどこでも値を複製しない。`fold(..r)` も $P_0^{-1} \cdot P_r$ として計算する。
+- **構造体は値を複製しない。** `M::Value: Clone` を要求せず、構築・照会・読み取りで構造体自身は値を複製しない。演算の内部での複製はモノイドの実装による（`Additive` の `op` は両辺を複製する）。`fold(..r)` も $P_0^{-1} \cdot P_r$ として計算する。
 - **`from_unsigned(values)`:** `PrefixSums::new(values.into_iter().map(UnsignedToSigned::to_signed), Additive::new())` と同じ。符号なし整数を同じ幅の符号付き整数（`u8`→`i8`、…、`u128`→`i128`、`usize`→`isize`）に変換し、`fold` もその型で返す。
 
 | 入力 | 変換先 | 前提条件 |
@@ -201,7 +211,7 @@ impl<M: Group> CollectionTypes for PrefixSums<M> {
 | `usize` | `isize` | 各要素と途中の累積値が `isize::MAX` 以下 |
 
 - 要素が変換先に収まらない場合は、`UnsignedToSigned::to_signed` の契約どおり、その要素を読んだ時点でパニックする。
-- 要素は収まるが累積値が収まらない入力は契約の範囲外とする。挙動は変換先の型の `Add` に従い、debug ビルドではパニックし、release ビルドでは折り返す。
+- 要素は収まるが累積値が収まらない入力は契約の範囲外とし、挙動を保証しない。参考として、変換先の型の `Add` に従うので、Cargo の既定のプロファイルでは debug ビルド（`overflow-checks` が有効）でパニックし、release ビルド（無効）では折り返す。
 - 幅の違う型で累積したい場合は、呼び出し側で `map` を使って変換し、`new` に渡す。特に `u32` の入力は `i32` で累積するので、和が約 $2.1 \times 10^9$ を超えると前提を外れる。$10^9$ 程度の値の和には、`map(i64::from)` で `i64` にしてから `new` を使う。
 
 ### 正しさと計算量
@@ -221,7 +231,7 @@ $$
 | `a[i]`・`lookup`・`has_key`・`len`・`is_empty`・`as_slice` | なし | O(1) |
 | `entries()` の全走査 | なし | O(n + 1) |
 
-時間は演算と値の移動を定数時間とした場合。メモリは元の値 `n` 個と累積値 `n + 1` 個に演算の値を加えた分で、構築の後は増えない。キャッシュは持たない。
+時間は演算と値の移動を定数時間とした場合。保持する値の個数は、元の値 `n` 個と累積値 `n + 1` 個に演算の値を加えた分で、構築の後は増えない。`IntoIterator` から長さが分からない入力では、`Vec` の確保済み容量が要素数より大きくなることがある（最大で約 2 倍）。キャッシュは持たない。
 
 `Additive<T>` を符号付き整数で使う場合は、すべての $P_k$ が `T` で表せて `T::MIN` でないこと（逆元 $-P_k$ を計算するため）、照会する区間の値が `T` で表せることを前提とする。区間の値が収まっても途中の累積値があふれる場合は範囲外になる。
 
@@ -268,8 +278,8 @@ $$
 - **演算の回数:** 呼び出しを数えるモノイドで、`new` が `identity` 1 回・`op` `n` 回・`inv` 0 回、`fold` が `inv` 1 回・`op` 1 回であることを確かめる。
 - **複製しないこと:** `Clone` を実装しない値型の群で、構築・`fold`・読み取りができる。
 - **トレイトでの利用:** `FoldExt + LookupExt` などを要求するジェネリックな関数に渡せる。自由関数 `collection::fold` がメソッドと一致する。トレイトを `use` しなくても固有メソッドで呼べる。
-- **更新系がないこと:** `a[i] = x`、`a.set(i, x)` が `compile_fail` になることを、通る通常例と対にして `cargo test --doc` で確かめる。
-- **整数の境界:** `Additive<i64>` で累積値が `i64::MAX` に達する入力が正しく扱える。$P_k$ が `i64::MIN` になる入力は契約の範囲外なので、乱択の範囲から除く。
-- **`from_unsigned`:** 各符号なし型（`u8`〜`u128`・`usize`）で、`new` と `map` で書いた場合と一致する。要素が $2^{b-1} - 1$ なら構築でき、$2^{b-1}$ ならパニックする。要素は収まるが累積値だけが変換先を超える入力は、契約の範囲外であることを確かめる目的で、debug ビルドに限りパニックすることを確かめる（release ビルドでは検査しない）。
+- **更新系がないこと:** `a[i] = x`、`a.set(i, x)` が `compile_fail` になることを、通る通常例と対にして `cargo test --doc` で確かめる。`a.set` の例では `use competition::SetExt;` を書き、トレイトを読み込んでいないことが失敗の理由にならないようにする。
+- **整数の境界:** `Additive<i64>` で累積値が `i64::MAX` に達する入力が正しく扱える。すべての $P_k$ が範囲内のまま、区間の値が `i64::MIN` や `i64::MAX` になる入力（例: $P_s = 1$、$P_e = $ `i64::MIN + 1`）が正しく扱える。$P_k$ が `i64::MIN` になる入力は契約の範囲外なので、乱択の範囲から除く。
+- **`from_unsigned`:** 各符号なし型（`u8`〜`u128`・`usize`）で、`new` と `map` で書いた場合と一致する。要素が $2^{b-1} - 1$ なら構築でき、$2^{b-1}$ ならパニックする。要素は収まるが累積値だけが変換先を超える入力は契約の範囲外なので、`cfg(debug_assertions)` で `overflow-checks` が有効な既定の debug ビルドに限り、パニックすることを参考として確かめる（release ビルドでは検査しない）。
 - **提出形:** Library Checker の `static_range_sum` の全公式ケースを、ヘルパー版の提出例（新しい `examples/` ファイル）で通す。自作の `prefix_sums_composite`・`prefix_sums_count` はサンプルの全件と、愚直解との乱択比較を行う。上限の入力（$N = Q = 5 \times 10^5$）はテスト内で生成し、release ビルドで 1 ケース 5 秒以内に終わることを確かめる。debug ビルドの停止検知は 15 秒とする。提出形は `rustc --edition=2024 -O` でコンパイルし、入力条件・時間上限・ビルド設定・実行環境・実測値を記録する。
-- **既存の経路:** `prefix_sums` モジュールが `collection` などに依存するようになるので、[提出形を検証する](#提出形を検証する) の連結コマンドと、既存の `prefix_sums` のテストが引き続き通ることを確かめる。
+- **既存の経路:** `prefix_sums` モジュールが `collection`・`algebra`・`monoid`・`index_or_minus_one`（と `algebra` が依存する `prime_field`）に依存するようになる。[提出形を検証する](#提出形を検証する) の連結コマンドは `src/prefix_sums.rs` だけを連結しているので、実装 PR で依存先も含めるように更新し（または提出形の展開の共通処理を使い）、既存の `prefix_sums` の提出例と単体テストが通ることを確かめる。既存の `prefix_sums` だけを使う提出でも、展開されるライブラリのコードは増える。AGENTS.md §2 の方針どおり、展開されるコード量は問わない。

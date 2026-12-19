@@ -83,7 +83,7 @@ where
 
 `competition::collection` を公開し、クレート直下には `CollectionTypes` と各操作のトレイトだけを名前を指定して再公開する。`use competition::{LookupExt, SetExt};` で `a.lookup(&k)` と `a.set(k, v)` を使える。
 
-17 個の自由関数は `competition::collection` 配下に置く。`use competition::*;` で `len` や `swap` などの一般名を持ち込まないようにする。例えば `use competition::collection;` と `use std::mem::swap;` を併用し、位置の交換は `collection::swap(&mut a, i, j)`、変数の交換は `swap(&mut x, &mut y)` と書き分ける。
+17 個の自由関数は `competition::collection` 配下に置く。区間集約の自由関数 `collection::fold` も同じ方針で置く（[fold.md](fold.md)、#101）。`use competition::*;` で `len` や `swap` などの一般名を持ち込まないようにする。例えば `use competition::collection;` と `use std::mem::swap;` を併用し、位置の交換は `collection::swap(&mut a, i, j)`、変数の交換は `swap(&mut x, &mut y)` と書き分ける。
 
 ### 型と読み取り
 
