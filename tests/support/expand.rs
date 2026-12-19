@@ -23,7 +23,16 @@ fn module(source: &mut String, path: &str) {
 
 pub fn library(modules: &[&str]) -> String {
     let mut modules = modules.to_vec();
-    for (name, dependency) in [("count_table", "collection"), ("collection", "chmin_chmax")] {
+    for (name, dependency) in [
+        ("prefix_sums", "index_or_minus_one"),
+        ("prefix_sums", "algebra"),
+        ("prefix_sums", "collection"),
+        ("count_table", "collection"),
+        ("collection", "chmin_chmax"),
+        ("algebra", "prime_field"),
+        ("prime_field", "binary_power"),
+        ("binary_power", "monoid"),
+    ] {
         if modules.contains(&name) && !modules.contains(&dependency) {
             modules.insert(0, dependency);
         }

@@ -95,3 +95,7 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test l
 python3 .library-checker/problems/generate.py -p associative_array
 LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact associative_array --nocapture
 ```
+
+## Static Range Sum を検証する
+
+[Static Range Sum](https://judge.yosupo.jp/problem/static_range_sum) は [累積和の検証手順](prefix-sums.md#提出形を検証する)で、既存の `prefix_sums` と `PrefixSums::from_unsigned` の両方を確認する。どちらも共通の展開処理で `prefix_sums` と依存先を連結し、1 ケース 5 秒以内で実行する。

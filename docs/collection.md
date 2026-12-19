@@ -83,7 +83,7 @@ where
 
 `competition::collection` を公開し、クレート直下には `CollectionTypes` と各操作のトレイトだけを名前を指定して再公開する。`use competition::{LookupExt, SetExt};` で `a.lookup(&k)` と `a.set(k, v)` を使える。
 
-17 個の自由関数は `competition::collection` 配下に置く。今後実装する区間集約の自由関数 `collection::fold` も同じ方針で置く（[fold.md](fold.md)、#101）。`use competition::*;` で `len` や `swap` などの一般名を持ち込まないようにする。例えば `use competition::collection;` と `use std::mem::swap;` を併用し、位置の交換は `collection::swap(&mut a, i, j)`、変数の交換は `swap(&mut x, &mut y)` と書き分ける。
+以下の 17 操作と[区間集約](fold.md)の `fold` を合わせた 18 個の自由関数を `competition::collection` 配下に置く。`use competition::*;` で `len` や `swap` などの一般名を持ち込まないようにする。例えば `use competition::collection;` と `use std::mem::swap;` を併用し、位置の交換は `collection::swap(&mut a, i, j)`、変数の交換は `swap(&mut x, &mut y)` と書き分ける。
 
 ### 型と読み取り
 
@@ -226,6 +226,8 @@ pub fn remove_at<C: RemoveAtExt + ?Sized>(a: &mut C, i: usize) -> C::Value;
 通常のメソッド呼び出しでは固有メソッドが選ばれることがある。`len`・`is_empty`・`clear`・`push`・`pop`・`swap` など同名の操作は既存の実装に委譲し、結果をそろえる。例えば `Vec` のトレイト実装では `Vec::push(self, value)` や `self.as_mut_slice().swap(i, j)` と書き、再帰を避ける。呼び出し側でトレイトを指定する場合は `PushExt::push(&mut a, value)` と書く。
 
 ## 対応表と計算量
+
+[静的な累積和 `PrefixSums`](prefix-sums.md#静的な累積和-prefixsums) は次の表の読み取り 5 操作と、別途定めた [`FoldExt`](fold.md) を実装する。キーは `usize`、値は群の要素で、読み取りはスライスと同じ。更新操作は持たない。
 
 ○ は初版で実装、△ は値型が上記の演算を満たすときに実装、— は対象外。Map と Set はそれぞれハッシュ表版と木版を含む。
 

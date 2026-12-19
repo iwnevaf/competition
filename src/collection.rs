@@ -1,3 +1,5 @@
+use std::ops::RangeBounds;
+
 mod map;
 mod sequence;
 mod set;
@@ -80,6 +82,31 @@ pub fn entries<'a, C: EntriesExt + ?Sized>(
     a: &'a C,
 ) -> impl Iterator<Item = (C::KeyRef<'a>, &'a C::Value)> + 'a {
     EntriesExt::entries(a)
+}
+
+/// 列の任意の区間を左から順に集約する。
+pub trait FoldExt: CollectionTypes<Key = usize> {
+    /// スライスと同じ境界で指定した区間を集約する。空区間では単位元を返す。
+    /// 始点が終点を超える場合、範囲外の場合、境界の変換であふれる場合はパニックする。
+    /// 計算量は実装に依存する。
+    fn fold(&self, range: impl RangeBounds<usize>) -> Self::Value;
+}
+
+/// [`FoldExt::fold`] と同じ。
+///
+/// ```
+/// use competition::*;
+/// let a = PrefixSums::from_unsigned([2_u64, 3, 5]);
+/// assert_eq!(collection::fold(&a, 1..), 8);
+/// ```
+///
+/// ```compile_fail,E0425
+/// use competition::*;
+/// let a = PrefixSums::from_unsigned([2_u64, 3, 5]);
+/// fold(&a, 1..);
+/// ```
+pub fn fold<C: FoldExt + ?Sized>(a: &C, range: impl RangeBounds<usize>) -> C::Value {
+    FoldExt::fold(a, range)
 }
 
 /// 型ごとの登録規則に従って代入する。
