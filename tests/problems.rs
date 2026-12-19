@@ -10,6 +10,8 @@ mod dijkstra;
 mod distances;
 #[path = "support/expand.rs"]
 mod expand;
+#[path = "problems/fenwick_tree.rs"]
+mod fenwick_tree;
 #[path = "problems/output_templates.rs"]
 mod output_templates;
 #[path = "problems/prefix_sums.rs"]
