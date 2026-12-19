@@ -321,3 +321,19 @@ fn static_range_sum() {
         );
     }
 }
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn point_add_range_sum() {
+    let id = "point_add_range_sum";
+    let source = expand::submission(&format!("library_checker_{id}"), &["segment_tree"]);
+    verify_with_time_limit("data_structure", id, id, &source, Duration::from_secs(5));
+}
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn point_set_range_composite() {
+    let id = "point_set_range_composite";
+    let source = expand::submission(&format!("library_checker_{id}"), &["segment_tree"]);
+    verify_with_time_limit("data_structure", id, id, &source, Duration::from_secs(5));
+}

@@ -84,6 +84,22 @@ pub fn entries<'a, C: EntriesExt + ?Sized>(
     EntriesExt::entries(a)
 }
 
+/// 区間の指定を、長さ `len` の列の半開区間 `(start, end)` に直す。不正な区間はパニックする。
+pub(crate) fn resolve_range(range: impl RangeBounds<usize>, len: usize) -> (usize, usize) {
+    let start = match range.start_bound() {
+        std::ops::Bound::Included(&i) => i,
+        std::ops::Bound::Excluded(&i) => i.checked_add(1).expect("区間の始点が大きすぎます"),
+        std::ops::Bound::Unbounded => 0,
+    };
+    let end = match range.end_bound() {
+        std::ops::Bound::Included(&i) => i.checked_add(1).expect("区間の終点が大きすぎます"),
+        std::ops::Bound::Excluded(&i) => i,
+        std::ops::Bound::Unbounded => len,
+    };
+    assert!(start <= end && end <= len, "不正な区間です");
+    (start, end)
+}
+
 /// 列の任意の区間を左から順に集約する。
 pub trait FoldExt: CollectionTypes<Key = usize> {
     /// スライスと同じ境界で指定した区間を集約する。空区間では単位元を返す。

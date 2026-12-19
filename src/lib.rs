@@ -29,6 +29,7 @@ mod monoid;
 mod prefix_sums;
 mod prime_field;
 mod rational;
+mod segment_tree;
 mod union_find;
 mod yes_no;
 
@@ -64,5 +65,6 @@ pub use monoid::{Monoid, Multiplicative, One};
 pub use prefix_sums::{PrefixSums, PrefixSumsExt, prefix_sums};
 pub use prime_field::Fp;
 pub use rational::{LazyRational, Rational};
+pub use segment_tree::{SegmentTree, SegmentTreeExt, segment_tree};
 pub use union_find::UnionFind;
 pub use yes_no::{YesNo, yes_no};
