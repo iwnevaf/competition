@@ -88,7 +88,7 @@ impl Bounded for i64 { /* ... */ }
 
 ## 利用側の例（擬似）
 
-仕様を決めるために並べた擬似 `solve`。Fenwick 木とセグメント木の API は #43・#39 で決め、ここでは演算の渡し方だけを確かめる。
+仕様を決めるために並べた擬似 `solve`。Fenwick 木の API は #43、[セグメント木](segment-tree.md)の API は #39 で決め、ここでは演算の渡し方だけを確かめる。
 
 ```rust
 // 一点加算・区間和（Fenwick 木）。区間和は `Group + Commutative` が必要。
@@ -97,12 +97,12 @@ bit.add(p, x);
 let sum = bit.range(l, r);
 
 // 一点代入・区間和（セグメント木）。`Monoid` だけで足りる。
-let mut seg = SegTree::new(n, Additive::<i64>::new());
+let mut seg = SegmentTree::with_len(n, Additive::<i64>::new());
 seg.set(p, x);
-let sum = seg.fold(l, r);
+let sum = seg.fold(l..r);
 
 // 区間の最小値。`Min` は可換だが逆元がないので、Fenwick 木の区間照会は使えない。
-let mut seg = SegTree::new(n, Min::<i64>::new());
+let mut seg = SegmentTree::with_len(n, Min::<i64>::new());
 
 // 一点代入・区間の写像合成。非可換な演算は呼び出し側で `Monoid` を実装する。
 struct Compose;
@@ -114,7 +114,7 @@ impl Monoid for Compose {
         (f.0 * g.0, g.0 * f.1 + g.1)
     }
 }
-let mut seg = SegTree::new(n, Compose);
+let mut seg = SegmentTree::with_len(n, Compose);
 
 // 数の演算で足りる例（Dijkstra 法の距離）。`Monoid` は使わない。
 fn dijkstra<T: Zero + Copy + Ord + Add<Output = T>>(graph: &Graph<T>, start: usize) -> Vec<Option<T>>;

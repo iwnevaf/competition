@@ -5,7 +5,7 @@
 | 更新 | 演算に必要な条件 | 構造 | 区間集約の時間 | 仕様 |
 |---|---|---|---|---|
 | なし | 群 | [静的な累積和 `PrefixSums`](prefix-sums.md#静的な累積和-prefixsums) | O(1) | #101 |
-| 一点代入 | モノイド | セグメント木 | O(log n) | [#39](https://github.com/iwnevaf/competition/issues/39) |
+| 一点代入 | モノイド | [セグメント木 `SegmentTree`](segment-tree.md) | O(log n) | #39 |
 | 一点加算 | 可換群 | Fenwick 木 | O(log n) | [#43](https://github.com/iwnevaf/competition/issues/43) |
 | なし | 冪等なモノイド（Min・Max など） | スパーステーブル | O(1) | 未起票 |
 
