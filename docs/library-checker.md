@@ -78,6 +78,15 @@ python3 .library-checker/problems/generate.py -p shortest_path
 LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact shortest_path --nocapture
 ```
 
+## Static Range Count Distinct を検証する
+
+[Static Range Count Distinct](https://judge.yosupo.jp/problem/static_range_count_distinct) の[回数表を使う提出例](count-table.md#提出形の検証)では、`chmin_chmax`・`collection`・`count_table` を展開する。`count_table` だけを指定した場合も、[共通の展開処理](../tests/support/expand.rs)が残りの 2 モジュールを補う。次のコマンドで座標圧縮を使う提出例も一緒に検証できる。
+
+```bash
+python3 .library-checker/problems/generate.py -p static_range_count_distinct
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored static_range_count_distinct --nocapture
+```
+
 ## Associative Array を検証する
 
 [Associative Array](https://judge.yosupo.jp/problem/associative_array)（問題 ID `associative_array`）では [提出例](../examples/library_checker_associative_array.rs) に `chmin_chmax` と `collection` を展開する。`Table` を `HashMap` と `BTreeMap` に切り替え、同じ代入・照会を両方で検証する。制限は 1 ケース 5 秒。[計測結果](collection.md#提出形の計測結果)も参照。

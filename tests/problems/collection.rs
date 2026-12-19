@@ -20,7 +20,10 @@ impl Rng {
 
 fn check(s: &Submission, input: &str, expected: &str) {
     let actual = s.run(input, Duration::from_secs(2));
-    assert_eq!(actual, expected, "seed={SEED} input={input}");
+    assert!(
+        actual.split_whitespace().eq(expected.split_whitespace()),
+        "seed={SEED} input={input}\n期待出力 {expected}\n実出力 {actual}"
+    );
 }
 
 fn large(s: &Submission, repeat: bool, input: &str, expected: &str) {
@@ -112,7 +115,7 @@ fn set_membership() {
 #[test]
 fn set_counts() {
     let id = "set_counts";
-    let s = Submission::compile(id, &["chmin_chmax", "collection", "count_table"]);
+    let s = Submission::compile(id, &["count_table"]);
     s.samples(id, |_, _| {});
     let mut rng = Rng(SEED);
     for _ in 0..25 {

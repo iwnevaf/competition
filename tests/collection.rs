@@ -26,6 +26,36 @@ fn operations() -> impl Iterator<Item = (usize, usize, i64)> {
     })
 }
 
+#[test]
+fn free_functions_require_only_the_corresponding_trait() {
+    macro_rules! check_bound {
+        ($op:ident, $bound:ident, $ty:ty) => {{
+            fn require<C: $bound + ?Sized>() {
+                let _ = collection::$op::<C>;
+            }
+            require::<$ty>();
+        }};
+    }
+
+    check_bound!(len, LenExt, [i32]);
+    check_bound!(is_empty, IsEmptyExt, [i32]);
+    check_bound!(has_key, HasKeyExt, [i32]);
+    check_bound!(lookup, LookupExt, [i32]);
+    check_bound!(entries, EntriesExt, [i32]);
+    check_bound!(set, SetExt, [i32]);
+    check_bound!(add_at, AddAtExt, [i32]);
+    check_bound!(chmin_at, ChminAtExt, [i32]);
+    check_bound!(chmax_at, ChmaxAtExt, [i32]);
+    check_bound!(swap, SwapExt, [i32]);
+    check_bound!(insert_if_absent, InsertIfAbsentExt, HashMap<usize, i32>);
+    check_bound!(erase, EraseExt, HashMap<usize, i32>);
+    check_bound!(clear, ClearExt, Vec<i32>);
+    check_bound!(push, PushExt, Vec<i32>);
+    check_bound!(pop, PopExt, Vec<i32>);
+    check_bound!(insert_at, InsertAtExt, Vec<i32>);
+    check_bound!(remove_at, RemoveAtExt, Vec<i32>);
+}
+
 fn check<C, T>(a: &C, expected: &[Option<T>], ordered: bool)
 where
     C: LenExt + IsEmptyExt + HasKeyExt<Key = usize, Value = T> + LookupExt + EntriesExt + ?Sized,
@@ -187,7 +217,7 @@ where
             } else {
                 SwapExt::swap(a, k, j);
             }
-            expected.swap(k, j);
+            expected.as_mut_slice().swap(k, j);
         }
         check(a, &expected, true);
     }
@@ -207,6 +237,12 @@ fn numeric_operations() {
 
 #[test]
 fn membership_and_counts_after_assignment() {
+    for free in [false, true] {
+        check_assignments(free);
+    }
+}
+
+fn check_assignments(free: bool) {
     let (mut hash, mut tree, mut counts) = (HashSet::new(), BTreeSet::new(), CountTable::new());
     let mut bits = vec![false; 8];
     let mut dense = vec![0; 8];
@@ -217,7 +253,7 @@ fn membership_and_counts_after_assignment() {
     {
         let v = v.unsigned_abs() as usize;
         model[k] = v;
-        for free in [false, true] {
+        for _ in 0..2 {
             if free {
                 collection::set(&mut hash, k, v != 0);
                 collection::set(&mut tree, k, v != 0);

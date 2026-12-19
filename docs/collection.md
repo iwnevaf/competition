@@ -244,7 +244,7 @@ pub fn remove_at<C: RemoveAtExt + ?Sized>(a: &mut C, i: usize) -> C::Value;
 
 [集合](../src/collection/set.rs)の登録値は常に `&true` を返す。要素ごとに真偽値を格納せず、`lookup` と `entries` が返す真偽値の参照先のアドレスが一致する保証はない。
 
-`CountTable::count` と `iter` は回数を値で返す。参照が必要な `LookupExt` と `EntriesExt` は `count_table` モジュール内で実装し、内部の表から借用する。回数を変更する全操作で、各回数と総数が `usize` に収まることを前提とする。
+`CountTable::count` と `iter` は回数を値で返す。参照が必要な `LookupExt` と `EntriesExt` は `count_table` モジュール内で実装し、内部の表から借用する。[回数表の提出形](count-table.md#提出形の検証)には `chmin_chmax`・`collection`・`count_table` が必要で、共通の展開処理が不足分を補う。回数を変更する全操作で、各回数と総数が `usize` に収まることを前提とする。
 
 以下の型境界はキーを探索・更新する場合を示す。長さの取得や走査などは、呼び出す既存 API に必要な境界だけを付ける。代入には値の比較や複製を要求しない。
 
@@ -418,14 +418,14 @@ cargo test --test problems collection:: -- --test-threads=1 --nocapture
 
 | 実装 | 公式サンプル | 全ケースの最長 |
 |---|---:|---:|
-| HashMap | 5 ms | 229 ms |
-| BTreeMap | 5 ms | 315 ms |
+| HashMap | 5 ms | 358 ms |
+| BTreeMap | 5 ms | 346 ms |
 
 自作例は各実装でサンプル 2 件、固定シードの乱択 25 件、上限 2 件の全出力が一致した。表は上限ケース（各 20 万操作）の実測値。各欄は全キーが異なる場合、同一キーを繰り返した場合の順に示す。release は 5 秒以内、debug は 15 秒以内にすべて終了した。
 
 | 提出例 | 実装 | release | debug |
 |---|---|---:|---:|
-| [collection_updates](../examples/collection_updates.rs) | Vec | 20 / 20 ms | 20 / 26 ms |
-| [collection_updates](../examples/collection_updates.rs) | BTreeMap | 66 / 25 ms | 61 / 25 ms |
-| [set_membership](../examples/set_membership.rs) | HashSet | 15 / 10 ms | 15 / 10 ms |
+| [collection_updates](../examples/collection_updates.rs) | Vec | 20 / 20 ms | 26 / 20 ms |
+| [collection_updates](../examples/collection_updates.rs) | BTreeMap | 66 / 25 ms | 66 / 25 ms |
+| [set_membership](../examples/set_membership.rs) | HashSet | 16 / 11 ms | 15 / 10 ms |
 | [set_counts](../examples/set_counts.rs) | CountTable | 25 / 20 ms | 31 / 20 ms |

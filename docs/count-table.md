@@ -67,6 +67,10 @@ assert_eq!(cnt, [1, 1, 2]);
 
 ## 提出形の検証
 
+`count_table` は [コレクションの操作別トレイト](collection.md)を実装し、`collection` の列と Map の比較更新は `chmin_chmax` を使う。そのため、固有操作だけを呼ぶ提出例でも `src/count_table.rs` 単独ではコンパイルできない。
+
+[共通の展開処理](../tests/support/expand.rs)は、`&["count_table"]` を指定すると不足する依存先を補う。[自作例の set_counts](../tests/problems/collection.rs) はこの指定を使い、[公式ケースのテスト](../tests/library_checker.rs)は `&["chmin_chmax", "collection", "count_table"]` と明示する。どちらも `collection` の子モジュールを含めて 3 モジュールを 1 回ずつ展開する。
+
 Library Checker に出現回数を数えるだけの問題はないので、窓に要素を足し引きする [Static Range Count Distinct](https://judge.yosupo.jp/problem/static_range_count_distinct)（問題 ID `static_range_count_distinct`）で確認する。同じ問題に、カウントテーブルを使う提出例と座標圧縮を使う提出例の 2 つを置き、どちらも公式ケースで検証する。
 
 | 提出例 | 使うもの | テスト名 |
@@ -79,7 +83,7 @@ Library Checker に出現回数を数えるだけの問題はないので、窓�
 [Library Checker で検証する](library-checker.md) の手順で上流を取得し、ケースを生成する。
 
 ```
-python3 .library-checker/problems/generate.py -p data_structure/static_range_count_distinct
+python3 .library-checker/problems/generate.py -p static_range_count_distinct
 ```
 
 同じ手順の環境変数を指定し、次のテストを実行する。

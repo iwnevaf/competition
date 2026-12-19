@@ -22,8 +22,15 @@ fn module(source: &mut String, path: &str) {
 }
 
 pub fn library(modules: &[&str]) -> String {
+    let mut modules = modules.to_vec();
+    for (name, dependency) in [("count_table", "collection"), ("collection", "chmin_chmax")] {
+        if modules.contains(&name) && !modules.contains(&dependency) {
+            modules.insert(0, dependency);
+        }
+    }
+
     let mut source = String::new();
-    for &name in modules {
+    for name in modules {
         if name == "collection" {
             source.push_str("pub ");
         }
