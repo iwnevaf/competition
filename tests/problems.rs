@@ -1,5 +1,7 @@
 #[path = "problems/bfs.rs"]
 mod bfs;
+#[path = "problems/collection.rs"]
+mod collection;
 #[path = "problems/dfs.rs"]
 mod dfs;
 #[path = "problems/dijkstra.rs"]
@@ -28,9 +30,12 @@ struct Submission {
 
 impl Submission {
     fn compile(id: &str, modules: &[&str]) -> Self {
+        Self::compile_source(id, &expand::submission(id, modules))
+    }
+
+    fn compile_source(id: &str, source: &str) -> Self {
         let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(id);
         fs::create_dir_all(&dir).unwrap();
-        let source = expand::submission(id, modules);
         let path = dir.join(format!("{id}.rs"));
         fs::write(&path, source).unwrap();
         let executable = dir.join(format!("solution{EXE_SUFFIX}"));
@@ -49,9 +54,12 @@ impl Submission {
         let stdin = self.dir.join("input.in");
         let stdout = self.dir.join("actual.out");
         fs::write(&stdin, input).unwrap();
-        let status = run::run_with_time_limit(&self.executable, &stdin, &stdout, limit)
+        let (status, elapsed) = run::run_with_time_limit(&self.executable, &stdin, &stdout, limit)
             .unwrap_or_else(|| panic!("時間制限 {limit:?} を超過"));
         assert!(status.success(), "提出コードの実行に失敗 {status}");
+        if limit >= Duration::from_secs(5) {
+            println!("{}: {elapsed:.3?}", self.dir.display());
+        }
         fs::read_to_string(stdout).unwrap()
     }
 

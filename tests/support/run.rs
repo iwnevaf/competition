@@ -9,7 +9,7 @@ pub fn run_with_time_limit(
     input: &Path,
     output: &Path,
     time_limit: Duration,
-) -> Option<ExitStatus> {
+) -> Option<(ExitStatus, Duration)> {
     let mut child = Command::new(program)
         .stdin(File::open(input).unwrap())
         .stdout(File::create(output).unwrap())
@@ -17,14 +17,16 @@ pub fn run_with_time_limit(
         .unwrap();
     let start = Instant::now();
     loop {
-        if let Some(status) = child.try_wait().unwrap() {
-            return Some(status);
+        let status = child.try_wait().unwrap();
+        let elapsed = start.elapsed();
+        if let Some(status) = status {
+            return (elapsed <= time_limit).then_some((status, elapsed));
         }
-        if start.elapsed() >= time_limit {
+        if elapsed >= time_limit {
             child.kill().unwrap();
             child.wait().unwrap();
             return None;
         }
-        thread::sleep(Duration::from_millis(5));
+        thread::sleep(Duration::from_millis(5).min(time_limit - elapsed));
     }
 }

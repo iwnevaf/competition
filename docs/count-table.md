@@ -31,6 +31,8 @@ assert_eq!(cnt, [1, 1, 2]);
 
 ## 契約と選択
 
+[コレクションの操作別トレイト](collection.md)を使うと、`set(key, n)` で回数を上書きできる。0 を指定するとキーを削除する。`erase(&key)` はそのキーの全件を削除し、削除前の回数を `Option<usize>` で返す。`len()` は `distinct()` と同じで、`clear()` は総数と種類数をともに 0 にする。どの操作でも総数が `usize` に収まることを前提とする。
+
 - **回数 0 のキーは保持しない。** `remove` で 0 になったキーは表から消えるので、`distinct`・`iter`・`==` は回数が 1 以上のキーだけを見る。同じ多重集合は、作り方（`add` と `remove` の順序）によらず `==` になる。
 - `remove` は、回数が 1 以上のキーを 1 減らして `true` を返す。回数 0 のキーには何もせず `false` を返し、パニックしない。窓の更新のように引く対象が必ずある処理では戻り値を無視できる。
 - `add_many(key, 0)` は何もしない。回数と `total` は `usize` に収まる前提とし、溢れたときは `usize` の加算に従う。
@@ -56,7 +58,7 @@ assert_eq!(cnt, [1, 1, 2]);
 
 ## 検証
 
-テストは `tests/count_table.rs` にある。
+固有操作は [count_table.rs](../tests/count_table.rs)、共通操作と固有操作を混ぜた場合は [collection.rs](../tests/collection.rs) で検証する。
 
 - 固定ケース: 空入力、1 要素、全部同じ、全部異なる、`add_many(_, 0)`、`remove` の `true` / `false`、回数 0 になったキーが `distinct`・`iter`・`==` から消えること、`mode` の同数、`String` のキーを `&str` で引くこと、`size` 超過のパニック。
 - 乱択: 値の範囲が小さい `add` / `add_many` / `remove` の操作列（300 通りのシード）を、`Vec` で持つ愚直な多重集合と各ステップで比較する。配列と疎な表の `count` の一致も確かめる。失敗時には `seed` と `step` が表示される。
@@ -64,6 +66,10 @@ assert_eq!(cnt, [1, 1, 2]);
 - 仕様 Issue の `solve` 案 1〜4（最頻値・アナグラム判定・窓の異なる値の個数・同じ値の組の数）も、このテストで動かしている。
 
 ## 提出形の検証
+
+`count_table` は [コレクションの操作別トレイト](collection.md)を実装し、`collection` の列と Map の比較更新は `chmin_chmax` を使う。そのため、固有操作だけを呼ぶ提出例でも `src/count_table.rs` 単独ではコンパイルできない。
+
+[共通の展開処理](../tests/support/expand.rs)は、`&["count_table"]` を指定すると不足する依存先を補う。[自作例の set_counts](../tests/problems/collection.rs) はこの指定を使い、[公式ケースのテスト](../tests/library_checker.rs)は `&["chmin_chmax", "collection", "count_table"]` と明示する。どちらも `collection` の子モジュールを含めて 3 モジュールを 1 回ずつ展開する。
 
 Library Checker に出現回数を数えるだけの問題はないので、窓に要素を足し引きする [Static Range Count Distinct](https://judge.yosupo.jp/problem/static_range_count_distinct)（問題 ID `static_range_count_distinct`）で確認する。同じ問題に、カウントテーブルを使う提出例と座標圧縮を使う提出例の 2 つを置き、どちらも公式ケースで検証する。
 
@@ -77,7 +83,7 @@ Library Checker に出現回数を数えるだけの問題はないので、窓�
 [Library Checker で検証する](library-checker.md) の手順で上流を取得し、ケースを生成する。
 
 ```
-python3 .library-checker/problems/generate.py -p data_structure/static_range_count_distinct
+python3 .library-checker/problems/generate.py -p static_range_count_distinct
 ```
 
 同じ手順の環境変数を指定し、次のテストを実行する。
