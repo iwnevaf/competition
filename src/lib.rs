@@ -22,6 +22,7 @@ mod count_table;
 mod depth_first_search;
 mod dijkstra;
 mod display_line;
+mod fenwick_tree;
 mod graph;
 mod index_or_minus_one;
 mod integer;
@@ -54,6 +55,7 @@ pub use dijkstra::{
     dijkstra_to,
 };
 pub use display_line::{DisplayLine, println_display, write_line};
+pub use fenwick_tree::{FenwickTree, FenwickTreeExt, fenwick_tree};
 pub use graph::{Edge, Graph, IntoEdge};
 pub use index_or_minus_one::{
     IndexOrMinusOne, UnsignedToSigned, to_signed_or_minus_one, to_string_or_minus_one,

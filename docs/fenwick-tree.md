@@ -1,6 +1,6 @@
 # Fenwick 木（FenwickTree）
 
-**未実装の仕様（#43）。** 可換モノイドの列を更新しながら、接頭辞の集約を O(log n) で返す。可換群なら任意の半開区間も返せる。呼び方は [`SegmentTree`](segment-tree.md) にそろえ、[`FoldExt`](fold.md) と [コレクションの操作別トレイト](collection.md) を使う。
+[`FenwickTree`](../src/fenwick_tree.rs) は、可換モノイドの列を更新しながら、接頭辞の集約を O(log n) で返す。可換群なら任意の半開区間も返せる。呼び方は [`SegmentTree`](segment-tree.md) にそろえ、[`FoldExt`](fold.md) と [コレクションの操作別トレイト](collection.md) を使う。
 
 [提出例](#提出コードで何が変わるか) · [公開 API](#公開-api) · [契約](#契約) · [計算量](#正しさと計算量) · [自作の例題](#自作の例題) · [検証条件](#実装-pr-での検証条件)
 
@@ -155,7 +155,7 @@ impl<M: Commutative> Index<usize> for FenwickTree<M> {
 - **読み取り:** `a[i]` は `v_i` への参照で、`i >= n` ならパニックする。`lookup(&i)` は範囲外なら `None`。`as_slice()` は元の値を添字の順に返す。
 - **範囲外の更新:** `i >= n`（`swap` では `j >= n` も）なら、何も変更せずにパニックする。
 - **値の型:** `swap` 以外は `Clone` を要求しない（`Additive`・`Min`・`Max` が要求する境界は除く）。
-- **オーバーフロー:** 次の値がすべて表現できることを前提とする。節点に保持する区間の値、接頭辞の値、`fold` と `set` で使う逆元、`set` で加える差分 `inv(v_i) · x`。符号付き整数の和では、差分 `x - v_i` があふれる `set` は、`Vec` への代入と違って範囲外になる。
+- **オーバーフロー:** 次の値がすべて表現できることを前提とする。節点に保持する区間の値、接頭辞の値、`fold` と `set` で使う逆元、`set` で加える差分 `inv(v_i) · x`、構築・更新・照会の途中で作る値。符号付き整数の和では、差分 `x - v_i` があふれる `set` は、`Vec` への代入と違って範囲外になる。
 - `m.op` がパニックした後の木の状態は定めない。
 
 ## 正しさと計算量
@@ -257,3 +257,16 @@ for query in queries {
 - **演算の回数:** 呼び出しを数える演算で、[表の上限](#正しさと計算量)を超えないことを確かめる。
 - **展開の依存先:** `fenwick_tree` を指定した提出形が単体でコンパイルできるように、依存先（`collection`・`chmin_chmax`・`algebra`・`monoid`・`prime_field` など）を[展開処理](../tests/support/expand.rs)が補うか、テストの指定に明示する。
 - **提出形:** `point_add_range_sum` の全公式ケース、自作 3 問の全サンプルと愚直解との乱択比較。上限の入力（$N = Q = 5 \times 10^5$、転倒数と部分列は $N = 5 \times 10^5$）を release ビルドで 1 ケース 5 秒以内（debug の停止検知は 15 秒）。`rustc --edition=2024 -O` でコンパイルし、入力条件・ビルド設定・実行環境・実測値を記録する。
+
+## 提出形の検証結果
+
+[単体テスト](../tests/fenwick_tree.rs)は `cargo test --test fenwick_tree`、型で拒否する操作は `cargo test --doc` で確認する。提出形は[公式ケース](../tests/library_checker.rs)（[手順](library-checker.md#segmenttree-と-fenwicktree-を検証する)）と[自作例題](../tests/problems/fenwick_tree.rs)で検証する。
+
+環境は Ubuntu 26.04.1 LTS、Intel Core Ultra 7 155H（22 スレッド）、メモリ 30 GiB、rustc 1.99.1。提出形はすべて `rustc --edition=2024 -O` でコンパイルし、ケースを直列に実行した。表は起動から終了の確認（約 5 ms 間隔）までの経過時間。
+
+| 対象 | 入力の上限 | 上限時間 | 最長の実測値 |
+|---|---|---|---:|
+| `point_add_range_sum`（公式 21 ケース） | N, Q = 500,000 | 5 秒 | 132 ms |
+| `fenwick_inversion`（生成した上限ケース） | N = 500,000 | release 5 秒、debug 15 秒 | 82 ms |
+| `fenwick_point_updates`（生成した上限ケース） | N, Q = 500,000 | release 5 秒、debug 15 秒 | 51 ms |
+| `fenwick_max_increasing_sum`（生成した上限ケース） | N = 500,000 | release 5 秒、debug 15 秒 | 86 ms |

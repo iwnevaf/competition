@@ -325,9 +325,19 @@ fn static_range_sum() {
 #[test]
 #[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
 fn point_add_range_sum() {
-    let id = "point_add_range_sum";
-    let source = expand::submission(&format!("library_checker_{id}"), &["segment_tree"]);
-    verify_with_time_limit("data_structure", id, id, &source, Duration::from_secs(5));
+    for (label, module) in [
+        ("point_add_range_sum", "segment_tree"),
+        ("point_add_range_sum_fenwick", "fenwick_tree"),
+    ] {
+        let source = expand::submission(&format!("library_checker_{label}"), &[module]);
+        verify_with_time_limit(
+            "data_structure",
+            "point_add_range_sum",
+            label,
+            &source,
+            Duration::from_secs(5),
+        );
+    }
 }
 
 #[test]

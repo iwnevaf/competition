@@ -24,6 +24,8 @@ fn module(source: &mut String, path: &str) {
 pub fn library(modules: &[&str]) -> String {
     let mut modules = modules.to_vec();
     for (name, dependency) in [
+        ("fenwick_tree", "algebra"),
+        ("fenwick_tree", "collection"),
         ("segment_tree", "algebra"),
         ("segment_tree", "collection"),
         ("prefix_sums", "index_or_minus_one"),

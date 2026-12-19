@@ -224,7 +224,7 @@ for query in queries {
 
 ## 提出形の検証結果
 
-[単体テスト](../tests/segment_tree.rs)は `cargo test --test segment_tree`、型で拒否する操作は `cargo test --doc` で確認する。提出形は[公式ケース](../tests/library_checker.rs)（[手順](library-checker.md#segmenttree-を検証する)）と[自作例題](../tests/problems/segment_tree.rs)で検証する。
+[単体テスト](../tests/segment_tree.rs)は `cargo test --test segment_tree`、型で拒否する操作は `cargo test --doc` で確認する。提出形は[公式ケース](../tests/library_checker.rs)（[手順](library-checker.md#segmenttree-と-fenwicktree-を検証する)）と[自作例題](../tests/problems/segment_tree.rs)で検証する。
 
 環境は Ubuntu 26.04.1 LTS、Intel Core Ultra 7 155H（22 スレッド）、メモリ 30 GiB、rustc 1.99.1。提出形はすべて `rustc --edition=2024 -O` でコンパイルし、ケースを直列に実行した。表は起動から終了の確認（約 5 ms 間隔）までの経過時間。
 
