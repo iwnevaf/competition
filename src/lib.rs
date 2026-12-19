@@ -5,6 +5,18 @@ mod binary_power;
 mod binary_search;
 mod breadth_first_search;
 mod chmin_chmax;
+/// コレクションの操作別トレイトと、各操作に対応する自由関数。
+///
+/// ```compile_fail,E0425
+/// use competition::*;
+/// swap(&mut [1, 2][..], 0, 1);
+/// ```
+///
+/// ```
+/// use competition::*;
+/// collection::swap(&mut [1, 2][..], 0, 1);
+/// ```
+pub mod collection;
 mod coordinate_compression;
 mod count_table;
 mod depth_first_search;
@@ -28,6 +40,11 @@ pub use breadth_first_search::{
     zero_one_bfs_distances, zero_one_bfs_to,
 };
 pub use chmin_chmax::{ChminChmax, chmax, chmin};
+pub use collection::{
+    AddAtExt, ChmaxAtExt, ChminAtExt, ClearExt, CollectionTypes, EntriesExt, EraseExt, HasKeyExt,
+    InsertAtExt, InsertIfAbsentExt, IsEmptyExt, LenExt, LookupExt, PopExt, PushExt, RemoveAtExt,
+    SetExt, SwapExt,
+};
 pub use coordinate_compression::{CoordinateCompression, CoordinateCompressionExt, compress};
 pub use count_table::{CountTable, CountTableExt, count_table, count_table_dense};
 pub use depth_first_search::{Dfs, dfs};

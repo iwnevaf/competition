@@ -182,3 +182,86 @@ pub trait CountTableExt: Iterator {
 }
 
 impl<I: Iterator> CountTableExt for I {}
+
+impl<K> crate::CollectionTypes for CountTable<K> {
+    type Key = K;
+    type Value = usize;
+}
+
+impl<K> crate::LenExt for CountTable<K> {
+    fn len(&self) -> usize {
+        self.counts.len()
+    }
+}
+
+impl<K> crate::IsEmptyExt for CountTable<K> {
+    fn is_empty(&self) -> bool {
+        self.counts.is_empty()
+    }
+}
+
+impl<K: Ord> crate::HasKeyExt for CountTable<K> {
+    fn has_key(&self, key: &K) -> bool {
+        self.counts.contains_key(key)
+    }
+}
+
+impl<K: Ord> crate::LookupExt for CountTable<K> {
+    fn lookup(&self, key: &K) -> Option<&usize> {
+        self.counts.get(key)
+    }
+}
+
+impl<K> crate::EntriesExt for CountTable<K> {
+    type KeyRef<'a>
+        = &'a K
+    where
+        Self: 'a;
+
+    fn entries(&self) -> impl Iterator<Item = (&K, &usize)> {
+        self.counts.iter()
+    }
+}
+
+impl<K: Ord> crate::SetExt for CountTable<K> {
+    fn set(&mut self, key: K, value: usize) {
+        if value == 0 {
+            crate::EraseExt::erase(self, &key);
+        } else {
+            let old = self.counts.insert(key, value).unwrap_or(0);
+            self.total = self.total - old + value;
+        }
+    }
+}
+
+impl<K: Ord> crate::AddAtExt for CountTable<K> {
+    fn add_at(&mut self, key: K, delta: usize) {
+        self.add_many(key, delta);
+    }
+}
+
+impl<K: Ord> crate::InsertIfAbsentExt for CountTable<K> {
+    fn insert_if_absent(&mut self, key: K, value: usize) -> bool {
+        if value != 0 && crate::InsertIfAbsentExt::insert_if_absent(&mut self.counts, key, value) {
+            self.total += value;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+impl<K: Ord> crate::EraseExt for CountTable<K> {
+    fn erase(&mut self, key: &K) -> Option<usize> {
+        let old = self.counts.remove(key)?;
+        self.total -= old;
+        Some(old)
+    }
+}
+
+impl<K> crate::ClearExt for CountTable<K> {
+    fn clear(&mut self) {
+        self.counts.clear();
+        self.total = 0;
+    }
+}

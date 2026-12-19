@@ -1,8 +1,8 @@
 # コレクションの操作別トレイト
 
-**未実装の仕様（#98）。** データ構造を差し替えても、共通する操作を同じ呼び方で書けるようにする。1 操作に 1 トレイトを用意し、呼び出し側は使う操作だけを要求する。例えば読み取りと代入には `LookupExt + SetExt` で足りる。
+データ構造を差し替えても、共通する操作を同じ呼び方で書ける。[実装](../src/collection.rs)では 1 操作に 1 トレイトを用意し、呼び出し側は使う操作だけを要求する。例えば読み取りと代入には `LookupExt + SetExt` で足りる。
 
-[提出例](#提出コードで何が変わるか) · [公開 API](#公開-api) · [型ごとの対応表](#対応表と計算量) · [検証条件](#実装-pr-での検証条件)
+[提出例](#提出コードで何が変わるか) · [公開 API](#公開-api) · [型ごとの対応表](#対応表と計算量) · [検証条件](#検証条件)
 
 ## 提出コードで何が変わるか
 
@@ -83,7 +83,7 @@ where
 
 `competition::collection` を公開し、クレート直下には `CollectionTypes` と各操作のトレイトだけを名前を指定して再公開する。`use competition::{LookupExt, SetExt};` で `a.lookup(&k)` と `a.set(k, v)` を使える。
 
-17 個の自由関数は `competition::collection` 配下に置く。区間集約の自由関数 `collection::fold` も同じ方針で置く（[fold.md](fold.md)、#101）。`use competition::*;` で `len` や `swap` などの一般名を持ち込まないようにする。例えば `use competition::collection;` と `use std::mem::swap;` を併用し、位置の交換は `collection::swap(&mut a, i, j)`、変数の交換は `swap(&mut x, &mut y)` と書き分ける。
+17 個の自由関数は `competition::collection` 配下に置く。今後実装する区間集約の自由関数 `collection::fold` も同じ方針で置く（[fold.md](fold.md)、#101）。`use competition::*;` で `len` や `swap` などの一般名を持ち込まないようにする。例えば `use competition::collection;` と `use std::mem::swap;` を併用し、位置の交換は `collection::swap(&mut a, i, j)`、変数の交換は `swap(&mut x, &mut y)` と書き分ける。
 
 ### 型と読み取り
 
@@ -240,7 +240,9 @@ pub fn remove_at<C: RemoveAtExt + ?Sized>(a: &mut C, i: usize) -> C::Value;
 | `clear` | ○ | — | ○ | ○ | ○ |
 | `push`・`pop`・`insert_at`・`remove_at` | ○ | — | — | — | — |
 
-集合の登録値は常に `&true` でよく、要素ごとに真偽値を格納する必要はない。
+[列](../src/collection/sequence.rs)の更新は添字で対象に直接アクセスする。[Map](../src/collection/map.rs) の加算と比較更新は `entry` で登録状態を一度調べる。未登録なら候補をそのまま格納し、登録済みなら格納値に対して `+=`・`chmin`・`chmax` のいずれかを 1 回行う。これで未登録と値 0 を区別でき、値の複製や初期値の生成も不要になる。
+
+[集合](../src/collection/set.rs)の登録値は常に `&true` を返す。要素ごとに真偽値を格納せず、`lookup` と `entries` が返す真偽値の参照先のアドレスが一致する保証はない。
 
 `CountTable::count` と `iter` は回数を値で返す。参照が必要な `LookupExt` と `EntriesExt` は `count_table` モジュール内で実装し、内部の表から借用する。回数を変更する全操作で、各回数と総数が `usize` に収まることを前提とする。
 
@@ -286,7 +288,7 @@ pub fn remove_at<C: RemoveAtExt + ?Sized>(a: &mut C, i: usize) -> C::Value;
 
 - [セグメント木（#39）](https://github.com/iwnevaf/competition/issues/39) は `Key = usize`、`Value = M::Value`。読み取りの 5 操作と `set`・`swap` はスライスと同じ境界条件にする。長さ・空判定・一点参照・添字の有効性判定は O(1)、全走査は O(n)、更新は O(log(n + 2))。モノイド演算は定数時間とする。可換性・逆元は不要。`IndexMut` や可変スライスを経由して集約の更新を飛ばせないようにする。値型に応じた追加操作、伸縮の採否と実装は #39 で扱う。
 - [Fenwick 木（#43）](https://github.com/iwnevaf/competition/issues/43) は条件を満たす操作を選ぶ。加法の木で `add_at` は一点加算に対応する。可換群なら現在値を求め、`op(inv(old), value)` を加えて `set` を実現できる。現在値の取得も対数時間なら全体も対数時間。可換モノイド一般に代入を要求しない。計算して得た一時値への参照は返せないため、要素を保持しない木に `LookupExt` を要求しない。
-- 区間集約は [`FoldExt`](fold.md)（#101）として別に定める。区間の解釈・空区間・パニックの条件は fold.md の契約に従い、各木はそれぞれの仕様で、必要な演算の条件と計算量を決める。今回のトレイト群は木の存在を前提にせず、#99 で上表の各型を先に検証する。
+- 区間集約は [`FoldExt`](fold.md)（#101）として別に定める。区間の解釈・空区間・パニックの条件は fold.md の契約に従い、各木はそれぞれの仕様で、必要な演算の条件と計算量を決める。上表の型ではセグメント木・Fenwick 木の実装を必要としない。
 
 ## 自作の例題
 
@@ -350,12 +352,14 @@ for (k, v) in queries {
 | zero | `3 / 0 0 / 0 8 / 0 0` | `0 0 / 8 1 / 0 0` | 未登録への 0、最後のキーの削除 |
 | overwrite | `6 / 2 3 / 1000000000 4 / 2 1 / 2 1 / 2 5 / 1000000000 0` | `3 1 / 7 2 / 5 2 / 5 2 / 9 2 / 5 1` | 疎なキー、減少、同値、増加、削除 |
 
-## 実装 PR での検証条件
+## 検証条件
+
+[契約テスト](../tests/collection.rs)は `cargo test --test collection`、非対応の組み合わせは `cargo test --doc` で確認できる。提出形は[公式ケース](../tests/library_checker.rs)と[自作例](../tests/problems/collection.rs)で検証する。
 
 ### 操作ごとの契約テスト
 
 - 対応表の全組で、該当トレイトだけを境界にした関数、`Trait::method` による明示呼び出し、`collection::` 配下の自由関数、同等の固有操作を比較する。特に同名の固有メソッドがある全組で、メソッド記法だけの検査にしない。読み取り専用の型、`?Sized` の部分スライスも渡す。
-- 通常のクレート利用と単一ファイルへの展開の両方で `std::mem::swap` と `collection::swap` を併用する。現行の[展開処理](../tests/support/expand.rs)は各モジュールを一括再公開するため、`collection` からはトレイトだけを再公開するよう実装時に調整する。標準関数の明示 import がなくても `use competition::*;` だけでは自由関数が入らないことも確認する。
+- 通常のクレート利用と単一ファイルへの展開の両方で `std::mem::swap` と `collection::swap` を併用する。[展開処理](../tests/support/expand.rs)は `collection` の子モジュールを展開し、[クレート直下](../src/lib.rs)と同じ一覧でトレイトだけを再公開する。標準関数の明示 import がなくても `use competition::*;` だけでは自由関数が入らないことも確認する。
 - 代入前の登録状態を変え、[代入の事後条件表](#代入と差し替え時の注意点)の各行について同じ代入を 2 回行う。各回で `lookup`・`has_key`・`len`・`entries` と、未登録を補った所属・回数を別々に照合する。
 - 列と Map では登録状態を `Vec<Option<i64>>` で表す小さな愚直解を用意する。固定シードで代入、加算、最小・最大更新、未登録時のみ挿入、削除、全消去を混ぜ、各回の戻り値、長さ、空判定、全キーの有無・値と全走査の結果を比較する。ハッシュ表は結果を整列して比較し、他は順序も検証する。列は全添字を登録済みとして対応操作だけを生成する。
 - 空の両 Map への 0 加算と、未登録キーへの最小・最大更新（初回は 0 でも挿入して `true`、同値の再指定は `false`）を確認する。列と Map で登録済みの最小・最大更新、同値、比較不能な浮動小数点値を試す。集合の `false` と回数表の 0 を確認する。登録済みキーへの `insert_if_absent` は値を保持する。回数 3 のキーを `erase` した結果は `Some(3)`、再削除は `None`。空と非空からの `clear` 後に再登録する。
@@ -364,7 +368,7 @@ for (k, v) in queries {
 
 ### 非対応の操作を検証する方法
 
-新しい依存は追加せず、実装 PR で各トレイトの doc コメントに Rust 標準の `compile_fail` 例を置き、`cargo test --doc` で実行する。対応表の「—」は操作ごとに、その型が境界を満たさない例を独立させる。例えば次の例は `CountTable<usize>` が `ChminAtExt` を実装しないことを検査する。
+各トレイトの doc コメントに Rust 標準の `compile_fail` 例を置き、`cargo test --doc` で実行する。対応表の「—」は操作ごとに、その型が境界を満たさない例を独立させる。例えば次の例は `CountTable<usize>` が `ChminAtExt` を実装しないことを検査する。
 
 ```compile_fail
 use competition::{ChminAtExt, CountTable};
@@ -395,4 +399,33 @@ require_min::<CountTable<usize>>();
 | 自作 3 問の上限ケース | `cargo test --test problems` | `rustc --edition=2024 -O` | 15 秒 |
 
 - [公式ケースのテスト](../tests/library_checker.rs)は `verify_with_time_limit` に 5 秒を渡す。[自作例のテスト](../tests/problems.rs)はテスト側の `cfg!(debug_assertions)` が有効なら 15 秒、無効なら 5 秒を `Submission::run` に渡す。通常のテストで並行実行時の負荷による誤失敗を減らすため、15 秒は停止検知用の余裕を持たせた上限とする。性能判定は release 側の 5 秒で行う。
-- [計測範囲](../tests/support/run.rs)は各提出プログラムの起動直後から終了を確認するまでの経過時間。入出力を含み、入力生成・コンパイル・出力照合は含めない。実装 PR では各行ごとに実行環境（OS、CPU、割り当てコア数、メモリ、Rust 版）、実行コマンド、入力条件、時間上限、実測値と結果を記録する。
+- [計測範囲](../tests/support/run.rs)は各提出プログラムの起動直後から終了を確認するまでの経過時間。入出力を含み、入力生成・コンパイル・出力照合は含めない。実測値は次節に記す。
+
+### 提出形の計測結果
+
+Debian GNU/Linux 13（x86_64）、AMD EPYC 9V74（3 論理 CPU、割り当て上限 2 コア相当）、メモリ上限 8 GiB、rustc 1.100.1 で計測した。すべての提出形を `rustc --edition=2024 -O` でコンパイルし、ケースを直列に 1 回ずつ実行した。時間は約 5 ms ごとに終了を確認したときの経過時間で、表示は ms 単位に丸めた。
+
+[公式データの生成手順](library-checker.md#associative-array-を検証する)の後、次のコマンドを実行した。
+
+```bash
+python3 .library-checker/problems/generate.py -p static_range_count_distinct
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact associative_array static_range_count_distinct_count_table --test-threads=1 --nocapture
+cargo test --release --test problems collection:: -- --test-threads=1 --nocapture
+cargo test --test problems collection:: -- --test-threads=1 --nocapture
+```
+
+[Associative Array](../examples/library_checker_associative_array.rs) は最大 100 万操作、各ケースの上限は 5 秒。公式チェッカーで両 Map とも全 20 ケースが成功した。最長はどちらも `max_many_updates_00` だった。
+
+| 実装 | 公式サンプル | 全ケースの最長 |
+|---|---:|---:|
+| HashMap | 5 ms | 229 ms |
+| BTreeMap | 5 ms | 315 ms |
+
+自作例は各実装でサンプル 2 件、固定シードの乱択 25 件、上限 2 件の全出力が一致した。表は上限ケース（各 20 万操作）の実測値。各欄は全キーが異なる場合、同一キーを繰り返した場合の順に示す。release は 5 秒以内、debug は 15 秒以内にすべて終了した。
+
+| 提出例 | 実装 | release | debug |
+|---|---|---:|---:|
+| [collection_updates](../examples/collection_updates.rs) | Vec | 20 / 20 ms | 20 / 26 ms |
+| [collection_updates](../examples/collection_updates.rs) | BTreeMap | 66 / 25 ms | 61 / 25 ms |
+| [set_membership](../examples/set_membership.rs) | HashSet | 15 / 10 ms | 15 / 10 ms |
+| [set_counts](../examples/set_counts.rs) | CountTable | 25 / 20 ms | 31 / 20 ms |

@@ -123,19 +123,10 @@ fn static_range_count_distinct() {
 #[test]
 #[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
 fn static_range_count_distinct_count_table() {
-    let library = read_source("src/count_table.rs");
-    let example =
-        read_source("examples/library_checker_static_range_count_distinct_count_table.rs");
-    let source: String = library
-        .lines()
-        .filter(|line| !line.trim_start().starts_with("///"))
-        .chain(
-            example
-                .lines()
-                .filter(|&line| line != "use competition::CountTableExt;"),
-        )
-        .flat_map(|line| [line, "\n"])
-        .collect();
+    let source = expand::submission(
+        "library_checker_static_range_count_distinct_count_table",
+        &["chmin_chmax", "collection", "count_table"],
+    );
     verify(
         "data_structure",
         "static_range_count_distinct",
@@ -201,13 +192,14 @@ fn verify_with_time_limit(
             "{label}: 期待出力が見つかりません ({case})"
         );
 
-        let status = run_with_time_limit(&solution, input, &actual, time_limit)
+        let (status, elapsed) = run_with_time_limit(&solution, input, &actual, time_limit)
             .unwrap_or_else(|| panic!("{label}: 時間制限 {time_limit:?} を超えました ({case})"));
         assert!(
             status.success(),
             "{label}: 提出コードの実行に失敗しました ({case}, {status})"
         );
 
+        println!("{label} {case}: {elapsed:.3?}");
         let result = Command::new(&checker)
             .args([input, &actual, &expected])
             .output()
@@ -287,4 +279,30 @@ fn shortest_path() {
         &source,
         Duration::from_secs(5),
     );
+}
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn associative_array() {
+    let hash = expand::submission(
+        "library_checker_associative_array",
+        &["chmin_chmax", "collection"],
+    );
+    let tree = hash.replace(
+        "type Table = std::collections::HashMap",
+        "type Table = std::collections::BTreeMap",
+    );
+    assert_ne!(hash, tree);
+    for (label, source) in [
+        ("associative_array_hash", hash),
+        ("associative_array_tree", tree),
+    ] {
+        verify_with_time_limit(
+            "data_structure",
+            "associative_array",
+            label,
+            &source,
+            Duration::from_secs(5),
+        );
+    }
 }

@@ -31,6 +31,8 @@ assert_eq!(cnt, [1, 1, 2]);
 
 ## 契約と選択
 
+[コレクションの操作別トレイト](collection.md)を使うと、`set(key, n)` で回数を上書きできる。0 を指定するとキーを削除する。`erase(&key)` はそのキーの全件を削除し、削除前の回数を `Option<usize>` で返す。`len()` は `distinct()` と同じで、`clear()` は総数と種類数をともに 0 にする。どの操作でも総数が `usize` に収まることを前提とする。
+
 - **回数 0 のキーは保持しない。** `remove` で 0 になったキーは表から消えるので、`distinct`・`iter`・`==` は回数が 1 以上のキーだけを見る。同じ多重集合は、作り方（`add` と `remove` の順序）によらず `==` になる。
 - `remove` は、回数が 1 以上のキーを 1 減らして `true` を返す。回数 0 のキーには何もせず `false` を返し、パニックしない。窓の更新のように引く対象が必ずある処理では戻り値を無視できる。
 - `add_many(key, 0)` は何もしない。回数と `total` は `usize` に収まる前提とし、溢れたときは `usize` の加算に従う。
@@ -56,7 +58,7 @@ assert_eq!(cnt, [1, 1, 2]);
 
 ## 検証
 
-テストは `tests/count_table.rs` にある。
+固有操作は [count_table.rs](../tests/count_table.rs)、共通操作と固有操作を混ぜた場合は [collection.rs](../tests/collection.rs) で検証する。
 
 - 固定ケース: 空入力、1 要素、全部同じ、全部異なる、`add_many(_, 0)`、`remove` の `true` / `false`、回数 0 になったキーが `distinct`・`iter`・`==` から消えること、`mode` の同数、`String` のキーを `&str` で引くこと、`size` 超過のパニック。
 - 乱択: 値の範囲が小さい `add` / `add_many` / `remove` の操作列（300 通りのシード）を、`Vec` で持つ愚直な多重集合と各ステップで比較する。配列と疎な表の `count` の一致も確かめる。失敗時には `seed` と `step` が表示される。

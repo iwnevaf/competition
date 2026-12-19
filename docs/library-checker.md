@@ -77,3 +77,12 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test l
 python3 .library-checker/problems/generate.py -p shortest_path
 LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact shortest_path --nocapture
 ```
+
+## Associative Array を検証する
+
+[Associative Array](https://judge.yosupo.jp/problem/associative_array)（問題 ID `associative_array`）では [提出例](../examples/library_checker_associative_array.rs) に `chmin_chmax` と `collection` を展開する。`Table` を `HashMap` と `BTreeMap` に切り替え、同じ代入・照会を両方で検証する。制限は 1 ケース 5 秒。[計測結果](collection.md#提出形の計測結果)も参照。
+
+```bash
+python3 .library-checker/problems/generate.py -p associative_array
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact associative_array --nocapture
+```
