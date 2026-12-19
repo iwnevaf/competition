@@ -88,13 +88,13 @@ impl Bounded for i64 { /* ... */ }
 
 ## 利用側の例（擬似）
 
-仕様を決めるために並べた擬似 `solve`。Fenwick 木の API は #43、[セグメント木](segment-tree.md)の API は #39 で決め、ここでは演算の渡し方だけを確かめる。
+仕様を決めるために並べた擬似 `solve`。[Fenwick 木](fenwick-tree.md)の API は #43、[セグメント木](segment-tree.md)の API は #39 で決め、ここでは演算の渡し方だけを確かめる。
 
 ```rust
 // 一点加算・区間和（Fenwick 木）。区間和は `Group + Commutative` が必要。
-let mut bit = Fenwick::new(n, Additive::<i64>::new());
-bit.add(p, x);
-let sum = bit.range(l, r);
+let mut bit = FenwickTree::with_len(n, Additive::<i64>::new());
+bit.add_at(p, x);
+let sum = bit.fold(l..r);
 
 // 一点代入・区間和（セグメント木）。`Monoid` だけで足りる。
 let mut seg = SegmentTree::with_len(n, Additive::<i64>::new());
@@ -120,11 +120,11 @@ let mut seg = SegmentTree::with_len(n, Compose);
 fn dijkstra<T: Zero + Copy + Ord + Add<Output = T>>(graph: &Graph<T>, start: usize) -> Vec<Option<T>>;
 ```
 
-境界は次のとおり。Fenwick 木の区間照会は `Group + Commutative`、接頭辞の照会と一点加算は `Commutative` で足りる。セグメント木は `Monoid` だけで、可換性は仮定しない（#39）。非可換な演算を `Commutative` に渡せないことは、トレイト境界でコンパイル時に分かる。
+境界は次のとおり。Fenwick 木の区間照会は `Group + Commutative`、接頭辞の照会と一点の演算は `Commutative` で足りる。セグメント木は `Monoid` だけで、可換性は仮定しない（#39）。非可換な演算を `Commutative` に渡せないことは、トレイト境界でコンパイル時に分かる。
 
 ## ヘルパーの範囲
 
-提供するのは `Additive`・`Min`・`Max` と、それぞれの `new` だけとする。提出コードの `Additive::<i64>::new()` は短く、型を指定する手間が必要だが、既存の `Multiplicative::new()` と書き方がそろう。Fenwick 木・セグメント木で加法だけを使う場合の短縮形（`Fenwick::new_add(n)` など）は、それぞれの仕様 Issue（#43・#39）で、実際の提出例の比較にもとづいて決める。`Compose` のような単一の問題専用の演算はライブラリに入れない。
+提供するのは `Additive`・`Min`・`Max` と、それぞれの `new` だけとする。提出コードの `Additive::<i64>::new()` は短く、型を指定する手間が必要だが、既存の `Multiplicative::new()` と書き方がそろう。[Fenwick 木](fenwick-tree.md)・[セグメント木](segment-tree.md)には、加法だけを使う短縮形を置かない（#43・#39）。`Compose` のような単一の問題専用の演算はライブラリに入れない。
 
 ## 検証条件
 

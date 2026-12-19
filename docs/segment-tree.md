@@ -72,7 +72,7 @@ let a = tokens
 let a = segment_tree([3_i64, 1, 4], Additive::new());
 ```
 
-ヘルパーで書く量はほとんど減らない。チェーンを書き進めた後に先頭へ戻って包まなくて済むようにするために両方を提供する（#43 の検討で決定）。[`FenwickTree`](https://github.com/iwnevaf/competition/issues/43) にも同じ形を用意する。
+ヘルパーで書く量はほとんど減らない。チェーンを書き進めた後に先頭へ戻って包まなくて済むようにするために両方を提供する（#43 の検討で決定）。[`FenwickTree`](fenwick-tree.md) にも同じ形を用意する。
 
 ## 公開 API
 
