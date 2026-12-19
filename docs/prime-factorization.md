@@ -66,7 +66,7 @@ pub trait FactorizeExt: Integer + TryInto<u64> + TryFrom<u64> {
 
 - `new(limit)` と `primes_up_to(limit)` の上限は、`limit` を含む。`primes()` は `limit` 以下の素数を昇順で返し、`limit` が 0・1 なら空。
 - `limit` は作成時に固定し、後から広げない。大きい値が必要なら作り直す。
-- `is_prime`・`smallest_prime_factor`・`factorize`・`divisors` は `n <= limit²` に対応し、`n > limit²` では panic する。試し割りの自由関数へ自動で切り替えない。
+- `is_prime`・`smallest_prime_factor`・`factorize`・`divisors` は `n <= limit²` に対応し、`n > limit²` では panic する。この範囲の判定は、0 と 1 の扱いより先に行う（`limit == 0` の篩では 1 も範囲外で panic する）。試し割りの自由関数へ自動で切り替えない。
 - `smallest_prime_factor` は、0 と 1 に `None` を返す。
 - `SpfSieve::new` は `limit > u32::MAX` で panic する。
 - `BitSieve` と `SpfSieve` は、対応する引数に同じ結果を返す。
@@ -80,7 +80,7 @@ pub trait FactorizeExt: Integer + TryInto<u64> + TryFrom<u64> {
 
 ## 考え方と正しさ
 
-- 合成数 `n` は `√n` 以下の素因数を持つ。`n <= limit²` なら、その素因数は `limit` 以下なので、`primes()` で順に割れば分解できる。素数 `p` が `p² > 残り` になった時点で、1 より大きい残りは素数である。
+- 合成数 `n` は `√n` 以下の素因数を持つ。`n <= limit²` なら、その素因数は `limit` 以下なので、`primes()` で順に割れば分解できる。素数 `p` が `p² > 残り` になるか、`primes()` を使い切った時点で、1 より大きい残りは素数である（残りは `limit²` 以下で、合成数なら必要な素因数が `primes()` にあるため）。
 - `BitSieve` はエラトステネスの篩で、奇数 1 個を 1 ビットで表す。篩を区間に分けるかは、実装で計測して決める。
 - `SpfSieve` は、合成数の最小素因数を記録し、素数は 0 で表す。`limit <= u32::MAX` では合成数の最小素因数が 65535 以下なので、`u16` に収まる。
 - `SpfSieve` は、`limit` を超える値を素数で割り、残りが `limit` 以下になったら表を引く。
@@ -98,6 +98,7 @@ pub trait FactorizeExt: Integer + TryInto<u64> + TryFrom<u64> {
 | `is_prime`（`n <= limit`） | `O(1)` | `O(1)` |
 | `smallest_prime_factor`・`factorize`（`n <= limit`） | `O(π(√n) + log n)` | `O(log n)` |
 | 上の 3 操作（`n > limit`） | `O(π(√n) + log n)` | `O(π(√n) + log n)` |
+| `divisors` | `factorize` の時間 + `O(τ log τ)` | `factorize` の時間 + `O(τ log τ)` |
 
 `limit = 10^7` では、素数の列が約 5.3 MB、表は `BitSieve` が約 0.6 MB、`SpfSieve` が約 10 MB になる。
 
@@ -113,7 +114,7 @@ pub trait FactorizeExt: Integer + TryInto<u64> + TryFrom<u64> {
 // 例 1: N 以下の素数を列挙する
 let primes = primes_up_to(n);
 
-// 例 2: 多数の値を分解する。型名を変えるだけで篩を差し替えられる
+// 例 2: 多数の値を分解する。型名と必要な上限を変えるだけで篩を差し替えられる
 let sieve = SpfSieve::new(max);                 // 上限以下の値が多いとき
 let sieve = BitSieve::new(max.isqrt() + 1);     // メモリを抑えるとき
 for x in a {
@@ -170,7 +171,8 @@ let ds = n.divisors();                          // ヘルパー
 
 - 上限 0・1・2・3、上限が素数・素数の 2 乗の前後。
 - 0・1・2、素数、素数のべき、異なる素数の積、約数の多い値（`735134400` は約数 1344 個）。
-- 篩の `n = limit`・`limit + 1`・`limit²` と、`limit² + 1` で panic（`limit` が 0・1・2 の場合を含む）。
+- 篩の `n = limit`・`limit + 1`・`limit²` と、`limit² + 1` で panic（`limit` が 0・1・2 の場合を含む）。panic は両方の篩の `is_prime`・`smallest_prime_factor`・`factorize`・`divisors` すべてで確かめる。
+- `limit == 0` の篩に 1 を渡すと panic。
 - `factorize(0)`・`divisors(0)` の panic（篩と自由関数の両方）。
 - 自由関数の負の値の panic、`u64::MAX` を超える `u128` の panic。
 - `u8` の 255、`i8` の 127、`u64::MAX`（`3 × 5 × 17 × 257 × 641 × 65537 × 6700417`）で途中の計算があふれないこと。
@@ -179,7 +181,8 @@ let ds = n.divisors();                          // ヘルパー
 ### 愚直解との比較
 
 - 上限 0〜200 の両方の篩で、`limit²` 以下の全ての値を、定義どおりの割り切り判定と比べる。
-- `10^5` 以下の全ての値で、2 つの篩と自由関数の結果が一致し、素因数の積が元の値になる。
+- 上限 0〜200 の各値で、両方の篩の `limit()`・`primes()` と `primes_up_to` を愚直解と比べる。篩を区間に分ける場合は、区間の境界をまたぐ上限でも比べる。
+- `10^5` 以下の全ての値で、上限 317 と `10^5` の 2 つの篩（`n <= limit` と `n > limit` の両方を通る）と自由関数の結果が一致し、素因数の積が元の値になる。
 - 乱択で、大きい上限の篩の `limit` 前後と `limit²` 以下の値を、自由関数と比べる。シードを固定し、失敗した入力を出力する。
 - メソッド形が自由関数と同じ結果を返す。
 
