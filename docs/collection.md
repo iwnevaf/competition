@@ -83,7 +83,7 @@ where
 
 `competition::collection` を公開し、クレート直下には `CollectionTypes` と各操作のトレイトだけを名前を指定して再公開する。`use competition::{LookupExt, SetExt};` で `a.lookup(&k)` と `a.set(k, v)` を使える。
 
-17 個の自由関数は `competition::collection` 配下に置く。`use competition::*;` で `len` や `swap` などの一般名を持ち込まないようにする。例えば `use competition::collection;` と `use std::mem::swap;` を併用し、位置の交換は `collection::swap(&mut a, i, j)`、変数の交換は `swap(&mut x, &mut y)` と書き分ける。
+17 個の自由関数は `competition::collection` 配下に置く。区間集約の自由関数 `collection::fold` も同じ方針で置く（[fold.md](fold.md)、#101）。`use competition::*;` で `len` や `swap` などの一般名を持ち込まないようにする。例えば `use competition::collection;` と `use std::mem::swap;` を併用し、位置の交換は `collection::swap(&mut a, i, j)`、変数の交換は `swap(&mut x, &mut y)` と書き分ける。
 
 ### 型と読み取り
 
@@ -286,7 +286,7 @@ pub fn remove_at<C: RemoveAtExt + ?Sized>(a: &mut C, i: usize) -> C::Value;
 
 - [セグメント木（#39）](https://github.com/iwnevaf/competition/issues/39) は `Key = usize`、`Value = M::Value`。読み取りの 5 操作と `set`・`swap` はスライスと同じ境界条件にする。長さ・空判定・一点参照・添字の有効性判定は O(1)、全走査は O(n)、更新は O(log(n + 2))。モノイド演算は定数時間とする。可換性・逆元は不要。`IndexMut` や可変スライスを経由して集約の更新を飛ばせないようにする。値型に応じた追加操作、伸縮の採否と実装は #39 で扱う。
 - [Fenwick 木（#43）](https://github.com/iwnevaf/competition/issues/43) は条件を満たす操作を選ぶ。加法の木で `add_at` は一点加算に対応する。可換群なら現在値を求め、`op(inv(old), value)` を加えて `set` を実現できる。現在値の取得も対数時間なら全体も対数時間。可換モノイド一般に代入を要求しない。計算して得た一時値への参照は返せないため、要素を保持しない木に `LookupExt` を要求しない。
-- 区間集約の演算と境界は各木の仕様で決める。今回のトレイト群は木の存在を前提にせず、#99 で上表の各型を先に検証する。
+- 区間集約は [`FoldExt`](fold.md)（#101）として別に定める。区間の解釈・空区間・パニックの条件は fold.md の契約に従い、各木はそれぞれの仕様で、必要な演算の条件と計算量を決める。今回のトレイト群は木の存在を前提にせず、#99 で上表の各型を先に検証する。
 
 ## 自作の例題
 
