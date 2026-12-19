@@ -2,9 +2,9 @@
 mod fold;
 
 use competition::{
-    AddAtExt, Additive, ChmaxAtExt, ChminAtExt, EntriesExt, FoldExt, Fp, HasKeyExt, IsEmptyExt,
-    LenExt, LookupExt, Max, Min, Monoid, SegmentTree, SegmentTreeExt, SetExt, SwapExt, collection,
-    segment_tree,
+    AddAtExt, Additive, Bounded, ChmaxAtExt, ChminAtExt, EntriesExt, FoldExt, Fp, HasKeyExt,
+    IsEmptyExt, LenExt, LookupExt, Max, Min, Monoid, SegmentTree, SegmentTreeExt, SetExt, SwapExt,
+    Zero, collection, segment_tree,
 };
 use fold::check_fold_contract;
 use std::cell::Cell;
@@ -77,12 +77,10 @@ fn run_random<M>(
         let mut values: Vec<_> = (0..n).map(|_| value(&mut rng)).collect();
         let mut a = SegmentTree::new(values.iter().copied(), m);
         check(&a, &m, &values);
-        let mut log = Vec::new();
-        for _ in 0..if n == 0 { 0 } else { 40 } {
+        for step in 0..if n == 0 { 0 } else { 40 } {
             let (i, j) = (rng.below(n as u64), rng.below(n as u64));
             let (i, j, x, kind) = (i as usize, j as usize, value(&mut rng), rng.below(4));
-            log.push((kind, i, j, x));
-            eprintln!("seed={SEED} n={n} log={log:?}");
+            eprintln!("seed={SEED} n={n} step={step} {:?}", (kind, i, j, x));
             match kind {
                 0 => {
                     a.set(i, x);
@@ -135,6 +133,17 @@ fn empty_and_out_of_range() {
     assert_eq!(*empty.fold_all(), 0);
     assert!(catch_unwind(AssertUnwindSafe(|| empty[0])).is_err());
     assert!(catch_unwind(AssertUnwindSafe(|| empty.set(0, 1))).is_err());
+    assert!(catch_unwind(AssertUnwindSafe(|| empty.op_at(0, 1))).is_err());
+    assert!(catch_unwind(AssertUnwindSafe(|| empty.swap(0, 0))).is_err());
+
+    let mut min = SegmentTree::new([3, 1, 4], Min::<i64>::new());
+    let mut max = SegmentTree::new([3, 1, 4], Max::<i64>::new());
+    for i in [3, usize::MAX] {
+        assert!(catch_unwind(AssertUnwindSafe(|| min.chmin_at(i, -9))).is_err());
+        assert!(catch_unwind(AssertUnwindSafe(|| max.chmax_at(i, 9))).is_err());
+    }
+    check(&min, &Min::new(), &[3, 1, 4]);
+    check(&max, &Max::new(), &[3, 1, 4]);
 
     for n in [1_usize, 3, 5] {
         let values: Vec<i64> = (1..=n as i64).collect();
@@ -248,11 +257,150 @@ fn operation_counts_without_clone() {
     }
 }
 
+thread_local! {
+    static CALLS: Cell<usize> = const { Cell::new(0) };
+}
+
+fn count() {
+    CALLS.with(|c| c.set(c.get() + 1));
+}
+
+/// `Additive`・`Min`・`Max` が呼ぶ演算を数える値。
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct N(i64);
+
+impl std::ops::Add for N {
+    type Output = N;
+
+    fn add(self, other: N) -> N {
+        count();
+        N(self.0 + other.0)
+    }
+}
+
+impl Zero for N {
+    fn zero() -> N {
+        N(0)
+    }
+}
+
+impl Bounded for N {
+    const MIN: N = N(i64::MIN);
+    const MAX: N = N(i64::MAX);
+}
+
+/// `std::cmp::min`・`max` が呼ぶメソッドを数える。`<`・`>` の比較は数えない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct C(i64);
+
+impl PartialOrd for C {
+    fn partial_cmp(&self, other: &C) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for C {
+    fn cmp(&self, other: &C) -> std::cmp::Ordering {
+        self.0.cmp(&other.0)
+    }
+
+    fn min(self, other: C) -> C {
+        count();
+        C(self.0.min(other.0))
+    }
+
+    fn max(self, other: C) -> C {
+        count();
+        C(self.0.max(other.0))
+    }
+}
+
+impl Bounded for C {
+    const MIN: C = C(i64::MIN);
+    const MAX: C = C(i64::MAX);
+}
+
 #[test]
-fn chmin_without_update_calls_no_operation() {
-    let mut a = SegmentTree::new([5, 1], Min::<i64>::new());
-    assert!(!a.chmin_at(0, 5));
-    assert!(!a.chmin_at(1, 2));
-    assert!(a.chmin_at(0, 0));
-    assert_eq!((a.as_slice(), *a.fold_all()), (&[0, 1][..], 0));
+fn typed_update_operation_counts() {
+    let within = |limit: usize| {
+        let used = CALLS.with(|c| c.replace(0));
+        assert!(used <= limit, "used={used} limit={limit}");
+    };
+    for n in 1..=33_usize {
+        let h = n.next_power_of_two().trailing_zeros() as usize;
+        let mut sum = SegmentTree::new((0..n).map(|_| N(1)), Additive::new());
+        let mut min = SegmentTree::new((0..n).map(|_| C(0)), Min::new());
+        let mut max = SegmentTree::new((0..n).map(|_| C(0)), Max::new());
+        CALLS.with(|c| c.set(0));
+        for i in 0..n {
+            sum.add_at(i, N(2));
+            within(h + 1);
+            assert!(!min.chmin_at(i, C(0)));
+            assert!(!max.chmax_at(i, C(0)));
+            within(0);
+            assert!(min.chmin_at(i, C(-1)));
+            within(h);
+            assert!(max.chmax_at(i, C(1)));
+            within(h);
+        }
+    }
+}
+
+/// 長さ、空判定、各キーの有無と値、全走査の値。
+type Observation = (usize, bool, Vec<(bool, Option<i64>)>, Vec<i64>);
+
+/// 読み取り系と `set`・`swap` を、トレイトと自由関数の両方で呼ぶ。
+fn observe<A>(a: &mut A) -> Observation
+where
+    A: LenExt + IsEmptyExt + HasKeyExt + LookupExt + EntriesExt + SetExt + SwapExt,
+    A: competition::CollectionTypes<Key = usize, Value = i64>,
+{
+    collection::set(a, 0, 7);
+    collection::swap(a, 0, 2);
+    let reads = (0..4)
+        .map(|i| {
+            assert_eq!(collection::has_key(a, &i), a.has_key(&i));
+            (a.has_key(&i), collection::lookup(a, &i).copied())
+        })
+        .collect();
+    let entries = collection::entries(a).map(|(_, &v)| v).collect();
+    (collection::len(a), collection::is_empty(a), reads, entries)
+}
+
+#[test]
+fn every_trait_agrees_with_vec() {
+    let values = vec![3_i64, 1, 4];
+    let expected = observe(&mut values.clone());
+    assert_eq!(
+        observe(&mut SegmentTree::new(values.clone(), Additive::new())),
+        expected
+    );
+    assert_eq!(
+        observe(&mut SegmentTree::new(values.clone(), Min::new())),
+        expected
+    );
+
+    let (mut vec, mut sum) = (
+        values.clone(),
+        SegmentTree::new(values.clone(), Additive::new()),
+    );
+    let mut min = SegmentTree::new(values.clone(), Min::new());
+    let mut max = SegmentTree::new(values.clone(), Max::new());
+    let (mut low, mut high) = (values.clone(), values);
+    // 両端と同じ添字を繰り返す。
+    for (i, x) in [(0, -5), (2, 9), (2, 9), (2, -1), (0, 6)] {
+        collection::add_at(&mut vec, i, x);
+        collection::add_at(&mut sum, i, x);
+        assert_eq!(
+            collection::chmin_at(&mut min, i, x),
+            collection::chmin_at(&mut low, i, x)
+        );
+        assert_eq!(
+            collection::chmax_at(&mut max, i, x),
+            collection::chmax_at(&mut high, i, x)
+        );
+        assert_eq!(sum.as_slice(), vec);
+        assert_eq!(min.as_slice(), low);
+        assert_eq!(max.as_slice(), high);
+    }
 }

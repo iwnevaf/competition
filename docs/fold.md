@@ -9,7 +9,7 @@
 | 一点加算 | 可換群 | [Fenwick 木 `FenwickTree`](fenwick-tree.md) | O(log n) | #43 |
 | なし | 冪等なモノイド（Min・Max など） | スパーステーブル | O(1) | 未起票 |
 
-現在は `PrefixSums` が `FoldExt` を実装している。後ろの 3 行は今後の適用先を示す。
+現在は `PrefixSums` と `SegmentTree` が `FoldExt` を実装している。後ろの 2 行は今後の適用先を示す。
 
 ## 抽象版のインターフェース
 

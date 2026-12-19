@@ -46,6 +46,8 @@ impl<I: Iterator> PrefixSumsExt for I {}
 /// assert_eq!(a[1], -1);
 /// assert_eq!(a.fold(1..), 3);
 /// assert_eq!(a.fold(2..2), 0);
+/// assert_eq!(a.len(), 3);
+/// assert!(!a.is_empty());
 /// ```
 ///
 /// 添字での代入や `set` による更新はできない。
