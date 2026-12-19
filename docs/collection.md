@@ -22,7 +22,7 @@ for query in queries {
 }
 ```
 
-[セグメント木 `SegmentTree`](segment-tree.md)（未実装の仕様、#39）を使う場合。構築と照会の行を変える。両方で `0 <= i < n`、`0 <= l <= r <= n` が必要になる。
+[セグメント木 `SegmentTree`](segment-tree.md)（#39）を使う場合。構築と照会の行を変える。両方で `0 <= i < n`、`0 <= l <= r <= n` が必要になる。
 
 ```rust
 use competition::{Additive, SegmentTree};

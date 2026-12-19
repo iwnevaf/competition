@@ -18,6 +18,8 @@ mod prefix_sums;
 mod reference;
 #[path = "support/run.rs"]
 mod run;
+#[path = "problems/segment_tree.rs"]
+mod segment_tree;
 
 use std::env::consts::EXE_SUFFIX;
 use std::fs;

@@ -1,6 +1,6 @@
 # セグメント木（SegmentTree）
 
-**未実装の仕様（#39）。** 列の要素を更新しながら、半開区間をモノイドの演算で左から順にまとめた値を O(log n) で返す。非可換な演算も使える。型は `SegmentTree<M>`、照会は [`FoldExt`](fold.md) の `a.fold(l..r)`、読み書きは [コレクションの操作別トレイト](collection.md) にそろえる。
+[`SegmentTree`](../src/segment_tree.rs) は、列の要素を更新しながら、半開区間をモノイドの演算で左から順にまとめた値を O(log n) で返す。非可換な演算も使える。型は `SegmentTree<M>`、照会は [`FoldExt`](fold.md) の `a.fold(l..r)`、読み書きは [コレクションの操作別トレイト](collection.md) にそろえる。
 
 [提出例](#提出コードで何が変わるか) · [公開 API](#公開-api) · [契約](#契約) · [計算量](#正しさと計算量) · [自作の例題](#自作の例題) · [検証条件](#実装-pr-での検証条件)
 
@@ -221,3 +221,15 @@ for query in queries {
 - **演算の回数:** 呼び出しを数えるモノイドで、[表の上限](#正しさと計算量)を超えないことを確かめる。
 - **展開の依存先:** `segment_tree` を指定した提出形が単体でコンパイルできるように、依存先（`collection`・`chmin_chmax`・`algebra`・`monoid`・`prime_field` など）を[展開処理](../tests/support/expand.rs)が補うか、テストの指定に明示する。
 - **提出形:** `point_add_range_sum` と `point_set_range_composite` の全公式ケース、`segment_tree_range_min` の全サンプルと愚直解との乱択比較。上限の入力（$N = Q = 5 \times 10^5$）を release ビルドで 1 ケース 5 秒以内（debug の停止検知は 15 秒）。`rustc --edition=2024 -O` でコンパイルし、入力条件・ビルド設定・実行環境・実測値を記録する。
+
+## 提出形の検証結果
+
+[単体テスト](../tests/segment_tree.rs)は `cargo test --test segment_tree`、型で拒否する操作は `cargo test --doc` で確認する。提出形は[公式ケース](../tests/library_checker.rs)（[手順](library-checker.md#segmenttree-を検証する)）と[自作例題](../tests/problems/segment_tree.rs)で検証する。
+
+環境は Ubuntu 26.04.1 LTS、Intel Core Ultra 7 155H（22 スレッド）、メモリ 30 GiB、rustc 1.99.1。提出形はすべて `rustc --edition=2024 -O` でコンパイルし、ケースを直列に実行した。表は起動から終了の確認（約 5 ms 間隔）までの経過時間。
+
+| 対象 | 入力の上限 | 上限時間 | 最長の実測値 |
+|---|---|---|---:|
+| `point_add_range_sum`（公式 21 ケース） | N, Q = 500,000 | 5 秒 | 132 ms |
+| `point_set_range_composite`（公式 16 ケース） | N, Q = 500,000 | 5 秒 | 198 ms |
+| `segment_tree_range_min`（生成した上限ケース） | N, Q = 500,000 | release 5 秒、debug 15 秒 | 97 ms |
