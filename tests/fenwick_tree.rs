@@ -2,7 +2,7 @@
 mod fold;
 
 use competition::{
-    AddAtExt, Additive, ChmaxAtExt, ChminAtExt, Commutative, EntriesExt, FenwickTree,
+    AddAtExt, Additive, Bounded, ChmaxAtExt, ChminAtExt, Commutative, EntriesExt, FenwickTree,
     FenwickTreeExt, FoldExt, Fp, Group, HasKeyExt, IsEmptyExt, LenExt, LookupExt, Max, Min, Monoid,
     SegmentTree, SetExt, SwapExt, collection, fenwick_tree,
 };
@@ -85,7 +85,7 @@ where
 fn run_random<M>(
     m: M,
     value: impl Fn(&mut Rng) -> M::Value,
-    extra: impl Fn(&mut FenwickTree<M>, &mut [M::Value], [usize; 2], M::Value),
+    extra: impl Fn(&mut FenwickTree<M>, &mut [M::Value], [usize; 2], M::Value, u64),
     verify: impl Fn(&FenwickTree<M>, &M, &[M::Value]),
 ) where
     M: Commutative + Copy,
@@ -97,17 +97,15 @@ fn run_random<M>(
         let mut values: Vec<_> = (0..n).map(|_| value(&mut rng)).collect();
         let mut a = FenwickTree::new(values.iter().copied(), m);
         verify(&a, &m, &values);
-        let mut log = Vec::new();
-        for _ in 0..if n == 0 { 0 } else { 40 } {
+        for step in 0..if n == 0 { 0 } else { 40 } {
             let at = [rng.below(n as u64) as usize, rng.below(n as u64) as usize];
-            let (x, kind) = (value(&mut rng), rng.below(2));
-            log.push((kind, at, x));
-            eprintln!("seed={SEED} n={n} log={log:?}");
+            let (x, kind) = (value(&mut rng), rng.below(4));
+            eprintln!("seed={SEED} n={n} step={step} {:?}", (kind, at, x));
             if kind == 0 {
                 a.op_at(at[0], x);
                 values[at[0]] = m.op(&values[at[0]], &x);
             } else {
-                extra(&mut a, &mut values, at, x);
+                extra(&mut a, &mut values, at, x, kind);
             }
             verify(&a, &m, &values);
         }
@@ -119,12 +117,12 @@ fn random_group_updates_match_vec() {
     run_random(
         Additive::<i64>::new(),
         |rng| rng.below(21) as i64 - 10,
-        |a, v, [i, j], x| match x.rem_euclid(3) {
-            0 => {
+        |a, v, [i, j], x, kind| match kind {
+            1 => {
                 a.add_at(i, x);
                 v[i] += x;
             }
-            1 => {
+            2 => {
                 a.set(i, x);
                 v[i] = x;
             }
@@ -138,9 +136,14 @@ fn random_group_updates_match_vec() {
     run_random(
         Additive::<Mint>::new(),
         |rng| Mint::new(rng.below(998_244_353)),
-        |a, v, [i, _], x| {
-            a.set(i, x);
-            v[i] = x;
+        |a, v, [i, j], x, kind| {
+            if kind == 1 {
+                a.set(i, x);
+                v[i] = x;
+            } else {
+                a.swap(i, j);
+                v.swap(i, j);
+            }
         },
         check_group,
     );
@@ -152,7 +155,7 @@ fn random_monoid_updates_match_vec() {
     run_random(
         Additive::<usize>::new(),
         small,
-        |a, v, [i, _], x| {
+        |a, v, [i, _], x, _| {
             a.add_at(i, x);
             v[i] += x;
         },
@@ -162,7 +165,7 @@ fn random_monoid_updates_match_vec() {
     run_random(
         Min::<i64>::new(),
         number,
-        |a, v, [i, _], x| {
+        |a, v, [i, _], x, _| {
             assert_eq!(a.chmin_at(i, x), x < v[i]);
             v[i] = v[i].min(x);
         },
@@ -171,7 +174,7 @@ fn random_monoid_updates_match_vec() {
     run_random(
         Max::<i64>::new(),
         number,
-        |a, v, [i, _], x| {
+        |a, v, [i, _], x, _| {
             assert_eq!(a.chmax_at(i, x), x > v[i]);
             v[i] = v[i].max(x);
         },
@@ -180,7 +183,7 @@ fn random_monoid_updates_match_vec() {
     run_random(
         Gcd,
         |rng| rng.below(100) * 6,
-        |a, v, [i, _], x| {
+        |a, v, [i, _], x, _| {
             a.op_at(i, x);
             v[i] = Gcd.op(&v[i], &x);
         },
@@ -208,6 +211,18 @@ fn empty_and_out_of_range() {
             assert!(catch_unwind(AssertUnwindSafe(|| a.prefix_fold(r))).is_err());
         }
     }
+}
+
+#[test]
+fn typed_updates_out_of_range() {
+    let mut min = FenwickTree::new([3, 1, 4], Min::<i64>::new());
+    let mut max = FenwickTree::new([3, 1, 4], Max::<i64>::new());
+    for i in [3, usize::MAX] {
+        assert!(catch_unwind(AssertUnwindSafe(|| min.chmin_at(i, -9))).is_err());
+        assert!(catch_unwind(AssertUnwindSafe(|| max.chmax_at(i, 9))).is_err());
+    }
+    check(&min, &Min::new(), &[3, 1, 4]);
+    check(&max, &Max::new(), &[3, 1, 4]);
 }
 
 #[test]
@@ -298,6 +313,12 @@ fn operation_counts_without_clone() {
             within(h + 1, 0);
             assert_eq!(a[i], Value(3));
         }
+        for i in 0..n {
+            for j in 0..n {
+                a.swap(i, j);
+                within(2 * h + 2, 2);
+            }
+        }
         for l in 0..=n {
             a.prefix_fold(l);
             within(h, 0);
@@ -309,13 +330,77 @@ fn operation_counts_without_clone() {
     }
 }
 
+thread_local! {
+    static CALLS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// `std::cmp::min`・`max` が呼ぶメソッドを数える。`<`・`>` の比較は数えない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct C(i64);
+
+impl PartialOrd for C {
+    fn partial_cmp(&self, other: &C) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for C {
+    fn cmp(&self, other: &C) -> std::cmp::Ordering {
+        self.0.cmp(&other.0)
+    }
+
+    fn min(self, other: C) -> C {
+        CALLS.with(|c| c.set(c.get() + 1));
+        C(self.0.min(other.0))
+    }
+
+    fn max(self, other: C) -> C {
+        CALLS.with(|c| c.set(c.get() + 1));
+        C(self.0.max(other.0))
+    }
+}
+
+impl Bounded for C {
+    const MIN: C = C(i64::MIN);
+    const MAX: C = C(i64::MAX);
+}
+
 #[test]
-fn swap_and_chmax_operation_counts() {
-    let mut a = FenwickTree::new([5, 1], Max::<i64>::new());
-    assert!(!a.chmax_at(0, 5));
-    assert!(!a.chmax_at(1, 0));
-    assert!(a.chmax_at(1, 7));
-    assert_eq!((a.as_slice(), a.prefix_fold(2)), (&[5, 7][..], 7));
+fn typed_update_operation_counts() {
+    let within = |limit: usize| {
+        let used = CALLS.with(|c| c.replace(0));
+        assert!(used <= limit, "used={used} limit={limit}");
+    };
+    for n in 1..=33_usize {
+        let h = (usize::BITS - n.leading_zeros()) as usize;
+        let mut min = FenwickTree::new((0..n).map(|_| C(0)), Min::new());
+        let mut max = FenwickTree::new((0..n).map(|_| C(0)), Max::new());
+        CALLS.with(|c| c.set(0));
+        for i in 0..n {
+            assert!(!min.chmin_at(i, C(0)));
+            assert!(!max.chmax_at(i, C(0)));
+            within(0);
+            assert!(min.chmin_at(i, C(-1)));
+            within(h);
+            assert!(max.chmax_at(i, C(1)));
+            within(h);
+        }
+    }
+}
+
+/// 節点と接頭辞の値は表現できるが、連続しない区間の和はあふれる入力。
+#[test]
+fn construction_and_swap_near_integer_limits() {
+    let values = [i64::MAX, 0, 0, 0, -1, 0, 0, 1];
+    let a = FenwickTree::new(values, Additive::new());
+    assert_eq!(a.prefix_fold(8), i64::MAX);
+    check(&a, &Additive::new(), &values);
+
+    let mut a = FenwickTree::new([1_i64, 1 << 62], Additive::new());
+    a.swap(0, 1);
+    assert_eq!(a.as_slice(), [1 << 62, 1]);
+    a.swap(1, 0);
+    assert_eq!((a.prefix_fold(1), a.prefix_fold(2)), (1, (1 << 62) + 1));
 }
 
 #[test]

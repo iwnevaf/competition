@@ -8,7 +8,7 @@ use std::ops::{Index, RangeBounds};
 ///
 /// 可換群なら任意の半開区間も集約できる。元の値も保持し、`a[i]` と
 /// [`FenwickTree::as_slice`] で読む。長さは構築後に変わらない。構築と記憶領域は O(n)。
-/// 節点・接頭辞の値、逆元、`set` の差分、途中で作る値は表現できること。
+/// どの連続する区間の値も表現できること。可換群では、逆元と `set`・`swap` の差分も表現できること。
 ///
 /// ```
 /// use competition::{Additive, FenwickTree};
@@ -65,12 +65,14 @@ impl<M: Commutative> FenwickTree<M> {
     pub fn new(values: impl IntoIterator<Item = M::Value>, monoid: M) -> Self {
         let values: Vec<M::Value> = values.into_iter().collect();
         let identity = monoid.identity();
-        let mut nodes: Vec<M::Value> = values.iter().map(|v| monoid.op(&identity, v)).collect();
-        for k in 1..=nodes.len() {
-            let parent = k + (1 << k.trailing_zeros());
-            if parent <= nodes.len() {
-                nodes[parent - 1] = monoid.op(&nodes[parent - 1], &nodes[k - 1]);
+        let mut nodes: Vec<M::Value> = Vec::with_capacity(values.len());
+        for k in 1..=values.len() {
+            // 左隣の区間を右から順に合わせ、途中の値も連続する区間の値にする。
+            let mut node = monoid.op(&identity, &values[k - 1]);
+            for bit in 0..k.trailing_zeros() {
+                node = monoid.op(&nodes[k - (1 << bit) - 1], &node);
             }
+            nodes.push(node);
         }
         Self {
             values,
@@ -142,17 +144,28 @@ impl<M: Commutative + Group> FenwickTree<M> {
     }
 
     /// 2 位置の値を交換する。O(log n)。どちらかが範囲外なら変更せずにパニックする。
-    pub fn swap(&mut self, i: usize, j: usize)
-    where
-        M::Value: Clone,
-    {
+    pub fn swap(&mut self, i: usize, j: usize) {
         assert!(i < self.len() && j < self.len(), "添字が範囲外です");
         if i == j {
             return;
         }
-        let (x, y) = (self.values[i].clone(), self.values[j].clone());
-        self.set(i, y);
-        self.set(j, x);
+        let delta = self
+            .monoid
+            .op(&self.monoid.inv(&self.values[i]), &self.values[j]);
+        let back = self.monoid.inv(&delta);
+        // 両方の位置を含む節点は値が変わらないので、合流するまでだけ更新する。
+        // 一方ずつ代入すると、同じ値が 2 か所にある状態であふれる場合がある。
+        let (mut a, mut b) = (i + 1, j + 1);
+        while a != b && a.min(b) <= self.nodes.len() {
+            let (k, x) = if a < b {
+                (&mut a, &delta)
+            } else {
+                (&mut b, &back)
+            };
+            self.nodes[*k - 1] = self.monoid.op(&self.nodes[*k - 1], x);
+            *k += 1 << k.trailing_zeros();
+        }
+        self.values.swap(i, j);
     }
 
     /// 区間を集約する。空区間は単位元。O(log n)。
@@ -241,10 +254,7 @@ impl<M: Commutative + Group> SetExt for FenwickTree<M> {
     }
 }
 
-impl<M: Commutative + Group> SwapExt for FenwickTree<M>
-where
-    M::Value: Clone,
-{
+impl<M: Commutative + Group> SwapExt for FenwickTree<M> {
     fn swap(&mut self, i: usize, j: usize) {
         FenwickTree::swap(self, i, j);
     }
