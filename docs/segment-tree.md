@@ -11,6 +11,9 @@
 **一点加算・区間和**（[Library Checker](https://judge.yosupo.jp/problem/point_add_range_sum)、`point_add_range_sum`）。
 
 ```rust
+// `add_at` はトレイトのメソッドなので `AddAtExt` の `use` が要る。
+use competition::{AddAtExt, Additive, SegmentTree};
+
 let mut a = SegmentTree::new(values, Additive::<i64>::new());
 for query in queries {
     match query {
@@ -128,6 +131,13 @@ impl<M: Monoid> Index<usize> for SegmentTree<M> {
 
 `IndexMut`・可変スライス・`Deref` は実装しない。要素を直接書き換えられると、祖先の集約値を更新できないため。
 
+### 初版に含めないもの
+
+- **`IntoIterator`:** 所有値・共有参照のどちらにも実装しない。走査は `a.as_slice().iter()` か `entries()` を使う。
+- **`modify`:** 追加しない。`a.set(i, f(&a[i]))` と書けば、値を複製せずに現在値から更新できる。
+- **`push`・`pop`:** 長さは構築後に変えない。
+- **別の用途:** 木上の二分探索・遅延伝播・動的木・永続化・二次元化は、必要になった時点で別の Issue で扱う。
+
 ## 契約
 
 `m` を渡したモノイド、`n` を要素数、`v_0, …, v_{n-1}` を現在の要素の値とする。添字は 0 始まり。
@@ -205,8 +215,9 @@ for query in queries {
 - **`FoldExt` の契約テスト:** [fold.md の検査関数](fold.md#契約テスト)を、`Additive<i64>` と非可換な一次関数の合成に適用する。更新を挟んだ後にも適用する。
 - **空の列:** `len() == 0`、`fold(..)`・`fold(0..0)`・`fold_all()` が単位元、`a[0]` と `set(0, x)` がパニック、`lookup(&0)` が `None`。
 - **境界:** 両端の更新、同じ添字の反復更新、`i == n`、`i == s - 1`（余分な葉）、`usize::MAX` のパニック。パニック後も内容が変わらないこと。
-- **型:** `Clone` のない値で構築・`set`・`op_at`・`swap`・`fold` ができる。`a[i] = x` が `compile_fail` になる（通る通常例と対にする）。
+- **型:** `Clone` のない値で構築・`set`・`op_at`・`swap`・`fold` ができる。`a[i] = x` と `a[i] += x` が `compile_fail` になる（通る通常例と対にする）。
 - **構築:** `new`・`segment_tree`・`.segment_tree(m)` が同じ結果になり、`with_len` が単位元で埋まる。
 - **トレイト:** 各トレイトを境界にしたジェネリックな関数に渡し、`Vec` と同じ結果になる。自由関数 `collection::*` も確かめる。
 - **演算の回数:** 呼び出しを数えるモノイドで、[表の上限](#正しさと計算量)を超えないことを確かめる。
+- **展開の依存先:** `segment_tree` を指定した提出形が単体でコンパイルできるように、依存先（`collection`・`chmin_chmax`・`algebra`・`monoid`・`prime_field` など）を[展開処理](../tests/support/expand.rs)が補うか、テストの指定に明示する。
 - **提出形:** `point_add_range_sum` と `point_set_range_composite` の全公式ケース、`segment_tree_range_min` の全サンプルと愚直解との乱択比較。上限の入力（$N = Q = 5 \times 10^5$）を release ビルドで 1 ケース 5 秒以内（debug の停止検知は 15 秒）。`rustc --edition=2024 -O` でコンパイルし、入力条件・ビルド設定・実行環境・実測値を記録する。
