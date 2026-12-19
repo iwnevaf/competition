@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | なし | 群 | [静的な累積和 `PrefixSums`](prefix-sums.md#静的な累積和-prefixsums) | O(1) | #101 |
 | 一点代入 | モノイド | [セグメント木 `SegmentTree`](segment-tree.md) | O(log n) | #39 |
-| 一点加算 | 可換群 | Fenwick 木 | O(log n) | [#43](https://github.com/iwnevaf/competition/issues/43) |
+| 一点加算 | 可換群 | [Fenwick 木 `FenwickTree`](fenwick-tree.md) | O(log n) | #43 |
 | なし | 冪等なモノイド（Min・Max など） | スパーステーブル | O(1) | 未起票 |
 
 表の後ろ 3 行は、この仕様では作らない。`FoldExt` の形と契約をそれらにも適用できるように決める。
@@ -37,11 +37,11 @@ where
 - **戻り値:** `s <= e <= n` のとき、`m.op` を左から順に適用した $v_s \cdot v_{s+1} \cdots v_{e-1}$ を返す。演算の左右を入れ替えないので、非可換な演算でも順序が保たれる。
 - **空区間:** `s == e` のときは `m.identity()` と等しい値を返す。空の列の `fold(..)` も同じ。
 - **パニック:** `s > e`、`e > n`、または `s + 1`・`e + 1` が `usize` で表せないとき（`Excluded(usize::MAX)` の始点や `..=usize::MAX`）は、`slice[range]` と同じくパニックする。メッセージは定めない。
-- **接頭辞だけ答えられる構造は実装しない。** たとえば逆元のない可換モノイドを使う Fenwick 木は `fold(..r)` にしか答えられないので、`FoldExt` を実装しない。接頭辞だけを返すトレイトの要否は #43 で決める。
+- **接頭辞だけ答えられる構造は実装しない。** たとえば逆元のない可換モノイドを使う Fenwick 木は `fold(..r)` にしか答えられないので、`FoldExt` を実装しない。[`FenwickTree`](fenwick-tree.md) は固有メソッド `prefix_fold` を持ち、接頭辞だけを返すトレイトは作らない（#43）。
 - **計算量と演算の回数は、構造ごとの文書に書く。** トレイトでは定めない。
 - **`&self` で呼べる。** 区間集約は構造を変えない。内部の作業領域を書き換える実装（`Cell` で遅延評価するなど）を作る場合は、外から見た値が変わらないことをその構造の仕様に書く。
 
-`LookupExt` を同時に実装する構造では、すべての `i < n` について `a.fold(i..i + 1) == *a.lookup(&i).unwrap()` が成り立つ。Fenwick 木のように要素を保持しない構造には `LookupExt` を要求しない（[collection.md](collection.md#後続の木への適用)）。
+`LookupExt` を同時に実装する構造では、すべての `i < n` について `a.fold(i..i + 1) == *a.lookup(&i).unwrap()` が成り立つ。要素を保持しない構造には `LookupExt` を要求しない（[collection.md](collection.md#後続の木への適用)）。
 
 ## 契約テスト
 
