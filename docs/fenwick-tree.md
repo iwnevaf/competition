@@ -11,6 +11,9 @@
 **一点加算・区間和**（[Library Checker](https://judge.yosupo.jp/problem/point_add_range_sum)、`point_add_range_sum`）。[セグメント木の例](segment-tree.md#提出コードで何が変わるか)と、構築の行の型名だけが異なる。
 
 ```rust
+// `add_at` はトレイトのメソッドなので `AddAtExt` の `use` が要る。
+use competition::{AddAtExt, Additive, FenwickTree};
+
 let mut a = FenwickTree::new(values, Additive::<i64>::new());
 for query in queries {
     match query {
@@ -181,7 +184,7 @@ impl<M: Commutative> Index<usize> for FenwickTree<M> {
 
 ## 自作の例題
 
-[自作の例題の手順](self-made-problems.md)に従う。表の `/` は改行を表し、空行は空欄で示す。一点加算・区間和は Library Checker で確かめる。3 問とも答えは一意で、出力をそのまま比べる。実行時間は 1 ケース 5 秒以内。
+[自作の例題の手順](self-made-problems.md)に従う。表の `/` は改行を表し、空行は空欄で示す。一点加算・区間和は Library Checker で確かめる。転倒数だけを問う問題は Library Checker に見当たらないため（区間ごとの転倒数を問う `static_range_inversions_query` はある）、自作する。3 問とも答えは一意で、出力をそのまま比べる。実行時間は 1 ケース 5 秒以内。
 
 ### 転倒数（`fenwick_inversion`）
 
@@ -249,7 +252,8 @@ for query in queries {
 - **`FoldExt` の契約テスト:** [fold.md の検査関数](fold.md#契約テスト)を `Additive<i64>` と `Additive<Fp<998244353>>` に適用する。更新を挟んだ後にも適用する。非可換な演算は型境界で渡せないので、この構造には適用しない。
 - **空の列:** `len() == 0`、`prefix_fold(0)` が単位元、群では `fold(..)` も単位元、`a[0]` と更新がパニック、`lookup(&0)` が `None`。
 - **境界:** 両端、同じ添字の反復更新、`i == n`、`r == n + 1`、`usize::MAX` のパニック。パニック後も内容が変わらないこと。
-- **型:** `Clone` のない値で構築・`op_at`・`set`・`prefix_fold`・`fold` ができる。非可換な演算を渡すこと、逆元のないモノイドで `set`・`fold` を呼ぶこと、`a[i] = x` が `compile_fail` になる（通る通常例と対にする）。
+- **型:** `Clone` のない値で構築・`op_at`・`set`・`prefix_fold`・`fold` ができる。非可換な演算を渡すこと、逆元のないモノイドで `set`・`fold` を呼ぶこと、`a[i] = x` と `a[i] += x` が `compile_fail` になる（通る通常例と対にする）。
 - **構築と差し替え:** `new`・`fenwick_tree`・`.fenwick_tree(m)` が同じ結果になる。同じトレイト境界の関数に `SegmentTree` と `FenwickTree` を渡して結果が一致する（`SegmentTree` の実装が先にある場合）。
 - **演算の回数:** 呼び出しを数える演算で、[表の上限](#正しさと計算量)を超えないことを確かめる。
+- **展開の依存先:** `fenwick_tree` を指定した提出形が単体でコンパイルできるように、依存先（`collection`・`chmin_chmax`・`algebra`・`monoid`・`prime_field` など）を[展開処理](../tests/support/expand.rs)が補うか、テストの指定に明示する。
 - **提出形:** `point_add_range_sum` の全公式ケース、自作 3 問の全サンプルと愚直解との乱択比較。上限の入力（$N = Q = 5 \times 10^5$、転倒数と部分列は $N = 5 \times 10^5$）を release ビルドで 1 ケース 5 秒以内（debug の停止検知は 15 秒）。`rustc --edition=2024 -O` でコンパイルし、入力条件・ビルド設定・実行環境・実測値を記録する。

@@ -287,7 +287,7 @@ pub fn remove_at<C: RemoveAtExt + ?Sized>(a: &mut C, i: usize) -> C::Value;
 ## 後続の木への適用
 
 - [セグメント木 `SegmentTree`](segment-tree.md)（#39）は `Key = usize`、`Value = M::Value`。読み取りの 5 操作と `set`・`swap` はスライスと同じ境界条件にする。長さ・空判定・一点参照・添字の有効性判定は O(1)、全走査は O(n)、更新は O(log(n + 2))。モノイド演算は定数時間とする。可換性・逆元は不要。`IndexMut` や可変スライスを経由して集約の更新を飛ばせないようにする。`Additive`・`Min`・`Max` の木は値の更新も実装し、伸縮はしない（[segment-tree.md](segment-tree.md#トレイト)）。
-- [Fenwick 木 `FenwickTree`](fenwick-tree.md)（#43）は条件を満たす操作を選ぶ。元の値を保持するので読み取りの 5 操作を実装する。`add_at` は `Additive` の一点加算に対応し、可換群なら現在値との差を加えて `set` を実現する。`Min`・`Max` は `chmin_at`・`chmax_at` で更新する。可換モノイド一般に代入を要求しない。
+- [Fenwick 木 `FenwickTree`](fenwick-tree.md)（#43）は条件を満たす操作を選ぶ。元の値を保持するので読み取りの 5 操作を実装する。`add_at` は `Additive` の一点加算に対応し、可換群なら現在値との差を加えて `set` を実現する。`Min`・`Max` は `chmin_at`・`chmax_at` で更新する。可換モノイド一般に代入を要求しない。計算して得た一時値への参照は返せないため、要素を保持しない構造には `LookupExt` を要求しない。
 - 区間集約は [`FoldExt`](fold.md)（#101）として別に定める。区間の解釈・空区間・パニックの条件は fold.md の契約に従い、各木はそれぞれの仕様で、必要な演算の条件と計算量を決める。上表の型ではセグメント木・Fenwick 木の実装を必要としない。
 
 ## 自作の例題
