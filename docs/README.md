@@ -15,6 +15,7 @@
 - [Fenwick 木](fenwick-tree.md)
 - [整数の補助（GCD・LCM・除算）](integer.md)
 - [有理数](rational.md)
+- [素数の篩・素因数分解・約数列挙](prime-factorization.md)
 - [素数を法とする有限体](prime-field.md)
 - [Union Find](union-find.md)
 - [グラフ表現（隣接リスト）](graph.md)
