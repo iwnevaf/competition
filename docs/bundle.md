@@ -56,7 +56,7 @@ mod competition {
 雛形はこのリポジトリの `bundle/template/` に置き、`competition` の隣へコピーして使う。
 
 - `Cargo.toml` は edition 2024 とし、ライブラリを 1 行の `competition = { path = "../competition" }` で参照する。
-- `rust-toolchain.toml` は `channel = "1.89.0"` とする（[AtCoder の言語一覧](https://img.atcoder.jp/file/language-update/2025-10/language-list.html)）。
+- `rust-toolchain.toml` は `channel = "1.89.0"` とする（[AtCoder の言語一覧](https://img.atcoder.jp/file/language-update/2025-10/language-list.html)）。エディタが同じ版の rust-analyzer を使うように、`components = ["rust-analyzer"]` も指定する。
 - `proconio` などの外部クレートは、提出先にある版を指定して利用者が追加する。展開ツールは外部クレートを展開しない。
 
 ## コマンドの契約
