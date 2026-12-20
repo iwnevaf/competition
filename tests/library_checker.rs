@@ -135,6 +135,18 @@ fn static_range_count_distinct_count_table() {
     );
 }
 
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn enumerate_primes() {
+    let source = expand::submission("library_checker_enumerate_primes", &["prime_sieve"]);
+    verify(
+        "number_theory",
+        "enumerate_primes",
+        "enumerate_primes",
+        &source,
+    );
+}
+
 fn read_source(path: &str) -> String {
     fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
 }

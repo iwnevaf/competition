@@ -108,3 +108,12 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test l
 ## Static Range Sum を検証する
 
 [Static Range Sum](https://judge.yosupo.jp/problem/static_range_sum) は [累積和の検証手順](prefix-sums.md#提出形を検証する)で、既存の `prefix_sums` と `PrefixSums::from_unsigned` の両方を確認する。どちらも共通の展開処理で `prefix_sums` と依存先を連結し、1 ケース 5 秒以内で実行する。
+
+## Enumerate Primes を検証する
+
+[Enumerate Primes](https://judge.yosupo.jp/problem/enumerate_primes)（問題 ID `enumerate_primes`）では [提出例](../examples/library_checker_enumerate_primes.rs) に `prime_sieve` を展開し、[`primes_up_to`](prime-factorization.md) を検証する。制限は 1 ケース 10 秒。
+
+```bash
+python3 .library-checker/problems/generate.py -p enumerate_primes
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact enumerate_primes --nocapture
+```

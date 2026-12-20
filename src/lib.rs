@@ -29,8 +29,10 @@ mod integer;
 mod monoid;
 mod prefix_sums;
 mod prime_field;
+mod prime_sieve;
 mod rational;
 mod segment_tree;
+mod trial_division;
 mod union_find;
 mod yes_no;
 
@@ -66,7 +68,9 @@ pub use integer::{
 pub use monoid::{Monoid, Multiplicative, One};
 pub use prefix_sums::{PrefixSums, PrefixSumsExt, prefix_sums};
 pub use prime_field::Fp;
+pub use prime_sieve::{BitSieve, SpfSieve, primes_up_to};
 pub use rational::{LazyRational, Rational};
 pub use segment_tree::{SegmentTree, SegmentTreeExt, segment_tree};
+pub use trial_division::{FactorizeExt, divisors, factorize, is_prime};
 pub use union_find::UnionFind;
 pub use yes_no::{YesNo, yes_no};
