@@ -232,17 +232,54 @@ fn integer_bounds_and_errors() {
     });
 }
 
+macro_rules! all_integers {
+    ($m:ident) => {
+        $m!(
+            i8 i8s, i16 i16s, i32 i32s, i64 i64s, i128 i128s, isize isizes,
+            u8 u8s, u16 u16s, u32 u32s, u64 u64s, u128 u128s, usize usizes
+        )
+    };
+}
+
+#[test]
+fn integer_helpers_panic_on_empty_input() {
+    macro_rules! check {
+        ($($one:ident $many:ident),*) => {$(
+            for input in ["", " \r\n\t"] {
+                for mut sc in both(input) {
+                    panic_message(|| {
+                        sc.$one();
+                    });
+                }
+                for mut sc in both(input) {
+                    panic_message(|| {
+                        sc.$many(1);
+                    });
+                }
+                for mut sc in both(&format!("{input}1")) {
+                    panic_message(|| {
+                        sc.$many(2);
+                    });
+                }
+            }
+        )*};
+    }
+    all_integers!(check);
+}
+
 #[test]
 fn signs() {
     assert_eq!(Scanner::new("-0").i64(), 0);
-    for token in ["-1", "-0"] {
-        panic_message(|| {
-            Scanner::new(token).u32();
-        });
-        panic_message(|| {
-            Scanner::new(token).usize();
-        });
+    macro_rules! unsigned {
+        ($($t:ident),*) => {$(
+            for token in ["-1", "-0"] {
+                panic_message(|| {
+                    Scanner::new(token).$t();
+                });
+            }
+        )*};
     }
+    unsigned!(u8, u16, u32, u64, u128, usize);
     panic_message(|| {
         Scanner::new("+").i32();
     });
@@ -488,6 +525,40 @@ fn random_integers_roundtrip() {
             assert_eq!(sc.i64s(n), values, "{input:?}");
         }
     }
+}
+
+#[test]
+fn random_integers_all_types() {
+    let mut rng = XorShift(SEED ^ 5);
+    let separators = [" ", "\t", "\n", "\r\n", "\n\n", " \r\n\t", "\x0C"];
+    macro_rules! check {
+        ($($one:ident $many:ident),*) => {$(
+            for case in 0..200 {
+                let n = rng.below(30);
+                // 上位ビットまで使い、全範囲から選ぶ。端の値も混ぜる。
+                let values: Vec<$one> = (0..n)
+                    .map(|_| match rng.below(8) {
+                        0 => $one::MIN,
+                        1 => $one::MAX,
+                        _ => ((rng.next() as u128) << 64 | rng.next() as u128) as $one,
+                    })
+                    .collect();
+                let mut input = String::new();
+                for v in &values {
+                    input.push_str(separators[rng.below(separators.len())]);
+                    input.push_str(&v.to_string());
+                }
+                for mut sc in both(&input) {
+                    assert_eq!(sc.$many(n), values, "{} case {case}: {input:?}", stringify!($one));
+                }
+                for mut sc in both(&input) {
+                    let singles: Vec<$one> = (0..n).map(|_| sc.$one()).collect();
+                    assert_eq!(singles, values, "{} case {case}", stringify!($one));
+                }
+            }
+        )*};
+    }
+    all_integers!(check);
 }
 
 const MOD: u32 = 998_244_353;

@@ -39,6 +39,7 @@ impl Scanner {
     }
 
     /// 標準入力を [`Scanner::from_reader`] で読む。インタラクティブ問題で使う。
+    /// 標準入力のロックを持ち続けるので、この `Scanner` を使う間は `io::stdin()` を直接読まない。
     pub fn interactive() -> Self {
         Self::from_reader(io::stdin().lock())
     }

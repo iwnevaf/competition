@@ -156,17 +156,20 @@ fn guess_number(submission: &Submission, n: u32, x: u32) {
                 }
             }
         })();
-        sender.send(result).unwrap();
+        // 時間切れの後は受け手がいないので、送信の失敗は無視する。
+        let _ = sender.send(result);
     });
     match receiver.recv_timeout(limit(2)) {
         Ok(result) => {
             if let Err(err) = result {
                 child.kill().ok();
+                child.wait().ok();
                 panic!("N = {n}, x = {x}: {err}");
             }
         }
         Err(_) => {
             child.kill().unwrap();
+            child.wait().unwrap();
             panic!("N = {n}, x = {x}: 時間制限を超過");
         }
     }
