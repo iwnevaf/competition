@@ -14,8 +14,17 @@ const TIME_LIMIT: Duration = Duration::from_secs(10);
 #[test]
 #[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
 fn aplusb() {
-    let source = read_source("examples/library_checker_aplusb.rs");
+    let source = expand::submission("library_checker_aplusb", &["scanner"]);
     verify("sample", "aplusb", "aplusb", &source);
+}
+
+#[test]
+#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+fn many_aplusb() {
+    for problem in ["many_aplusb", "many_aplusb_128bit"] {
+        let source = expand::submission(&format!("library_checker_{problem}"), &["scanner"]);
+        verify_with_time_limit("sample", problem, problem, &source, Duration::from_secs(5));
+    }
 }
 
 #[test]

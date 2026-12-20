@@ -3,6 +3,7 @@ use crate::monoid::One;
 use std::fmt;
 use std::iter::{Product, Sum};
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
+use std::str::FromStr;
 
 /// `p` が素数なら `true` を返す。`O(√p)`。
 const fn is_prime(p: u32) -> bool {
@@ -184,6 +185,40 @@ impl<const P: u32> fmt::Display for Fp<P> {
 impl<const P: u32> fmt::Debug for Fp<P> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Debug::fmt(&self.0, f)
+    }
+}
+
+/// [`Fp`] の文字列からの変換に失敗したことを表す。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ParseFpError(());
+
+impl fmt::Display for ParseFpError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("invalid integer literal for Fp")
+    }
+}
+
+impl std::error::Error for ParseFpError {}
+
+/// 省略できる符号（`+`・`-`）と 1 文字以上の 10 進の数字を、`P` で割った余りにする。
+/// 桁数に上限はない。空文字列・符号だけ・数字以外の文字を含む場合は `Err`。`O(桁数)`。
+impl<const P: u32> FromStr for Fp<P> {
+    type Err = ParseFpError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let (negative, digits) = match s.as_bytes().first() {
+            Some(b'-') => (true, &s[1..]),
+            Some(b'+') => (false, &s[1..]),
+            _ => (false, s),
+        };
+        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(ParseFpError(()));
+        }
+        let value = digits
+            .bytes()
+            .fold(0, |acc, b| (acc * 10 + u64::from(b - b'0')) % u64::from(P));
+        let value = Self::from_reduced(value as u32);
+        Ok(if negative { -value } else { value })
     }
 }
 

@@ -22,6 +22,8 @@ mod prime;
 mod reference;
 #[path = "support/run.rs"]
 mod run;
+#[path = "problems/scanner.rs"]
+mod scanner;
 #[path = "problems/segment_tree.rs"]
 mod segment_tree;
 

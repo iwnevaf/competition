@@ -34,7 +34,7 @@ $env:LIBRARY_CHECKER_PROBLEMS = ".library-checker/problems"
 cargo test --test library_checker -- --ignored --exact aplusb
 ```
 
-[テスト](../tests/library_checker.rs)は提出コードを `rustc --edition=2024 -O` で単体コンパイルし、各入力を 10 秒に制限して実行し、実出力を公式チェッカーに渡す。失敗時は問題 ID と、ケースの実行や判定に失敗した場合はケース名を表示する。成功時の件数は、末尾に `--nocapture` を追加すると表示される。入力は `.library-checker/problems/sample/aplusb/in/` にある。
+[テスト](../tests/library_checker.rs)は提出例に [`scanner`](scanner.md) を展開し、`rustc --edition=2024 -O` で単体コンパイルし、各入力を 10 秒に制限して実行し、実出力を公式チェッカーに渡す。失敗時は問題 ID と、ケースの実行や判定に失敗した場合はケース名を表示する。成功時の件数は、末尾に `--nocapture` を追加すると表示される。入力は `.library-checker/problems/sample/aplusb/in/` にある。
 
 公式ケースが必要なテストは `#[ignore]` を付けているため、通常の `cargo test` では実行しない。
 
@@ -116,4 +116,13 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test l
 ```bash
 python3 .library-checker/problems/generate.py -p enumerate_primes
 LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact enumerate_primes --nocapture
+```
+
+## Many A + B を検証する
+
+[Many A + B](https://judge.yosupo.jp/problem/many_aplusb)（問題 ID `many_aplusb`）と [Many A + B (128 bit)](https://judge.yosupo.jp/problem/many_aplusb_128bit)（問題 ID `many_aplusb_128bit`）では、[提出例](../examples/library_checker_many_aplusb.rs)と [128 bit の提出例](../examples/library_checker_many_aplusb_128bit.rs)に `scanner` を展開し、[`Scanner`](scanner.md) の読み取りの速さと `i128` の読み取りを検証する。制限は 1 ケース 5 秒。
+
+```bash
+python3 .library-checker/problems/generate.py -p many_aplusb many_aplusb_128bit
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --test library_checker -- --ignored --exact many_aplusb --nocapture
 ```
