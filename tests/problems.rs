@@ -16,6 +16,8 @@ mod fenwick_tree;
 mod output_templates;
 #[path = "problems/prefix_sums.rs"]
 mod prefix_sums;
+#[path = "problems/prime.rs"]
+mod prime;
 #[path = "support/dfs.rs"]
 mod reference;
 #[path = "support/run.rs"]

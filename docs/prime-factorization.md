@@ -1,7 +1,5 @@
 # 素数の篩・素因数分解・約数列挙
 
-> **未実装の API。** この文書は #47 で定めた仕様で、実装は #113 で行う。
-
 素数の列挙、素数判定、素因数分解、約数の列挙を扱う。使い方で次の 3 つに分ける。
 
 | 型・関数 | 持つもの | 向く用途 |
@@ -81,7 +79,7 @@ pub trait FactorizeExt: Integer + TryInto<u64> + TryFrom<u64> {
 ## 考え方と正しさ
 
 - 合成数 `n` は `√n` 以下の素因数を持つ。`n <= limit²` なら、その素因数は `limit` 以下なので、`primes()` で順に割れば分解できる。素数 `p` が `p² > 残り` になるか、`primes()` を使い切った時点で、1 より大きい残りは素数である（残りは `limit²` 以下で、合成数なら必要な素因数が `primes()` にあるため）。
-- `BitSieve` はエラトステネスの篩で、奇数 1 個を 1 ビットで表す。篩を区間に分けるかは、実装で計測して決める。
+- `BitSieve` はエラトステネスの篩で、奇数 1 個を 1 ビットで表す。区間には分けていない。分けると `limit = 5×10^8` の列挙は約 2.6 秒から約 1.3 秒になったが、分けなくても制限の 10 秒に収まるため、コードの短さを優先した。
 - `SpfSieve` は、合成数の最小素因数を記録し、素数は 0 で表す。`limit <= u32::MAX` では合成数の最小素因数が 65535 以下なので、`u16` に収まる。
 - `SpfSieve` は、`limit` を超える値を素数で割り、残りが `limit` 以下になったら表を引く。
 - `divisors` は、素因数分解の結果から約数を作り、昇順に並べる。
@@ -107,8 +105,6 @@ pub trait FactorizeExt: Integer + TryInto<u64> + TryFrom<u64> {
 `SpfSieve` を分けるのは、上限以下の値を大量に分解すると、素数での試し割りの `π(√n)` が効くためである（`n` が `10^7` 付近の素数なら約 450 回の除算）。
 
 ## 提出例の比較
-
-いずれも未実装のため、コンパイルは確かめていない。
 
 ```rust
 // 例 1: N 以下の素数を列挙する
@@ -193,3 +189,15 @@ release ビルドで次を確かめる。debug ビルドの上限は実装 PR �
 - 両方の篩で、`limit = 10^7` の構築と、`10^7` 以下の `2×10^5` 個の分解を 5 秒以内（素数の個数は 664579）。
 - 両方の篩で、`limit = 10^6` を使い、`10^12` 以下の 100 個（`999999999989` を含む）の分解を 5 秒以内。
 - 自由関数で、`999999999989` の判定・分解・約数列挙を 5 秒以内。
+
+## 実装と計測結果
+
+実装は [`src/prime_sieve.rs`](../src/prime_sieve.rs) と [`src/trial_division.rs`](../src/trial_division.rs)。提出形の例は [enumerate_primes](../examples/library_checker_enumerate_primes.rs)・[prime_factorize](../examples/prime_factorize.rs)・[prime_divisors](../examples/prime_divisors.rs) にある。
+
+契約は [`tests/prime_sieve.rs`](../tests/prime_sieve.rs)、自作の例題は [`tests/problems/prime.rs`](../tests/problems/prime.rs) で検証する。大きな入力の時間上限は、release ビルドで 5 秒、debug ビルドでは契約テストが 30 秒、自作の例題（提出形は常に `-O` でビルドする）が 10 秒。
+
+2026-12-20 に Linux（22 スレッド）、rustc 1.99.1 で測った値は次のとおり。
+
+- `enumerate_primes`（`rustc --edition=2024 -O`）: 公式 10 ケースがすべて成功し、最長は約 1.8 秒。
+- `prime_factorize` の上限の入力（`10^7` 付近の `2×10^5` 個）: 約 0.1 秒。
+- `tests/prime_sieve.rs` の 17 テスト全体（release）: 約 0.24 秒。

@@ -41,6 +41,8 @@ Library Checker に対応する問題がない場合や、代表的な使い方�
 
    | 指定 | 補う依存先 |
    |---|---|
+   | `trial_division` | `prime_sieve`・`integer` |
+   | `integer` | `algebra` |
    | `count_table` | `collection`（[回数表の提出形](count-table.md#提出形の検証)） |
    | `collection` | `chmin_chmax` |
    | `algebra` | `prime_field`・`binary_power`・`monoid` |
