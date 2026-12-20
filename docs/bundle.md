@@ -1,7 +1,5 @@
 # 解答用プロジェクトと提出用の展開
 
-> **未実装:** この文書の `competition-bundle` と解答用プロジェクトの雛形は、まだ実装されていない（[#119](https://github.com/iwnevaf/competition/issues/119)）。
-
 ライブラリのリポジトリとは別のディレクトリで、ライブラリを依存に追加して解答を書き、提出時に単一ファイルへ展開する。
 
 ## 使い方
@@ -82,6 +80,7 @@ competition-bundle <FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-u
 - 引数の誤り、ファイルや `Cargo.toml` が読めない。
 - ライブラリに未コミットの変更（未追跡のファイルを含む）がある、または `HEAD` が `origin/main` に含まれない（`--allow-unpublished` で無効にできる）。判定には手元の追跡ブランチを使い、通信はしない。
 - 解答に `mod competition` がある。
+- 出力先が解答のファイルと同じ。
 - 全体展開した結果がコンパイルできない。コンパイラの出力を表示する。
 
 出力のサイズが上限を超える場合は、警告して出力する。上限は通常が 512 KiB、`--codeforces` が 65535 バイト。
@@ -110,7 +109,7 @@ competition-bundle <FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-u
 2. モジュールを 1 つ外してコンパイルし、通れば外したままにする。
 3. 外せるモジュールがなくなるまで 2 を繰り返す。
 
-依存表と名前解析が要らず、モジュールを追加してもツールを直さずに済む。試作では 1 本あたり約 9 秒かかった。AtCoder では全体展開が上限に収まるので、絞り込みは指定した場合だけ行う。
+依存表と名前解析が要らず、モジュールを追加してもツールを直さずに済む。手元の計測では 1 本あたり約 9〜11 秒かかった（全体展開は約 0.5 秒）。AtCoder では全体展開が上限に収まるので、絞り込みは指定した場合だけ行う。
 
 外した結果、同じ名前の別のメソッドに解決されても、コンパイルは通る。提出前に展開後のファイルでサンプルを実行する。
 
@@ -136,7 +135,15 @@ competition-bundle <FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-u
 
 ## 検証条件
 
-実装では次をテストする。
+次をテストする。テストは `bundle/tests/` にある。通常の `cargo test` のほか、時間がかかるものや追加の準備が要るものは `#[ignore]` にしている。
+
+```sh
+cargo test                                                    # 通常のテスト
+cargo test -p competition-bundle -- --ignored judge_versions  # rustc 1.89.0 で全提出例
+cargo test -p competition-bundle -- --ignored template        # 雛形（rustc 1.89.0）
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems \
+  cargo test -p competition-bundle -- --ignored library_checker
+```
 
 - 展開
   - 全体展開した出力に、`///`・`//!` の行、`#[cfg(test)]`、未展開の `mod x;` が残らない。
@@ -165,4 +172,6 @@ competition-bundle <FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-u
 ## 未確認の点
 
 - AtCoder の言語一覧には edition の記載がない。
-- Codeforces の Rust の版（検索では 1.89.0・edition 2024）とソース上限（65535 バイト）は、公式ページで確認できていない。
+- Codeforces のソース上限（65535 バイト）は、公式ページで確認できていない。
+
+Codeforces の Custom Test の言語は `Rust 1.89.0 (2024)` である（2026-12-20 に確認）。
