@@ -59,6 +59,21 @@ mod competition {
 - `rust-toolchain.toml` は `channel = "1.89.0"` とする（[AtCoder の言語一覧](https://img.atcoder.jp/file/language-update/2025-10/language-list.html)）。エディタが同じ版の rust-analyzer を使うように、`components = ["rust-analyzer"]` も指定する。
 - `proconio` などの外部クレートは、提出先にある版を指定して利用者が追加する。展開ツールは外部クレートを展開しない。
 
+## テンプレートの適用
+
+`bundle/template/src/bin/a.rs` が解答のテンプレートで、ロジックは `solve` に書く。`scripts/new-contest` がこれを解答用プロジェクトの `src/bin/<名前>.rs` にコピーする。
+
+```sh
+../competition/scripts/new-contest a b c     # contest/ で実行する
+../competition/scripts/new-contest -f a      # 既にある解答をテンプレートで置き換える
+```
+
+- 適用先は `competition` の隣の `contest/`。環境変数 `CONTEST_DIR` で変えられる。
+- `Cargo.toml`・`rust-toolchain.toml`・`.gitignore` は、適用先にない場合だけ雛形からコピーする。
+- 既にある解答は飛ばす。`-f` を付けると上書きする。
+- 名前に使えるのは英数字・`_`・`-`（先頭は `-` 以外）。引数がない場合や使えない名前がある場合は、何も作らずに失敗する。
+- インタラクティブ問題では、`main` の中を `solve(&mut Scanner::interactive());` に変える。
+
 ## コマンドの契約
 
 ```text
