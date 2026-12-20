@@ -1,6 +1,6 @@
 # 入力の読み取り（Scanner）
 
-> **未実装:** この文書の API はまだ実装されていない（[#122](https://github.com/iwnevaf/competition/issues/122)）。
+> #121 の仕様。#122 で実装済み。
 
 空白（スペース・タブ・改行）で区切られたトークンを、先頭から順に任意の型として読む。proconio は AtCoder では使えるが Codeforces では使えないため、自作する。
 
@@ -356,3 +356,23 @@ release ビルドで次を確かめる。debug ビルドの上限は実装 PR �
 - 契約テスト: `i64` の範囲の整数 `2×10^6` 個（約 40 MB）を `new` で読み、1 秒以内。
 - `scanner_grid_query`: `H = W = 2000`、`Q = 2×10^5` を 2 秒以内（提出形）。
 - `scanner_signed_sum`: `N = 2×10^5` で `a_i` がすべて `i64::MIN`、すべて `i64::MAX`、乱数の 3 通りを 2 秒以内（提出形）。
+
+## 実装と計測結果
+
+実装は [`src/scanner.rs`](../src/scanner.rs) と、`Fp` の `FromStr` は [`src/prime_field.rs`](../src/prime_field.rs)。提出形の例は [grid_query](../examples/scanner_grid_query.rs)・[signed_sum](../examples/scanner_signed_sum.rs)・[guess_number](../examples/scanner_guess_number.rs)・[aplusb](../examples/library_checker_aplusb.rs)・[many_aplusb](../examples/library_checker_many_aplusb.rs)・[many_aplusb_128bit](../examples/library_checker_many_aplusb_128bit.rs) にある。
+
+契約は [`tests/scanner.rs`](../tests/scanner.rs)、自作の例題は [`tests/problems/scanner.rs`](../tests/problems/scanner.rs) で検証する。整数型ごとのヘルパーはマクロで定義し、doc コメントは型をまとめて書いている。
+
+- `scanner_guess_number` のテストは、提出形のバイナリの標準入出力をパイプでつなぎ、テスト内のジャッジが応答する。ジャッジは答えを受け取るまで標準入力を閉じない。`Scanner::new(io::read_to_string(stdin))` に差し替えた提出が時間切れで失敗することを、手元で一度確かめた。乱択の 50 ケース（シード固定）も同じ方法で確かめる。
+- 時間上限は、契約テストの `2×10^6` 個の読み取りが release ビルドで 1 秒・debug ビルドで 10 秒。自作の例題（提出形は常に `-O` でビルドする）は 1 回の実行につき release で 2 秒、debug で 4 秒。
+
+2026-12-20 に Linux（22 スレッド）、rustc 1.99.1 で測った値は次のとおり。
+
+- 契約テストの `i64` `2×10^6` 個（release）: 約 0.06 秒。
+- `scanner_grid_query` の上限の入力（`H = W = 2000`、`Q = 2×10^5`、約 5.8 MB）: 約 0.04 秒。
+- `scanner_signed_sum` の上限の入力（`N = 2×10^5`、乱数）: 約 0.02 秒。
+- `many_aplusb`（`rustc --edition=2024 -O`）: 公式 9 ケースがすべて成功し、最長は約 0.19 秒。
+- `many_aplusb_128bit`: 公式 10 ケースがすべて成功し、最長は約 0.25 秒。
+- `aplusb`: 公式 12 ケースがすべて成功。
+
+`str::parse` で上限 5 秒に対して十分速いため、自前の整数変換は入れていない。
