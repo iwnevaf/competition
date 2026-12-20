@@ -37,6 +37,7 @@ assert_eq!(powers.pow(4).value(), 81);
 | `Sum`・`Product` | 要素数に線形 | 空なら `ZERO`・`ONE` |
 
 - 整数からの変換 `From`・`new` はすべてのプリミティブ整数型に対応し、数学的な剰余 `v mod P` を返す。負の値も `[0, P)` に写す。`u128`・`i128` で計算するので、`i64::MIN` や `u128::MAX` でもオーバーフローしない。
+- 文字列からの変換 `FromStr` は [入力の読み取り](scanner.md#fp-の-fromstr) で定める（未実装、[#122](https://github.com/iwnevaf/competition/issues/122)）。
 - `usize`・`isize` とは `+ - * /` と複合代入で演算できる。整数側は `From` で写してから演算するので、結果は `Fp::new(v)` を使った場合と等しい。他の整数型とは `Fp::new` で変換してから演算する。型を付けない整数リテラルは `i32` と推論されるので、`x * 2` はコンパイルできない。`x * 2usize` のように型を付ける。
 - 0 の逆元は存在しない。`inv`・`inv_fermat`・`/`（除数が 0、または `P` の倍数の整数）は release ビルドでも panic する。`checked_inv` は `None` を返す。
 - `Ord` は代表元の大小で比べる。この順序は `Eq` と矛盾しない。Rust ではトレイトの実装を `use` で選べないので、別の順序が必要な場合は `sort_by` などに比較関数を渡すか、提出側で newtype（`struct Key(Fp<P>)`）を定義して `Ord` を実装する。逆順は `std::cmp::Reverse` で扱える。
