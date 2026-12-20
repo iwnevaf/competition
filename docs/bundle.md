@@ -172,4 +172,6 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems \
 ## 未確認の点
 
 - AtCoder の言語一覧には edition の記載がない。
-- Codeforces の Rust の版（検索では 1.89.0・edition 2024）とソース上限（65535 バイト）は、公式ページで確認できていない。
+- Codeforces のソース上限（65535 バイト）は、公式ページで確認できていない。
+
+Codeforces の Custom Test の言語は `Rust 1.89.0 (2024)` である（2026-12-20 に確認）。
