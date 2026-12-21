@@ -1,6 +1,6 @@
 mod support;
 
-use competition_bundle::{Library, declares_competition, submission};
+use cpt::{Library, declares_competition, submission};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};

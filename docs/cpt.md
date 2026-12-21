@@ -1,6 +1,6 @@
 # 解答用プロジェクトのコマンド（cpt）
 
-> **未実装。** この文書は #139 で決めた仕様で、実装は #140（骨組み・`bundle`・`new`）、#141（`test`）、#142（`add`）で行う。実装されるまでは、[解答用プロジェクトと提出用の展開](bundle.md) の `competition-bundle` と `scripts/new-contest` を使う。
+> **`cpt test`・`cpt add` は未実装。** 実装は #141（`test`）、#142（`add`）で行う。`cpt new`・`cpt bundle` は #140 で実装した。
 
 解答用プロジェクト（`contest/`）で使う操作を `cpt` コマンドにまとめる。テンプレートの適用・テストケースの追加・テストケースでの検証・提出用の展開を、問題名だけで呼べるようにする。
 
@@ -24,7 +24,7 @@ cpt bundle a -o submit.rs
 
 ```text
 competition/            このリポジトリ
-  cpt/                  cpt のクレート（旧 bundle/。パッケージ名も cpt に変える）
+  cpt/                  cpt のクレート（パッケージ名も cpt）
     template/           解答用プロジェクトの雛形
 contest/                解答用プロジェクト
   Cargo.toml
@@ -36,7 +36,7 @@ contest/                解答用プロジェクト
 
 - 解答用プロジェクトは、環境変数 `CONTEST_DIR` があればその場所、なければライブラリの隣の `contest/` とする。カレントディレクトリには依存しないので、どこから実行しても同じプロジェクトを指す。
 - ライブラリの場所は、`cpt` のインストール元の親ディレクトリとする（`competition-bundle` と同じ）。
-- 雛形の `.gitignore` に `/cases/` を加える。問題のサンプルを誤って公開しないためである（AGENTS.md §4）。
+- 雛形の `.gitignore` に `/cases/` を入れている。問題のサンプルを誤って公開しないためである（AGENTS.md §4）。古い雛形から作った `contest/` では、`cpt new` が `.gitignore` を上書きしないので、`/cases/` の行を手で足す。
 
 ### 名前
 
@@ -47,7 +47,7 @@ contest/                解答用プロジェクト
 
 - サブコマンドなし、または不明なサブコマンドは、使い方を表示して失敗する。`cpt --help` と `cpt <サブコマンド> --help` は使い方を表示して成功する。
 - 診断・警告・入力の案内は標準エラー出力に書く。
-- 終了コードは次のとおりとする。`bundle` の失敗は、従来どおり 0 以外とする。
+- 終了コードは次のとおりとする。
 
 | 終了コード | 意味 |
 |---|---|
@@ -66,7 +66,7 @@ cpt new [-f] <NAME>...
 - `src/bin/<NAME>.rs` にテンプレートをコピーする。既にある解答は飛ばし、`-f` を付けると上書きする。
 - `Cargo.toml`・`rust-toolchain.toml`・`.gitignore` は、解答用プロジェクトにない場合だけ雛形からコピーする（`-f` でも上書きしない）。
 - 名前を一つも書かなかった場合や、使えない名前がある場合は、何も作らずに失敗する。
-- 移行時に `scripts/new-contest` を削除する。
+- `scripts/new-contest` は #140 で削除した。
 
 ## cpt add
 
@@ -196,13 +196,8 @@ cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-un
 
 - 引数が `/` を含むか、`.rs` で終わる場合はファイルのパスとみなし、従来どおり扱う。そうでなければ `<NAME>` とみなし、解答用プロジェクトの `src/bin/<NAME>.rs` を展開する。
 - 出力先の既定は、従来どおり標準出力とする。
-- 移行時に `competition-bundle` の名前は残さない。インストール済みのものは `cargo uninstall competition-bundle` で消す。
-
-## 移行（#140）で更新するもの
-
-- `bundle/` を `cpt/` に移し、パッケージ名を `cpt` にする。テストの実行例（`cargo test -p competition-bundle …`）も直す。
-- [bundle.md](bundle.md) の使い方・テンプレートの適用・コマンドの契約を `cpt` の書き方にする。展開の規則は bundle.md に残す。
-- [vscode.md](vscode.md) の `scripts/new-contest` を `cpt new` にする。
+- `competition-bundle` の名前は残していない（#140）。インストール済みのものは `cargo uninstall competition-bundle` で消す。
+- 問題名を指定し、`--library` も指定した場合は、そのライブラリの隣の `contest/` を解答用プロジェクトとする（`CONTEST_DIR` があればそちら）。
 
 ## 検証条件
 
@@ -216,7 +211,7 @@ cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-un
 
 ### cpt new（#140）
 
-- `scripts/new-contest` のテスト（`bundle/tests/new_contest.rs`）と同じ挙動。
+- 旧 `scripts/new-contest` と同じ挙動（`cpt/tests/new.rs`）。
 - 雛形の `.gitignore` に `/cases/` がある。
 - 雛形をコピーした直後に、`cpt new` → `cpt bundle` → `cpt test`（ケースを置いた状態）が通る。
 
@@ -224,7 +219,7 @@ cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-un
 
 - `cpt bundle a` と `cpt bundle <プロジェクト>/src/bin/a.rs` の出力が一致する。
 - `./a.rs`・`a.rs` のようにパスとみなす引数は、ファイルとして扱う。
-- 既存の `competition-bundle` のテスト（`bundle/tests/`）が、`cpt bundle` で通る。
+- 旧 `competition-bundle` のテスト（`cpt/tests/`）が、`cpt bundle` で通る。
 
 ### cpt test（#141）
 

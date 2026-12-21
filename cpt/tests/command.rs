@@ -19,7 +19,7 @@ impl Workspace {
         let manifest = fs::read_to_string(library.join("Cargo.toml")).unwrap();
         let package = manifest.split("\n[workspace]").next().unwrap();
         fs::write(library.join("Cargo.toml"), package).unwrap();
-        copy(&root().join("bundle/template"), &dir.join("contest"));
+        copy(&root().join("cpt/template"), &dir.join("contest"));
         let workspace = Self(dir);
         for args in [
             &["init", "--quiet"][..],
@@ -49,12 +49,19 @@ impl Workspace {
     }
 
     fn bundle(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_competition-bundle"))
+        self.bundle_in(&self.path("contest"), args)
+    }
+
+    /// `dir` で `cpt bundle` を実行する。`CONTEST_DIR` は付けない。
+    fn bundle_in(&self, dir: &Path, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_cpt"))
+            .arg("bundle")
             .args(args)
             .arg("--library")
             .arg(self.path("competition"))
-            .current_dir(self.path("contest"))
+            .current_dir(dir)
             .env_remove("RUSTUP_TOOLCHAIN")
+            .env_remove("CONTEST_DIR")
             .output()
             .unwrap()
     }
@@ -103,6 +110,7 @@ fn template_builds_and_bundles() {
     for args in [
         &["src/bin/a.rs", "-o", "submit.rs"][..],
         &["src/bin/a.rs", "--codeforces", "-o", "submit.rs"],
+        &["a", "-o", "submit.rs"],
     ] {
         success(&workspace.bundle(args));
         let source = fs::read_to_string(workspace.path("contest/submit.rs")).unwrap();
@@ -182,4 +190,26 @@ fn bundles_solution_with_external_dependency() {
     .unwrap();
     success(&workspace.bundle(&["src/bin/a.rs"]));
     success(&workspace.bundle(&["src/bin/a.rs", "--codeforces"]));
+}
+
+#[test]
+fn bundles_by_problem_name() {
+    let workspace = Workspace::new("name");
+    fs::remove_file(workspace.path("contest/rust-toolchain.toml")).unwrap();
+    let by_path = success(&workspace.bundle(&["src/bin/a.rs"])).stdout.clone();
+    // 問題名は --library の隣の contest/ から探すので、どこで実行してもよい。
+    let by_name = success(&workspace.bundle_in(&workspace.0, &["a"]))
+        .stdout
+        .clone();
+    assert_eq!(by_path, by_name);
+    // `/` を含むか `.rs` で終わる引数は、カレントディレクトリからのパスとみなす。
+    let bin = workspace.path("contest/src/bin");
+    for path in ["a.rs", "./a.rs"] {
+        assert_eq!(success(&workspace.bundle_in(&bin, &[path])).stdout, by_path);
+    }
+    for args in [&["b"][..], &["-a"], &["a.b"], &["a", "b"]] {
+        let output = workspace.bundle(args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+    }
 }

@@ -1,8 +1,9 @@
-//! 解答とライブラリを 1 ファイルにまとめる。
+//! 解答用プロジェクトのコマンド `cpt`。解答とライブラリを 1 ファイルにまとめる展開もここにある。
 
 mod check;
 mod expand;
 mod git;
+pub mod project;
 
 pub use expand::{Library, declares_competition, submission};
 

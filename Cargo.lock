@@ -7,5 +7,5 @@ name = "competition"
 version = "0.1.0"
 
 [[package]]
-name = "competition-bundle"
+name = "cpt"
 version = "0.1.0"
