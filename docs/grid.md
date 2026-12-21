@@ -17,11 +17,11 @@
 
 ## 擬似 `solve`
 
-`sc` は [`Scanner`](scanner.md)。
+`sc` は [`Scanner`](scanner.md)。例 1 以外では、1 行目の `h`・`w`（例 3 は `k` も）を読み済みとする。
 
 ```rust
 // 例 1: 4 方向の迷路で、S から G までの最短手数（到達できなければ -1）
-let (h, _w) = (sc.usize(), sc.usize());
+let (h, w) = (sc.usize(), sc.usize());
 let board = Grid::from_rows(sc.vec(h, Scanner::bytes));
 let s = board.positions().find(|&p| board[p] == b'S').unwrap();
 let t = board.positions().find(|&p| board[p] == b'G').unwrap();
@@ -107,7 +107,7 @@ impl<T> Index<Pos> for Grid<T> { type Output = T; /* … */ }
 impl<T> IndexMut<Pos> for Grid<T> { /* … */ }
 ```
 
-`positions`・`rows`・`neighbors`・`to_graph_by`・`transpose`・`rotate_cw`・`padded`・`unpadded` には、`&self` を第 1 引数 `board: &Grid<T>` に置き換えた同名の自由関数を `grid` モジュールに置く（例: `grid::neighbors(&board, p, Dirs::Four)`）。実装は自由関数に置き、メソッドはそれを呼ぶだけにする。大きさと座標変換の取得（`height`・`width`・`len`・`is_empty`・`id`・`pos`）はメソッドだけとする。
+`positions`・`rows`・`neighbors`・`to_graph_by`・`transpose`・`rotate_cw`・`padded`・`unpadded` には、`&self` を第 1 引数 `board: &Grid<T>` に置き換えた同名の自由関数を `grid` モジュールに置く（例: `grid::neighbors(&board, p, Dirs::Four)`）。実装は自由関数に置き、メソッドはそれを呼ぶだけにする。大きさと座標変換の取得（`height`・`width`・`len`・`is_empty`・`id`・`pos`）はメソッドだけとする。どれも盤面の大きさを読むだけの `O(1)` の取得で、自由関数にしても呼び出しは短くならない（`board.id(p)` に対して `grid::id(&board, p)`）。`Vec::len` などの標準の型も取得はメソッドだけで提供している。
 
 `lib.rs` からは `Grid`・`Dirs` と `grid` モジュールを公開し、`Pos` と自由関数は `grid::` で参照する。
 
@@ -162,13 +162,15 @@ panic は release ビルドでも起こす。
 
 `padded` では元の盤面が空でも出力は空にならない（`0 × w` に枠を付けると `2 × (w + 2)`）。そのため、出力の大きさで計算量を表す。
 
+`positions`・`transpose`・`rotate_cw`・`padded`・`unpadded` は、出力の添字範囲（`0..n` や `0..n'`）を回して座標を `(i / width, i % width)` で求める。行ごとの `flat_map` で書くと、`10^6 × 0` の `positions` や `0 × 10^6` の `transpose` で `O(n + height)`・`O(n + width)` になり、上の表から外れる。
+
 `neighbors` は移動量の表を `checked_add_signed` で加え、`None`（負になった）と高さ・幅以上を除く。イテレータは高さ・幅・基準マスだけを値で持ち、盤面への参照を持たない（`+ use<T>`）。`positions` も同じ。
 
 `to_graph_by` は辺の列をイテレータのまま `Graph::directed` に渡す。辺は始点の `id` の昇順に並ぶので、`Graph` の並べ替えは要素を動かさない。
 
 ### メモリ量の見積もり
 
-`Graph<()>` は辺 1 本につき `Edge<()>` の 16 バイトを持ち、構築中は位置の一時配列にさらに 8 バイトを使う。$H = W = 1000$（$n = 10^6$）で通行可能なマスが多いと、4 方向は辺が約 $4\cdot 10^6$ 本でピーク約 100 MB、8 方向は約 $8\cdot 10^6$ 本でピーク約 200 MB になる。辺のイテレータの `size_hint` が 0 なら `Vec` の再確保で一時的にさらに増える。AtCoder（1024 MB）では問題にならないが、256 MB の問題では 8 方向が厳しい。実装 PR で実測し、結果をこのページに記録する。不足する問題が出てきたら、隣接の走査をトレイトにして盤面を直接探索する形を新しい仕様 Issue で検討する。
+`Graph<()>` は辺 1 本につき `Edge<()>` の 16 バイトを持ち、構築中は位置の一時配列にさらに 8 バイトを使う。$H = W = 1000$（$n = 10^6$）で通行可能なマスが多いと、4 方向は辺が約 $4\cdot 10^6$ 本でピーク約 100 MB、8 方向は約 $8\cdot 10^6$ 本でピーク約 200 MB になる。辺のイテレータの `size_hint` が 0 なら、`Vec` の容量が 2 の冪に丸められ（8 方向で $2^{23}$ 本分）、再確保の間は古い領域も残るので、一時的にさらに増える。`to_graph_by` で重みを付けると辺の大きさが変わる。たとえば `Edge<u8>` はパディング込みで 24 バイトになり、構築中は 1 本あたり 32 バイトになるので、4 方向でもピーク約 130 MB になる。AtCoder（1024 MB）では問題にならないが、256 MB の問題では 8 方向が厳しい。実装 PR で実測し、結果をこのページに記録する。不足する問題が出てきたら、隣接の走査をトレイトにして盤面を直接探索する形を新しい仕様 Issue で検討する。
 
 ## 設計の判断
 
@@ -448,6 +450,7 @@ println!("{}", board.positions().filter(|&p| board[p] == b'.' && dist[board.id(p
 - [グラフ表現](graph.md)（`Graph`）。実装済み。
 - 例題は [Scanner](scanner.md)、[BFS・0-1 BFS](bfs.md)、[DFS](dfs.md) を使う。いずれも実装済み。
 - 提出形のテストでは、[展開処理](../tests/support/expand.rs)の依存表に `grid` → `graph` を加える。
+- 展開処理は `collection` 以外のモジュールを `pub use <名前>::*;` で再公開する。このままでは提出形で `transpose`・`neighbors`・`Pos` がトップレベルに出て、`lib.rs` と形が変わる。`collection` と同じく `grid` を `pub mod` にし、`lib.rs` の `pub use grid::{…};` の行（`Grid`・`Dirs`）だけを再公開するように展開処理を変える。
 
 ## 検証条件
 
@@ -455,16 +458,16 @@ Library Checker に対応する問題はない。そのため問題 ID はなく
 
 ### 固定ケース
 
-- **構築:** `from_vec` の `0 × 0`・`0 × 3`・`3 × 0` が高さ・幅を保つ。要素数が合わないと panic。`from_vec(usize::MAX, 2, vec![])` は面積のオーバーフローで panic。`from_rows` は行なしで `0 × 0`、空の行 3 つで `3 × 0`、2 行目が短い・長いと panic。
+- **構築:** `from_vec` の `0 × 0`・`0 × 3`・`3 × 0` が高さ・幅を保つ。`0 × 0`・`0 × 3`・`3 × 0`・`2 × 3` で `height`・`width`・`len`・`is_empty` の値を確かめる（空の 3 つは `len() == 0` かつ `is_empty()`）。要素数が合わないと panic。`from_vec(usize::MAX, 2, vec![])` は面積のオーバーフローで panic。`from_rows` は行なしで `0 × 0`、空の行 3 つで `3 × 0`、2 行目が短い・長いと panic。
 - **`rows`:** `2 × 3` の内容、`3 × 0` で空のスライス 3 個、`0 × 3` で 0 個。
 - **`positions`:** `2 × 3` で行優先の 6 個、`0 × 3`・`3 × 0` で 0 個。ループの中で `board[p]` に書き込むコードがコンパイルできる。
-- **`id`・`pos`:** 全マスで往復が一致する。`r = height`・`c = width`・`id = n` で panic。`3 × 0` の `pos(0)` は（0 除算ではなく範囲外として）panic。添字アクセスも範囲外で panic。
-- **`neighbors`:** `3 × 3` の四隅・各辺の中央・中央で、4 方向・8 方向の順を列挙して確かめる。`1 × 1` は空。一行・一列の盤面。基準マスが範囲外なら panic。ループの中で `board[q]` に書き込むコードがコンパイルできる。
+- **`id`・`pos`:** 全マスで往復が一致する。`r = height`・`c = width`・`id = n` で panic。列の超過は、高さ 2 以上の盤面の `(0, width)` で確かめる（`2 × 3` の `(0, 3)` は `r * width + c = 3 < n` になり、`Vec` の境界検査だけでは panic しない）。`3 × 0` の `pos(0)` は（0 除算ではなく範囲外として）panic。添字アクセス（読み・書き）も、`(height, 0)` と `(0, width)` で panic。
+- **`neighbors`:** `3 × 3` の四隅・各辺の中央・中央で、4 方向・8 方向の順を列挙して確かめる。`1 × 1` は空。一行・一列の盤面。基準マスが `(height, 0)`・`(0, width)` なら panic（後者は高さ 2 以上の盤面で）。ループの中で `board[q]` に書き込むコードがコンパイルできる。
 - **`to_graph_by`:** 閉包で呼ばれた `(p, q)` を記録し、`positions` × `neighbors` の順にちょうど 1 回ずつであること。辺の添字が加えた順であること。頂点数が `n` であること（`0 × 3` では 0）。向きごとに異なる重みを付けられること。
-- **`to_graph`:** 壁が孤立頂点（出る辺も入る辺もない）になる。8 方向で、斜めの 2 マスの間にある縦横の 2 マスがどちらも壁でも辺を張る。同じ閉包を書いた `to_graph_by` と結果が一致する。
+- **`to_graph`:** 壁が孤立頂点（出る辺も入る辺もない）になる。8 方向で、斜めの 2 マスの間にある縦横の 2 マスがどちらも壁でも辺を張る。同じ閉包を書いた `to_graph_by` と、`vertex_count` と全頂点の `edges(u)` が一致する（`Graph` は `PartialEq` を持たない）。始点と終点が同じマスなら `bfs_distance([id(s)], id(s))` が `Some(0)`（通行可能なマス・壁のマスの両方）。
 - **`transpose`・`rotate_cw`:** `2 × 3` の配置。`0 × 3` → `3 × 0`、`3 × 0` → `0 × 3`。`1 × 1`。右回転 4 回と転置 2 回で、高さ・幅とすべての要素が元に戻る。右回転 2 回が要素列の反転に等しい。
 - **`padded`・`unpadded`:** `0 × 0` → `2 × 2`（すべて枠）、`0 × 3` → `2 × 5`、`3 × 0` → `5 × 2`。`padded` の後に `unpadded` で元に戻る。`2 × 2` の `unpadded` は `0 × 0`。高さか幅が 1 なら panic。`from_vec(usize::MAX, 0, vec![])` の `padded` は高さのオーバーフローで panic。`from_vec(usize::MAX - 2, 0, vec![])` の `padded` は面積のオーバーフローで panic。
-- **自由関数:** 各自由関数が同名のメソッドと同じ結果を返す（委譲と引数の変換の確認）。
+- **自由関数:** 各自由関数が同名のメソッドと同じ結果を返す（委譲と引数の変換の確認）。`lib.rs` の `pub mod collection` と同じく、`use competition::*; transpose(&board)` が通らず `grid::transpose(&board)` が通ることを、`compile_fail` と通常の doctest で確かめる。
 
 ### 乱択
 
