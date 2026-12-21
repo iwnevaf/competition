@@ -2,6 +2,8 @@
 
 ライブラリのリポジトリとは別のディレクトリで、ライブラリを依存に追加して解答を書き、提出時に単一ファイルへ展開する。
 
+> `competition-bundle` と `scripts/new-contest` は、[`cpt`](cpt.md) の `cpt bundle`・`cpt new` に移す予定（#139、未実装）。移行までは、この文書の書き方を使う。
+
 ## 使い方
 
 ```text
