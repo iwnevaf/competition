@@ -26,6 +26,7 @@ mod fenwick_tree;
 mod graph;
 mod index_or_minus_one;
 mod integer;
+mod min_max;
 mod monoid;
 mod prefix_sums;
 mod prime_field;
@@ -66,6 +67,7 @@ pub use index_or_minus_one::{
 pub use integer::{
     Integer, IntegerExt, IntegerIteratorExt, ceil_div, floor_div, gcd, gcd_all, lcm, lcm_all,
 };
+pub use min_max::{max, min};
 pub use monoid::{Monoid, Multiplicative, One};
 pub use prefix_sums::{PrefixSums, PrefixSumsExt, prefix_sums};
 pub use prime_field::{Fp, ParseFpError};

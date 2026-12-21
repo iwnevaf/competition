@@ -7,6 +7,7 @@
 - [整数範囲の二分探索](binary-search.md)
 - [座標圧縮](coordinate-compression.md)
 - [chmin・chmax](chmin-chmax.md)
+- [max・min](min-max.md)
 - [コレクションの操作別トレイト](collection.md)
 - [カウントテーブル](count-table.md)
 - [累積和](prefix-sums.md)
