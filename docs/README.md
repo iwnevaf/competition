@@ -23,6 +23,7 @@
 - [幅優先探索（BFS）・0-1 BFS](bfs.md)
 - [深さ優先探索（DFS）](dfs.md)
 - [Dijkstra 法](dijkstra.md)
+- [グリッド](grid.md)
 - [入力の読み取り（Scanner）](scanner.md)
 - [出力テンプレート（Yes/No・-1 出力・Display の 1 行出力）](output-templates.md)
 - [Library Checker で検証する](library-checker.md)
