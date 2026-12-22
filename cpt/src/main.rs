@@ -106,7 +106,7 @@ fn new(args: Vec<OsString>) -> Result<ExitCode, String> {
 fn test_command(args: Vec<OsString>) -> Result<ExitCode, String> {
     let mut args = args.into_iter();
     let mut names = Vec::new();
-    let mut limit = 2.0;
+    let mut limit = Duration::from_secs(2);
     let mut eps = None;
     let mut debug = false;
     let mut bundled = false;
@@ -116,19 +116,37 @@ fn test_command(args: Vec<OsString>) -> Result<ExitCode, String> {
         let arg = arg
             .into_string()
             .map_err(|arg| format!("使えない名前: {}", arg.display()))?;
-        let mut number = |what: &str| -> Result<f64, String> {
+        let mut number = |what: &str, positive: bool| -> Result<f64, String> {
             let value = args
                 .next()
                 .ok_or_else(|| format!("{arg} の値がない\n{TEST_USAGE}"))?;
             value
                 .to_str()
                 .and_then(|text| text.parse::<f64>().ok())
-                .filter(|value| value.is_finite() && *value >= 0.0)
-                .ok_or_else(|| format!("{what}には 0 以上の数を指定する: {}", value.display()))
+                .filter(|value| value.is_finite() && (*value > 0.0 || !positive && *value == 0.0))
+                .ok_or_else(|| {
+                    let range = if positive {
+                        "正の数"
+                    } else {
+                        "0 以上の数"
+                    };
+                    format!(
+                        "{what}には{range}を指定する: {}\n{TEST_USAGE}",
+                        value.display()
+                    )
+                })
         };
         match arg.as_str() {
-            "-t" => limit = number("時間制限")?,
-            "-e" => eps = Some(number("許容誤差")?),
+            "-t" => {
+                let seconds = number("時間制限", true)?;
+                limit = Duration::try_from_secs_f64(seconds)
+                    .ok()
+                    .filter(|limit| !limit.is_zero())
+                    .ok_or_else(|| {
+                        format!("時間制限には正の数を指定する: {seconds}\n{TEST_USAGE}")
+                    })?;
+            }
+            "-e" => eps = Some(number("許容誤差", false)?),
             "--debug" => debug = true,
             "--library" => {
                 library =
@@ -158,9 +176,6 @@ fn test_command(args: Vec<OsString>) -> Result<ExitCode, String> {
             "--debug と --bundled は同時に使えない\n{TEST_USAGE}"
         ));
     }
-    if limit <= 0.0 {
-        return Err(format!("時間制限は正の数にする\n{TEST_USAGE}"));
-    }
     let mut names = names.into_iter();
     let name = names
         .next()
@@ -175,7 +190,7 @@ fn test_command(args: Vec<OsString>) -> Result<ExitCode, String> {
         library,
         name,
         cases,
-        limit: Duration::from_secs_f64(limit),
+        limit,
         eps,
         build: if bundled {
             Build::Bundled { codeforces }

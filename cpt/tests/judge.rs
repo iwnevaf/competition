@@ -457,6 +457,27 @@ fn main() -> io::Result<()> {
             .unwrap()
             .contains("mod competition")
     );
+
+    // 相対パスの CONTEST_DIR でも、展開したコードをコンパイルできる。
+    let output = Command::new(env!("CARGO_BIN_EXE_cpt"))
+        .args(["test", "bundled", "--bundled", "--library"])
+        .arg(workspace().path("competition"))
+        .current_dir(&workspace().0)
+        .env("CONTEST_DIR", "contest")
+        .env("NO_COLOR", "1")
+        .env_remove("RUSTUP_TOOLCHAIN")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(verdicts(&output), pairs(&[("1", "AC"), ("2", "AC")]));
+
+    // 解答の出力の一時ファイルを残さない。
+    let leftovers: Vec<_> = fs::read_dir(workspace().path("contest/target/cpt/bundled"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.starts_with("actual-"))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
 }
 
 #[test]
@@ -507,6 +528,9 @@ fn rejects_bad_arguments() {
         &["args", "-t", "0"],
         &["args", "-t", "-1"],
         &["args", "-t", "inf"],
+        &["args", "-t", "1e20"],
+        &["args", "-t", "1e-300"],
+        &["args", "-e", "-1"],
         &["args", "-e", "x"],
         &["args", "-x"],
         &["-a"],
@@ -515,6 +539,7 @@ fn rejects_bad_arguments() {
         assert_eq!(output.status.code(), Some(2), "{args:?}");
         assert!(verdicts(&output).is_empty(), "{args:?}");
     }
+    assert!(stderr(&cpt(&["args", "-t", "-1"])).contains("時間制限には正の数を指定する"));
     let help = cpt(&["--help"]);
     assert!(help.status.success());
     assert!(stdout(&help).contains("usage: cpt test"));

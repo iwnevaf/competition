@@ -48,7 +48,12 @@ pub struct TestOptions {
 /// 判定。
 enum Verdict {
     Accepted,
-    WrongAnswer(Mismatch),
+    /// 不一致の位置と、表示用の期待出力・出力。
+    WrongAnswer {
+        mismatch: Mismatch,
+        expected: String,
+        output: String,
+    },
     RuntimeError(ExitStatus),
     TimeLimitExceeded,
     /// 実行だけのケースが正常に終了した。
@@ -59,7 +64,7 @@ impl Verdict {
     fn label(&self) -> &'static str {
         match self {
             Verdict::Accepted => "AC",
-            Verdict::WrongAnswer(_) => "WA",
+            Verdict::WrongAnswer { .. } => "WA",
             Verdict::RuntimeError(_) => "RE",
             Verdict::TimeLimitExceeded => "TLE",
             Verdict::Ran => "--",
@@ -70,7 +75,7 @@ impl Verdict {
     fn color(&self) -> Option<u8> {
         match self {
             Verdict::Accepted => Some(32),
-            Verdict::WrongAnswer(_) => Some(31),
+            Verdict::WrongAnswer { .. } => Some(31),
             Verdict::RuntimeError(_) | Verdict::TimeLimitExceeded => Some(33),
             Verdict::Ran => None,
         }
@@ -98,12 +103,13 @@ pub fn test(options: &TestOptions) -> Result<bool, String> {
     let color = std::io::stdout().is_terminal()
         && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
     let width = cases.iter().map(|case| case.name.len()).max().unwrap_or(0);
-    let actual = work.join(format!("actual-{}.out", std::process::id()));
+    let cleanup = Removed(work.join(format!("actual-{}.out", std::process::id())));
+    let actual = cleanup.0.as_path();
     let mut counts = [0usize; 4];
     let mut judged = 0;
     let mut max_time = Duration::ZERO;
     for case in &cases {
-        let outcome = judge::run(&executable, &case.input, &actual, options.limit)?;
+        let outcome = judge::run(&executable, &case.input, actual, options.limit)?;
         let (verdict, time) = match outcome {
             Outcome::TimedOut => (Verdict::TimeLimitExceeded, options.limit),
             Outcome::Exited(status, time) if !status.success() => {
@@ -113,10 +119,17 @@ pub fn test(options: &TestOptions) -> Result<bool, String> {
                 None => (Verdict::Ran, time),
                 Some(expected) => {
                     let expected = read(expected)?;
-                    let output = read(&actual)?;
+                    let output = read(actual)?;
                     match judge::compare(&expected, &output, options.eps) {
                         Ok(()) => (Verdict::Accepted, time),
-                        Err(mismatch) => (Verdict::WrongAnswer(mismatch), time),
+                        Err(mismatch) => (
+                            Verdict::WrongAnswer {
+                                mismatch,
+                                expected,
+                                output,
+                            },
+                            time,
+                        ),
                     }
                 }
             },
@@ -125,7 +138,7 @@ pub fn test(options: &TestOptions) -> Result<bool, String> {
         judged += usize::from(case.expected.is_some());
         match verdict {
             Verdict::Accepted => counts[0] += 1,
-            Verdict::WrongAnswer(_) => counts[1] += 1,
+            Verdict::WrongAnswer { .. } => counts[1] += 1,
             Verdict::RuntimeError(_) => counts[2] += 1,
             Verdict::TimeLimitExceeded => counts[3] += 1,
             Verdict::Ran => {}
@@ -134,16 +147,18 @@ pub fn test(options: &TestOptions) -> Result<bool, String> {
         let label = paint(&format!("{:<4}", verdict.label()), verdict.color(), color);
         println!("{label} {:<width$} {:>6} ms", case.name, time.as_millis());
         match &verdict {
-            Verdict::WrongAnswer(mismatch) => {
+            Verdict::WrongAnswer {
+                mismatch,
+                expected,
+                output,
+            } => {
                 println!("     {}", describe(mismatch));
                 print_block("入力", &read(&case.input)?);
-                if let Some(expected) = &case.expected {
-                    print_block("期待出力", &read(expected)?);
-                }
-                print_block("出力", &read(&actual)?);
+                print_block("期待出力", expected);
+                print_block("出力", output);
             }
             Verdict::RuntimeError(status) => println!("     {}", describe_status(status)),
-            Verdict::Ran => print_block("出力", &read(&actual)?),
+            Verdict::Ran => print_block("出力", &read(actual)?),
             Verdict::Accepted | Verdict::TimeLimitExceeded => {}
         }
     }
@@ -164,8 +179,16 @@ pub fn test(options: &TestOptions) -> Result<bool, String> {
         counts[0],
         max_time.as_millis()
     );
-    let _ = fs::remove_file(&actual);
     Ok(failures.is_empty())
+}
+
+/// 破棄するときにファイルを消す。途中で失敗して戻る場合も片付ける。
+struct Removed(PathBuf);
+
+impl Drop for Removed {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
 }
 
 /// `cases/<NAME>/` から、指定されたケースを自然順に選ぶ。
@@ -259,6 +282,7 @@ fn executable_of(messages: &str, name: &str) -> Option<PathBuf> {
     messages
         .lines()
         .filter(|line| line.contains("\"reason\":\"compiler-artifact\""))
+        .filter(|line| line.contains("\"kind\":[\"bin\"]"))
         .filter(|line| line.contains(&format!("\"name\":\"{name}\"")))
         .find_map(|line| json_string(line, "executable"))
         .map(PathBuf::from)

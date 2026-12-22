@@ -43,14 +43,14 @@ fn resolves_contest_dir() {
 }
 
 #[test]
-fn resolves_relative_library_against_current_dir() {
-    let parent = std::env::current_dir()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .to_owned();
+fn resolves_relative_paths_against_current_dir() {
+    let current = std::env::current_dir().unwrap();
     assert_eq!(
         resolve_contest_dir(None, Path::new(".")),
-        parent.join("contest")
+        current.parent().unwrap().join("contest")
+    );
+    assert_eq!(
+        resolve_contest_dir(Some("contest".into()), Path::new("/x/competition")),
+        current.join("contest")
     );
 }

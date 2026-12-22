@@ -19,18 +19,20 @@ pub fn validate_name(name: &str) -> Result<(), String> {
 
 /// 解答用プロジェクトの場所。環境変数 `CONTEST_DIR` があればそれ、なければ `library` の隣の `contest`。
 ///
-/// `library` は絶対パスにしてから隣をとるので、`.` のような相対パスでもよい。
+/// 戻り値は絶対パスにする（相対パスはカレントディレクトリから解決する）。`library` は絶対パスにしてから隣をとるので、
+/// `.` のような相対パスでもよい。
 pub fn contest_dir(library: &Path) -> PathBuf {
     resolve_contest_dir(std::env::var_os("CONTEST_DIR"), library)
 }
 
 fn resolve_contest_dir(variable: Option<std::ffi::OsString>, library: &Path) -> PathBuf {
+    let absolute = |path: &Path| std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
     match variable {
-        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-        _ => {
-            let library = std::path::absolute(library).unwrap_or_else(|_| library.to_owned());
-            library.parent().unwrap_or(Path::new("..")).join("contest")
-        }
+        Some(dir) if !dir.is_empty() => absolute(Path::new(&dir)),
+        _ => absolute(library)
+            .parent()
+            .unwrap_or(Path::new(".."))
+            .join("contest"),
     }
 }
 

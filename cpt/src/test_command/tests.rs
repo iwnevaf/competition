@@ -6,6 +6,8 @@ fn finds_executable_in_cargo_messages() {
     let messages = concat!(
         r#"{"reason":"compiler-artifact","target":{"name":"competition"},"executable":null}"#,
         "\n",
+        r#"{"reason":"compiler-artifact","target":{"kind":["custom-build"],"name":"a"},"executable":"/build/a"}"#,
+        "\n",
         r#"{"reason":"compiler-artifact","target":{"kind":["bin"],"name":"ab"},"executable":"/x/ab"}"#,
         "\n",
         r#"{"reason":"compiler-artifact","target":{"kind":["bin"],"name":"a"},"executable":"/p q/\"t\"\\a"}"#,

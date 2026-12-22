@@ -203,9 +203,9 @@ pub fn run(
 
 /// 先頭の `lines` 行と、省略した行数。
 pub fn head(text: &str, lines: usize) -> (Vec<&str>, usize) {
-    let all: Vec<&str> = text.lines().collect();
-    let shown = all.len().min(lines);
-    (all[..shown].to_vec(), all.len() - shown)
+    let mut all = text.lines();
+    let shown = all.by_ref().take(lines).collect();
+    (shown, all.count())
 }
 
 #[cfg(test)]
