@@ -585,8 +585,23 @@ fn grid_enclosed() {
 
 #[test]
 fn expanded_grid_keeps_free_functions_scoped() {
-    let source = crate::expand::library(&["grid"]);
+    let mut source = crate::expand::library(&["grid"]);
     assert!(source.contains("pub mod grid {\n"));
     assert!(source.contains("pub use grid::{Dirs, Grid};\n"));
     assert!(!source.contains("pub use grid::*;"));
+    source.push_str(
+        r#"
+fn transpose() -> usize {
+    42
+}
+
+fn main() {
+    let board = Grid::from_vec(1, 2, vec![1, 2]);
+    let rotated = grid::transpose(&board);
+    assert_eq!(rotated, Grid::from_vec(2, 1, vec![1, 2]));
+    assert_eq!(transpose(), 42);
+}
+"#,
+    );
+    Submission::compile_source("grid_scoped", &source).run("", Duration::from_secs(2));
 }

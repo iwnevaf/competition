@@ -322,26 +322,30 @@ fn to_graph_by_and_to_graph_fixed_cases() {
         let g = board.to_graph_by(dirs, |p, q| {
             called.push((p, q));
             let diff = board[q] - board[p];
-            (diff != 0).then_some(diff)
+            (diff.abs() != 3).then_some(diff)
         });
         assert_eq!(called, expected_calls);
         assert_eq!(g.vertex_count(), 6);
 
-        // 辺の id は加えた順に 0 から振られ、向きごとに異なる重みが付く
+        // None を返した辺は省かれ、残った辺に 0 から添字が振られ、向きごとに異なる重みが付く
         let mut expected_id = 0;
         for p in board.positions() {
             let u = board.id(p);
             let mut expected_edges = Vec::new();
             for q in board.neighbors(p, dirs) {
-                expected_edges.push(Edge {
-                    to: board.id(q),
-                    weight: board[q] - board[p],
-                    id: expected_id,
-                });
-                expected_id += 1;
+                let diff = board[q] - board[p];
+                if diff.abs() != 3 {
+                    expected_edges.push(Edge {
+                        to: board.id(q),
+                        weight: diff,
+                        id: expected_id,
+                    });
+                    expected_id += 1;
+                }
             }
             assert_eq!(g.edges(u), expected_edges);
         }
+        assert!(expected_id < called.len());
         assert_eq!(g.edge_count(), expected_id);
         // (0,0)->(0,1) は +1、(0,1)->(0,0) は -1
         assert_eq!(g.edges(board.id((0, 0)))[0].weight, 1);
@@ -602,11 +606,31 @@ fn random_grids_match_reference() {
                     }
                 });
                 if let Err(payload) = result {
-                    eprintln!("h={h}, w={w}, trial={trial}, board={board:?}, nums={num_board:?}");
+                    eprintln!(
+                        "h={h}, w={w}, trial={trial}, starts={starts:?}, board={board:?}, nums={num_board:?}"
+                    );
                     resume_unwind(payload);
                 }
             }
         }
+    }
+}
+
+#[test]
+fn degenerate_huge_empty_grids_run_in_constant_time() {
+    let tall: Grid<u8> = Grid::from_vec(usize::MAX, 0, vec![]);
+    let wide: Grid<u8> = Grid::from_vec(0, usize::MAX, vec![]);
+    for (board, swapped) in [(&tall, &wide), (&wide, &tall)] {
+        assert!(board.positions().next().is_none());
+        assert_eq!(board.transpose(), *swapped);
+        assert_eq!(board.rotate_cw(), *swapped);
+        assert_eq!(
+            board
+                .to_graph_by(Dirs::Eight, |_, _| Some(()))
+                .vertex_count(),
+            0
+        );
+        assert_eq!(board.to_graph(Dirs::Four, |_| true).vertex_count(), 0);
     }
 }
 

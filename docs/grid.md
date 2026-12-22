@@ -460,8 +460,7 @@ println!("{}", board.positions().filter(|&p| board[p] == b'.' && dist[board.id(p
 
 - [グラフ表現](graph.md)（`Graph`）。実装済み。
 - 例題は [Scanner](scanner.md)、[BFS・0-1 BFS](bfs.md)、[DFS](dfs.md) を使う。いずれも実装済み。
-- 提出形のテストでは、[展開処理](../tests/support/expand.rs)の依存表に `grid` → `graph` を加える。
-- 展開処理は `collection` 以外のモジュールを `pub use <名前>::*;` で再公開する。このままでは提出形で `transpose`・`neighbors`・`Pos` がトップレベルに出て、`lib.rs` と形が変わる。`collection` と同じく `grid` を `pub mod` にし、`lib.rs` の `pub use grid::{…};` の行（`Grid`・`Dirs`）だけを再公開するように展開処理を変える。
+- 提出形のテストの[展開処理](../tests/support/expand.rs)では、`grid` → `graph` の依存を補い、`collection` と同じく `pub mod grid` と `src/lib.rs` の `pub use grid::{Dirs, Grid};` だけを再公開して展開する。これにより提出形でも `transpose`・`neighbors`・`Pos` がトップレベルに出ない。
 
 ## 検証条件
 
