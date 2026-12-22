@@ -122,3 +122,64 @@ fn rejects_invalid_requests_before_creating_cases() {
     }
     assert!(!w.path("contest/cases").exists());
 }
+
+#[test]
+fn failed_output_update_keeps_original_case() {
+    let w = Workspace::new("add-rollback");
+    let dir = w.path("contest/cases/a");
+    fs::create_dir_all(dir.join("x.out")).unwrap();
+    let input = dir.join("x.in");
+    for paste in ["1\n---\n2", "3"] {
+        let result = w.add(&["-f", "a", "x"], paste, 2);
+        assert!(result.stdout.is_empty());
+        assert!(!input.exists());
+        fs::write(&input, "old").unwrap();
+        let result = w.add(&["-f", "a", "x"], paste, 2);
+        assert!(result.stdout.is_empty());
+        assert_eq!(fs::read_to_string(&input).unwrap(), "old");
+        assert!(dir.join("x.out").is_dir());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        fs::remove_file(&input).unwrap();
+    }
+}
+
+#[test]
+fn closed_stdout_does_not_split_case() {
+    let w = Workspace::new("add-stdout");
+    let (reader, writer) = pipe().unwrap();
+    drop(reader);
+    let (input, mut paste) = pipe().unwrap();
+    paste.write_all(b"1\n---\n2").unwrap();
+    drop(paste);
+    let result = Command::new(env!("CARGO_BIN_EXE_cpt"))
+        .args(["add", "a"])
+        .env("CONTEST_DIR", w.path("contest"))
+        .stdin(input)
+        .stdout(writer)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&result.stderr).contains("保存済み"));
+    let dir = w.path("contest/cases/a");
+    assert_eq!(fs::read_to_string(dir.join("1.in")).unwrap(), "1\n");
+    assert_eq!(fs::read_to_string(dir.join("1.out")).unwrap(), "2\n");
+}
+
+#[test]
+fn file_input_accepts_long_lines() {
+    let w = Workspace::new("add-long");
+    let line = "1".repeat(10_000);
+    let paste = w.path("paste");
+    fs::write(&paste, format!("{line}\n---\n{line}")).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_cpt"))
+        .args(["add", "a"])
+        .env("CONTEST_DIR", w.path("contest"))
+        .stdin(fs::File::open(paste).unwrap())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    for ext in ["in", "out"] {
+        let file = w.path("contest/cases/a/1").with_extension(ext);
+        assert_eq!(fs::read_to_string(file).unwrap(), format!("{line}\n"));
+    }
+}

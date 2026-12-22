@@ -65,16 +65,12 @@ pub(super) fn run(args: Vec<OsString>) -> Result<ExitCode, String> {
         return Err("入力が空".to_owned());
     }
     fs::create_dir_all(&dir).map_err(|err| format!("{}: {err}", dir.display()))?;
-    let output = base.with_extension("out");
-    save(&base.with_extension("in"), &input, force)?;
-    if !expected.trim().is_empty() {
-        save(&output, &expected, force)?;
-    } else if force {
-        match fs::remove_file(&output) {
-            Ok(()) => {}
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
-            Err(err) => return Err(format!("{}: {err}", output.display())),
-        }
+    let expected = (!expected.trim().is_empty()).then_some(expected.as_str());
+    save_case(&base, &input, expected, force)?;
+    let mut stdout = io::stdout().lock();
+    for ext in ["in"].into_iter().chain(expected.map(|_| "out")) {
+        writeln!(stdout, "作成: {}", base.with_extension(ext).display())
+            .map_err(|err| format!("ケースは保存済み。標準出力: {err}"))?;
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -97,8 +93,13 @@ fn read_blocks() -> io::Result<(String, String)> {
     let mut stdin = io::stdin().lock();
     let terminal = stdin.is_terminal();
     let mut read = || -> io::Result<String> {
-        let mut text = String::new();
-        stdin.read_to_string(&mut text)?;
+        let mut bytes = Vec::new();
+        stdin.read_to_end(&mut bytes)?;
+        if terminal {
+            check_lines(&bytes)?;
+        }
+        let text = String::from_utf8(bytes)
+            .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))?;
         let mut text = text.replace("\r\n", "\n").replace('\r', "\n");
         if !text.is_empty() && !text.ends_with('\n') {
             text.push('\n');
@@ -126,14 +127,104 @@ fn read_blocks() -> io::Result<(String, String)> {
     Ok((input, String::new()))
 }
 
-fn save(path: &Path, text: &str, force: bool) -> Result<(), String> {
-    let file = if force {
-        fs::File::create(path)
-    } else {
-        fs::File::create_new(path)
-    };
-    file.and_then(|mut file| file.write_all(text.as_bytes()))
-        .map_err(|err| format!("{}: {err}", path.display()))?;
-    println!("作成: {}", path.display());
+/// 改行を除くバイト数が端末の上限に達すると、切り詰めの有無を判別できない。
+const LINE_LIMIT: usize = if cfg!(target_os = "linux") {
+    4095
+} else {
+    1023
+};
+
+fn check_lines(bytes: &[u8]) -> io::Result<()> {
+    if bytes
+        .split(|&b| b == b'\n')
+        .any(|line| line.len() >= LINE_LIMIT)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "端末で長い行が切り詰められた可能性があります。ファイルから読み込んでください（例: cpt add a < file）",
+        ));
+    }
     Ok(())
+}
+
+/// 両方を書き終えてから反映し、期待出力の更新に失敗したら入力を元に戻す。
+fn save_case(base: &Path, input: &str, expected: Option<&str>, force: bool) -> Result<(), String> {
+    let temp = base.with_file_name(format!(".cpt-add-{}", std::process::id()));
+    fs::create_dir(&temp).map_err(|err| format!("{}: {err}", temp.display()))?;
+    let backup = temp.join("old");
+    let mut keep_backup = false;
+    let result = (|| -> io::Result<()> {
+        let new_in = temp.join("input");
+        let new_out = temp.join("expected");
+        fs::write(&new_in, input)?;
+        if let Some(text) = expected {
+            fs::write(&new_out, text)?;
+        }
+
+        let original = base.with_extension("in");
+        let output = base.with_extension("out");
+        let replace = force && original.try_exists()?;
+        if replace {
+            fs::hard_link(&original, &backup)?;
+        }
+        install(&new_in, &original, force)?;
+        let update = if expected.is_some() {
+            install(&new_out, &output, force)
+        } else if force {
+            match fs::remove_file(&output) {
+                Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+                result => result,
+            }
+        } else {
+            Ok(())
+        };
+        if let Err(err) = update {
+            let restore = if replace {
+                fs::rename(&backup, &original)
+            } else {
+                fs::remove_file(&original)
+            };
+            if let Err(rollback) = restore {
+                keep_backup = true;
+                return Err(io::Error::other(format!(
+                    "{err}。入力の復元にも失敗: {rollback}（一時ファイル: {}）",
+                    temp.display()
+                )));
+            }
+            return Err(err);
+        }
+        Ok(())
+    })();
+    if !keep_backup {
+        let _ = fs::remove_dir_all(&temp);
+    }
+    result.map_err(|err| format!("{}: {err}", base.display()))
+}
+
+/// 新規作成では、読み取り中に同名のファイルができても上書きしない。
+fn install(source: &Path, target: &Path, force: bool) -> io::Result<()> {
+    if force {
+        if target.is_file() {
+            let old = fs::OpenOptions::new().write(true).open(target)?;
+            fs::set_permissions(source, old.metadata()?.permissions())?;
+        }
+        fs::rename(source, target)
+    } else {
+        fs::hard_link(source, target)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_terminal_lines_at_byte_limit() {
+        let short = "a".repeat(LINE_LIMIT - 1);
+        assert!(check_lines(format!("{short}\n{short}\n").as_bytes()).is_ok());
+        for line in [format!("{short}a"), format!("{short}あ"), "a".repeat(10000)] {
+            let err = check_lines(format!("1\n{line}\n").as_bytes()).unwrap_err();
+            assert!(err.to_string().contains("cpt add a < file"));
+        }
+    }
 }
