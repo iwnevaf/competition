@@ -1,21 +1,25 @@
 //! `cpt` コマンド。
 
 use cpt::project::{self, Applied};
+use cpt::test_command::{Build, TestOptions, test};
 use cpt::{Options, bundle, write_output};
 use std::env;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
 const USAGE: &str = "\
 usage: cpt <COMMAND> [ARGS]
 
 commands:
   new     テンプレートを適用する
+  test    テストケースで検証する
   bundle  提出用に展開する
 
 `cpt <COMMAND> --help` で各コマンドの使い方を表示する。";
 const NEW_USAGE: &str = "usage: cpt new [-f] <NAME>...";
+const TEST_USAGE: &str = "usage: cpt test <NAME> [<CASE>...] [-t <SEC>] [-e <EPS>] [--debug | --bundled [--codeforces]] [--library <DIR>]";
 const BUNDLE_USAGE: &str = "usage: cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-unpublished]";
 
 /// 処理を進められなかったときの終了コード。
@@ -40,6 +44,7 @@ fn run(args: Vec<OsString>) -> Result<ExitCode, String> {
     };
     match command.to_str() {
         Some("new") => new(args),
+        Some("test") => test_command(args),
         Some("bundle") => bundle_command(args),
         Some("-h" | "--help") => {
             println!("{USAGE}");
@@ -96,6 +101,110 @@ fn new(args: Vec<OsString>) -> Result<ExitCode, String> {
         },
     )?;
     Ok(ExitCode::SUCCESS)
+}
+
+fn test_command(args: Vec<OsString>) -> Result<ExitCode, String> {
+    let mut args = args.into_iter();
+    let mut names = Vec::new();
+    let mut limit = Duration::from_secs(2);
+    let mut eps = None;
+    let mut debug = false;
+    let mut bundled = false;
+    let mut codeforces = false;
+    let mut library = None;
+    while let Some(arg) = args.next() {
+        let arg = arg
+            .into_string()
+            .map_err(|arg| format!("使えない名前: {}", arg.display()))?;
+        let mut number = |what: &str, positive: bool| -> Result<f64, String> {
+            let value = args
+                .next()
+                .ok_or_else(|| format!("{arg} の値がない\n{TEST_USAGE}"))?;
+            value
+                .to_str()
+                .and_then(|text| text.parse::<f64>().ok())
+                .filter(|value| value.is_finite() && (*value > 0.0 || !positive && *value == 0.0))
+                .ok_or_else(|| {
+                    let range = if positive {
+                        "正の数"
+                    } else {
+                        "0 以上の数"
+                    };
+                    format!(
+                        "{what}には{range}を指定する: {}\n{TEST_USAGE}",
+                        value.display()
+                    )
+                })
+        };
+        match arg.as_str() {
+            "-t" => {
+                let seconds = number("時間制限", true)?;
+                limit = Duration::try_from_secs_f64(seconds)
+                    .ok()
+                    .filter(|limit| !limit.is_zero())
+                    .ok_or_else(|| {
+                        format!("時間制限には正の数を指定する: {seconds}\n{TEST_USAGE}")
+                    })?;
+            }
+            "-e" => eps = Some(number("許容誤差", false)?),
+            "--debug" => debug = true,
+            "--library" => {
+                library =
+                    Some(PathBuf::from(args.next().ok_or_else(|| {
+                        format!("--library の値がない\n{TEST_USAGE}")
+                    })?));
+            }
+            "--bundled" => bundled = true,
+            "--codeforces" => codeforces = true,
+            "-h" | "--help" => {
+                println!("{TEST_USAGE}");
+                return Ok(ExitCode::SUCCESS);
+            }
+            text if text.starts_with('-') => {
+                return Err(format!("不明な引数 {text}\n{TEST_USAGE}"));
+            }
+            _ => names.push(arg),
+        }
+    }
+    if codeforces && !bundled {
+        return Err(format!(
+            "--codeforces は --bundled と一緒に使う\n{TEST_USAGE}"
+        ));
+    }
+    if debug && bundled {
+        return Err(format!(
+            "--debug と --bundled は同時に使えない\n{TEST_USAGE}"
+        ));
+    }
+    let mut names = names.into_iter();
+    let name = names
+        .next()
+        .ok_or_else(|| format!("問題名を指定する\n{TEST_USAGE}"))?;
+    let cases: Vec<String> = names.collect();
+    cases
+        .iter()
+        .try_for_each(|case| project::validate_name(case))?;
+    let library = library.unwrap_or_else(installed_library);
+    let options = TestOptions {
+        contest: project::contest_dir(&library),
+        library,
+        name,
+        cases,
+        limit,
+        eps,
+        build: if bundled {
+            Build::Bundled { codeforces }
+        } else if debug {
+            Build::Debug
+        } else {
+            Build::Release
+        },
+    };
+    Ok(if test(&options)? {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    })
 }
 
 fn bundle_command(args: Vec<OsString>) -> Result<ExitCode, String> {

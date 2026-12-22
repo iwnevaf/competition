@@ -130,3 +130,70 @@ pub fn check_official(problem: &Path, executable: &Path, actual: &Path) -> usize
     assert!(count > 0);
     count
 }
+
+/// 雛形を一時ディレクトリに置き、隣に `competition` の写しを作る。
+pub struct Workspace(pub PathBuf);
+
+impl Workspace {
+    pub fn new(name: &str) -> Self {
+        Self::at(std::env::temp_dir().join(format!("bundle-{name}-{}", std::process::id())))
+    }
+
+    /// `dir` に作る。既にあれば作り直す。
+    pub fn at(dir: PathBuf) -> Self {
+        let _ = fs::remove_dir_all(&dir);
+        let library = dir.join("competition");
+        copy(&root().join("src"), &library.join("src"));
+        fs::copy(root().join("Cargo.toml"), library.join("Cargo.toml")).unwrap();
+        fs::write(library.join(".gitignore"), "/target/\nCargo.lock\n").unwrap();
+        let manifest = fs::read_to_string(library.join("Cargo.toml")).unwrap();
+        let package = manifest.split("\n[workspace]").next().unwrap();
+        fs::write(library.join("Cargo.toml"), package).unwrap();
+        copy(&root().join("cpt/template"), &dir.join("contest"));
+        let workspace = Self(dir);
+        for args in [
+            &["init", "--quiet"][..],
+            &["add", "."],
+            &["commit", "--quiet", "-m", "init"],
+            &["update-ref", "refs/remotes/origin/main", "HEAD"],
+        ] {
+            workspace.git(args);
+        }
+        workspace
+    }
+
+    pub fn git(&self, args: &[&str]) {
+        let status = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(["-c", "commit.gpgsign=false"])
+            .arg("-C")
+            .arg(self.0.join("competition"))
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    }
+
+    pub fn path(&self, name: &str) -> PathBuf {
+        self.0.join(name)
+    }
+}
+
+impl Drop for Workspace {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+pub fn copy(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}

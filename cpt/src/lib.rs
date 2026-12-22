@@ -3,7 +3,9 @@
 mod check;
 mod expand;
 mod git;
+pub mod judge;
 pub mod project;
+pub mod test_command;
 
 pub use expand::{Library, declares_competition, submission};
 
