@@ -35,15 +35,17 @@ fn run(args: Vec<OsString>) -> Result<ExitCode, String> {
     let mut args = args.into_iter();
     let command = args.next();
     let args: Vec<_> = args.collect();
-    match command.as_ref().and_then(|command| command.to_str()) {
+    let Some(command) = command else {
+        return Err(USAGE.to_owned());
+    };
+    match command.to_str() {
         Some("new") => new(args),
         Some("bundle") => bundle_command(args),
         Some("-h" | "--help") => {
             println!("{USAGE}");
             Ok(ExitCode::SUCCESS)
         }
-        Some(command) => Err(format!("不明なコマンド {command}\n{USAGE}")),
-        None => Err(USAGE.to_owned()),
+        _ => Err(format!("不明なコマンド {}\n{USAGE}", command.display())),
     }
 }
 
@@ -58,16 +60,19 @@ fn installed_library() -> PathBuf {
 fn new(args: Vec<OsString>) -> Result<ExitCode, String> {
     let mut force = false;
     let mut names = Vec::new();
+    let mut options_ended = false;
     for arg in args {
         let arg = arg
             .into_string()
-            .map_err(|arg| format!("使えない名前: {arg:?}"))?;
+            .map_err(|arg| format!("使えない名前: {}", arg.display()))?;
         match arg.as_str() {
-            "-f" => force = true,
+            _ if options_ended => names.push(arg),
+            "--" => options_ended = true,
             "-h" | "--help" => {
                 println!("{NEW_USAGE}");
                 return Ok(ExitCode::SUCCESS);
             }
+            text if text.len() > 1 && text[1..].bytes().all(|b| b == b'f') => force = true,
             text if text.starts_with('-') => {
                 return Err(format!("不明な引数 {text}\n{NEW_USAGE}"));
             }
@@ -80,12 +85,16 @@ fn new(args: Vec<OsString>) -> Result<ExitCode, String> {
     let library = installed_library();
     let template = Path::new(env!("CARGO_MANIFEST_DIR")).join("template");
     let contest = project::contest_dir(&library);
-    for applied in project::apply_template(&template, &contest, &names, force)? {
-        match applied {
+    project::apply_template(
+        &template,
+        &contest,
+        &names,
+        force,
+        |applied| match applied {
             Applied::Created(path) => println!("作成: {}", path.display()),
             Applied::Skipped(path) => eprintln!("スキップ（既にある）: {}", path.display()),
-        }
-    }
+        },
+    )?;
     Ok(ExitCode::SUCCESS)
 }
 
@@ -121,7 +130,16 @@ fn bundle_command(args: Vec<OsString>) -> Result<ExitCode, String> {
     let target = target.ok_or_else(|| format!("解答を指定する\n{BUNDLE_USAGE}"))?;
     let library = library.unwrap_or_else(installed_library);
     let file = match target.to_str() {
-        Some(text) => project::solution_path(&project::contest_dir(&library), text)?,
+        Some(text) => {
+            let file = project::solution_path(&project::contest_dir(&library), text)?;
+            if !project::is_path(text) && !file.exists() {
+                return Err(format!(
+                    "問題 {text} の解答 {} がない（ファイルを指すなら ./{text} と書く）",
+                    file.display()
+                ));
+            }
+            file
+        }
         None => PathBuf::from(target),
     };
     let options = Options {

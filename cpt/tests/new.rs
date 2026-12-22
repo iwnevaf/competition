@@ -64,10 +64,21 @@ fn applies_template_without_overwriting() {
     assert_eq!(read("src/bin/c.rs"), solution);
     assert_eq!(read("Cargo.toml"), "edited");
 
-    // -f は解答だけを上書きし、設定は変えない。位置は名前の後でもよい。
-    assert!(run(&["new", "a", "-f"]).status.success());
-    assert_eq!(read("src/bin/a.rs"), solution);
-    assert_eq!(read("Cargo.toml"), "edited");
+    // -f は解答だけを上書きし、設定は変えない。位置は名前の前でも後でもよく、getopts と同じく -ff・-- も使える。
+    for args in [
+        &["new", "-f", "a"][..],
+        &["new", "a", "-f"],
+        &["new", "-ff", "a"],
+        &["new", "-f", "--", "a"],
+    ] {
+        fs::write(contest.join("src/bin/a.rs"), "solved").unwrap();
+        assert!(run(args).status.success(), "{args:?}");
+        assert_eq!(read("src/bin/a.rs"), solution, "{args:?}");
+        assert_eq!(read("Cargo.toml"), "edited");
+    }
+    fs::write(contest.join("src/bin/a.rs"), "solved").unwrap();
+    assert!(run(&["new", "--", "a"]).status.success());
+    assert_eq!(read("src/bin/a.rs"), "solved");
 
     for args in [
         &["new"][..],
@@ -82,6 +93,19 @@ fn applies_template_without_overwriting() {
         assert_eq!(output.status.code(), Some(2), "{args:?}");
         assert!(!contest.join("src/bin/d.rs").exists(), "{args:?}");
     }
+}
+
+#[test]
+fn reports_files_created_before_failure() {
+    let temp = Temp::new("partial");
+    let contest = temp.0.join("contest");
+    fs::create_dir_all(contest.join("src/bin/b.rs")).unwrap();
+    let output = cpt(&contest, &temp.0, &["new", "-f", "x", "b", "y"]);
+    assert_eq!(output.status.code(), Some(2));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("x.rs"), "{stdout}");
+    assert!(contest.join("src/bin/x.rs").is_file());
+    assert!(!contest.join("src/bin/y.rs").exists());
 }
 
 #[test]

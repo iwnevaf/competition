@@ -207,9 +207,38 @@ fn bundles_by_problem_name() {
     for path in ["a.rs", "./a.rs"] {
         assert_eq!(success(&workspace.bundle_in(&bin, &[path])).stdout, by_path);
     }
-    for args in [&["b"][..], &["-a"], &["a.b"], &["a", "b"]] {
+    for args in [&["b"][..], &["-a"], &["a.b"], &["a", "b"], &[""]] {
         let output = workspace.bundle(args);
         assert_eq!(output.status.code(), Some(2), "{args:?}");
         assert!(output.stdout.is_empty(), "{args:?}");
     }
+    let missing = workspace.bundle(&["b"]);
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("./b"));
+
+    // 相対パスの --library でも、その隣の contest/ を使う。
+    let output = Command::new(env!("CARGO_BIN_EXE_cpt"))
+        .args(["bundle", "a", "--library", "."])
+        .current_dir(workspace.path("competition"))
+        .env_remove("RUSTUP_TOOLCHAIN")
+        .env_remove("CONTEST_DIR")
+        .output()
+        .unwrap();
+    assert_eq!(success(&output).stdout, by_path);
+}
+
+#[test]
+fn bundles_right_after_new() {
+    let workspace = Workspace::new("fresh");
+    let contest = workspace.path("contest");
+    fs::remove_dir_all(&contest).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_cpt"))
+        .args(["new", "a"])
+        .env("CONTEST_DIR", &contest)
+        .output()
+        .unwrap();
+    success(&output);
+    // 既定のツールチェーンで確かめる（雛形の 1.89.0 は template_builds_and_bundles で扱う）。
+    fs::remove_file(contest.join("rust-toolchain.toml")).unwrap();
+    let source = String::from_utf8(success(&workspace.bundle(&["a"])).stdout.clone()).unwrap();
+    assert!(source.contains("mod competition"));
 }

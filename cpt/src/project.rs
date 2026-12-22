@@ -18,6 +18,8 @@ pub fn validate_name(name: &str) -> Result<(), String> {
 }
 
 /// 解答用プロジェクトの場所。環境変数 `CONTEST_DIR` があればそれ、なければ `library` の隣の `contest`。
+///
+/// `library` は絶対パスにしてから隣をとるので、`.` のような相対パスでもよい。
 pub fn contest_dir(library: &Path) -> PathBuf {
     resolve_contest_dir(std::env::var_os("CONTEST_DIR"), library)
 }
@@ -25,18 +27,26 @@ pub fn contest_dir(library: &Path) -> PathBuf {
 fn resolve_contest_dir(variable: Option<std::ffi::OsString>, library: &Path) -> PathBuf {
     match variable {
         Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-        _ => library.parent().unwrap_or(Path::new("..")).join("contest"),
+        _ => {
+            let library = std::path::absolute(library).unwrap_or_else(|_| library.to_owned());
+            library.parent().unwrap_or(Path::new("..")).join("contest")
+        }
     }
 }
 
 /// `cpt bundle` の引数を解答のパスに直す。`/` を含むか `.rs` で終わる引数はパス、それ以外は問題名とみなす。
 pub fn solution_path(contest: &Path, argument: &str) -> Result<PathBuf, String> {
-    if argument.contains('/') || argument.ends_with(".rs") {
+    if is_path(argument) {
         Ok(PathBuf::from(argument))
     } else {
         validate_name(argument)?;
         Ok(solution_of(contest, argument))
     }
+}
+
+/// `cpt bundle` の引数をパスとみなすか。`/` を含むか `.rs` で終わる。
+pub fn is_path(argument: &str) -> bool {
+    argument.contains('/') || argument.ends_with(".rs")
 }
 
 /// 問題名 `name` の解答のパス。
@@ -55,12 +65,14 @@ pub enum Applied {
 /// 雛形 `template` を解答用プロジェクト `contest` に適用する。
 ///
 /// 名前をすべて確かめてから書き込む。設定ファイルは、ない場合だけコピーする。
+/// 解答を 1 つ処理するたびに `report` を呼ぶので、途中で失敗しても、それまでの結果は伝わる。
 pub fn apply_template(
     template: &Path,
     contest: &Path,
     names: &[String],
     force: bool,
-) -> Result<Vec<Applied>, String> {
+    mut report: impl FnMut(Applied),
+) -> Result<(), String> {
     if names.is_empty() {
         return Err("問題名を指定する".to_owned());
     }
@@ -74,17 +86,16 @@ pub fn apply_template(
         }
     }
     let solution = template.join("src").join("bin").join("a.rs");
-    names
-        .iter()
-        .map(|name| {
-            let target = solution_of(contest, name);
-            if target.exists() && !force {
-                return Ok(Applied::Skipped(target));
-            }
+    names.iter().try_for_each(|name| {
+        let target = solution_of(contest, name);
+        if target.exists() && !force {
+            report(Applied::Skipped(target));
+        } else {
             fs::copy(&solution, &target).map_err(io(&target))?;
-            Ok(Applied::Created(target))
-        })
-        .collect()
+            report(Applied::Created(target));
+        }
+        Ok(())
+    })
 }
 
 /// 入出力のエラーにパスを添える。

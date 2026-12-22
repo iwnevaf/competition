@@ -32,7 +32,7 @@ impl CheckProject {
         let output = Command::new("cargo")
             .args(["check", "--quiet"])
             .current_dir(&self.dir)
-            .env("CARGO_TARGET_DIR", self.dir.with_file_name("target"))
+            .env("CARGO_TARGET_DIR", self.dir.with_file_name(".target"))
             .output()
             .map_err(|err| format!("cargo を実行できない: {err}"))?;
         Ok(if output.status.success() {

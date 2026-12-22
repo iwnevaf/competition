@@ -41,3 +41,16 @@ fn resolves_contest_dir() {
         Path::new("/tmp/x")
     );
 }
+
+#[test]
+fn resolves_relative_library_against_current_dir() {
+    let parent = std::env::current_dir()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_owned();
+    assert_eq!(
+        resolve_contest_dir(None, Path::new(".")),
+        parent.join("contest")
+    );
+}

@@ -35,12 +35,12 @@ contest/                解答用プロジェクト
 ```
 
 - 解答用プロジェクトは、環境変数 `CONTEST_DIR` があればその場所、なければライブラリの隣の `contest/` とする。カレントディレクトリには依存しないので、どこから実行しても同じプロジェクトを指す。
-- ライブラリの場所は、`cpt` のインストール元の親ディレクトリとする（`competition-bundle` と同じ）。
+- ライブラリの場所は、`cpt` のインストール元の親ディレクトリとする（旧 `competition-bundle` と同じ）。`--library` で指定した場合はその場所とし、相対パスはカレントディレクトリから解決する。
 - 雛形の `.gitignore` に `/cases/` を入れている。問題のサンプルを誤って公開しないためである（AGENTS.md §4）。古い雛形から作った `contest/` では、`cpt new` が `.gitignore` を上書きしないので、`/cases/` の行を手で足す。
 
 ### 名前
 
-- `<NAME>`（問題名）と `<CASE>`（ケース名）に使えるのは、英数字・`_`・`-` とする。先頭に `-` は使えない（`scripts/new-contest` と同じ）。
+- `<NAME>`（問題名）と `<CASE>`（ケース名）に使えるのは、英数字・`_`・`-` とする。先頭に `-` は使えない（旧 `scripts/new-contest` と同じ）。
 - `<NAME>` は `src/bin/<NAME>.rs` と `cases/<NAME>/` を指す。
 
 ### 出力と終了コード
@@ -63,7 +63,8 @@ cpt new [-f] <NAME>...
 
 `scripts/new-contest` を置き換え、契約は変えない（[テンプレートの適用](bundle.md#テンプレートの適用)）。
 
-- `src/bin/<NAME>.rs` にテンプレートをコピーする。既にある解答は飛ばし、`-f` を付けると上書きする。
+- `src/bin/<NAME>.rs` にテンプレートをコピーする。既にある解答は飛ばし、`-f` を付けると上書きする。`-f` は名前の前後どちらに書いてもよく、`-ff` と `--`（以降をすべて名前とみなす）も使える。
+- 作成した解答（`作成:`、標準出力）と飛ばした解答（`スキップ（既にある）:`、標準エラー出力）を 1 つずつ表示する。途中で書き込みに失敗した場合も、それまでに作成した解答は表示してから失敗する。
 - `Cargo.toml`・`rust-toolchain.toml`・`.gitignore` は、解答用プロジェクトにない場合だけ雛形からコピーする（`-f` でも上書きしない）。
 - 名前を一つも書かなかった場合や、使えない名前がある場合は、何も作らずに失敗する。
 - `scripts/new-contest` は #140 で削除した。
@@ -196,6 +197,7 @@ cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-un
 
 - 引数が `/` を含むか、`.rs` で終わる場合はファイルのパスとみなし、従来どおり扱う。そうでなければ `<NAME>` とみなし、解答用プロジェクトの `src/bin/<NAME>.rs` を展開する。
 - 出力先の既定は、従来どおり標準出力とする。
+- 問題名とみなした引数の解答がなければ、ファイルを指すなら `./<NAME>` と書くよう案内して失敗する。
 - `competition-bundle` の名前は残していない（#140）。インストール済みのものは `cargo uninstall competition-bundle` で消す。
 - 問題名を指定し、`--library` も指定した場合は、そのライブラリの隣の `contest/` を解答用プロジェクトとする（`CONTEST_DIR` があればそちら）。
 
@@ -212,6 +214,8 @@ cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-un
 ### cpt new（#140）
 
 - 旧 `scripts/new-contest` と同じ挙動（`cpt/tests/new.rs`）。
+- `-f` の位置（名前の前・後）、`-ff`、`--`。
+- 途中で書き込みに失敗しても、それまでに作成した解答が表示される。
 - 雛形の `.gitignore` に `/cases/` がある。
 - 雛形をコピーした直後に、`cpt new` → `cpt bundle` → `cpt test`（ケースを置いた状態）が通る。
 
@@ -220,6 +224,8 @@ cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-un
 - `cpt bundle a` と `cpt bundle <プロジェクト>/src/bin/a.rs` の出力が一致する。
 - `./a.rs`・`a.rs` のようにパスとみなす引数は、ファイルとして扱う。
 - 旧 `competition-bundle` のテスト（`cpt/tests/`）が、`cpt bundle` で通る。
+- `--library .` のような相対パスでも、その隣の `contest/` を使う。
+- 存在しない問題名では、`./<NAME>` の案内を出して失敗する。
 
 ### cpt test（#141）
 
