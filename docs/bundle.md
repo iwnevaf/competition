@@ -19,6 +19,7 @@ cargo install --path competition/cpt
 cpt new a                              # テンプレートを適用する
 cd contest
 cargo run --bin a                      # 手元で実行する
+cpt test a                             # cases/a/ のテストケースで検証する（cpt.md）
 cpt bundle a -o submit.rs              # AtCoder 向け（全体展開）
 cpt bundle a --codeforces -o submit.rs
 ```

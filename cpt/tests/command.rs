@@ -1,51 +1,22 @@
 mod support;
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
-use support::{compile, root};
-
-/// 雛形を一時ディレクトリに置き、隣に `competition` の写しを作る。
-struct Workspace(PathBuf);
+use support::{Workspace, compile};
 
 impl Workspace {
-    fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("bundle-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let library = dir.join("competition");
-        copy(&root().join("src"), &library.join("src"));
-        fs::copy(root().join("Cargo.toml"), library.join("Cargo.toml")).unwrap();
-        fs::write(library.join(".gitignore"), "/target/\nCargo.lock\n").unwrap();
-        let manifest = fs::read_to_string(library.join("Cargo.toml")).unwrap();
-        let package = manifest.split("\n[workspace]").next().unwrap();
-        fs::write(library.join("Cargo.toml"), package).unwrap();
-        copy(&root().join("cpt/template"), &dir.join("contest"));
-        let workspace = Self(dir);
-        for args in [
-            &["init", "--quiet"][..],
-            &["add", "."],
-            &["commit", "--quiet", "-m", "init"],
-            &["update-ref", "refs/remotes/origin/main", "HEAD"],
-        ] {
-            workspace.git(args);
-        }
-        workspace
-    }
-
-    fn git(&self, args: &[&str]) {
-        let status = Command::new("git")
-            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
-            .args(["-c", "commit.gpgsign=false"])
-            .arg("-C")
-            .arg(self.0.join("competition"))
+    /// `contest` を `CONTEST_DIR` にして `cpt` を実行する。ライブラリはこの写しを使う。
+    fn cpt(&self, contest: &Path, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_cpt"))
             .args(args)
-            .status()
-            .unwrap();
-        assert!(status.success(), "git {args:?}");
-    }
-
-    fn path(&self, name: &str) -> PathBuf {
-        self.0.join(name)
+            .arg("--library")
+            .arg(self.path("competition"))
+            .env("CONTEST_DIR", contest)
+            .env_remove("RUSTUP_TOOLCHAIN")
+            .env_remove("CARGO_TARGET_DIR")
+            .output()
+            .unwrap()
     }
 
     fn bundle(&self, args: &[&str]) -> Output {
@@ -64,25 +35,6 @@ impl Workspace {
             .env_remove("CONTEST_DIR")
             .output()
             .unwrap()
-    }
-}
-
-impl Drop for Workspace {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-fn copy(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
-        let target = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            copy(&entry.path(), &target);
-        } else {
-            fs::copy(entry.path(), target).unwrap();
-        }
     }
 }
 
@@ -116,6 +68,13 @@ fn template_builds_and_bundles() {
         let source = fs::read_to_string(workspace.path("contest/submit.rs")).unwrap();
         assert!(source.starts_with("// competition: https://github.com/iwnevaf/competition/tree/"));
         compile(&workspace.path("build"), Some("1.89.0"), &source);
+    }
+    let contest = workspace.path("contest");
+    fs::create_dir_all(contest.join("cases/a")).unwrap();
+    fs::write(contest.join("cases/a/1.in"), "1\n").unwrap();
+    fs::write(contest.join("cases/a/1.out"), "").unwrap();
+    for args in [&["test", "a"][..], &["test", "a", "--bundled"]] {
+        success(&workspace.cpt(&contest, args));
     }
 }
 
@@ -241,4 +200,15 @@ fn bundles_right_after_new() {
     fs::remove_file(contest.join("rust-toolchain.toml")).unwrap();
     let source = String::from_utf8(success(&workspace.bundle(&["a"])).stdout.clone()).unwrap();
     assert!(source.contains("mod competition"));
+    // テンプレートの解答は何も出力しないので、期待出力が空のケースが通る。
+    fs::create_dir_all(contest.join("cases/a")).unwrap();
+    fs::write(contest.join("cases/a/1.in"), "1\n").unwrap();
+    fs::write(contest.join("cases/a/1.out"), "").unwrap();
+    for args in [&["test", "a"][..], &["test", "a", "--bundled"]] {
+        let output = workspace.cpt(&contest, args);
+        assert!(
+            String::from_utf8_lossy(&success(&output).stdout).contains("1/1 AC"),
+            "{args:?}"
+        );
+    }
 }
