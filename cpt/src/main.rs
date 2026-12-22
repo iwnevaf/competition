@@ -1,5 +1,7 @@
 //! `cpt` コマンド。
 
+mod add;
+
 use cpt::project::{self, Applied};
 use cpt::test_command::{Build, TestOptions, test};
 use cpt::{Options, bundle, write_output};
@@ -14,6 +16,7 @@ usage: cpt <COMMAND> [ARGS]
 
 commands:
   new     テンプレートを適用する
+  add     テストケースを追加する
   test    テストケースで検証する
   bundle  提出用に展開する
 
@@ -44,6 +47,7 @@ fn run(args: Vec<OsString>) -> Result<ExitCode, String> {
     };
     match command.to_str() {
         Some("new") => new(args),
+        Some("add") => add::run(args),
         Some("test") => test_command(args),
         Some("bundle") => bundle_command(args),
         Some("-h" | "--help") => {
