@@ -41,6 +41,7 @@ Library Checker に対応する問題がない場合や、代表的な使い方�
 
    | 指定 | 補う依存先 |
    |---|---|
+   | `grid` | `graph` |
    | `trial_division` | `prime_sieve`・`integer` |
    | `integer` | `algebra` |
    | `count_table` | `collection`（[回数表の提出形](count-table.md#提出形の検証)） |
@@ -48,7 +49,7 @@ Library Checker に対応する問題がない場合や、代表的な使い方�
    | `algebra` | `prime_field`・`binary_power`・`monoid` |
    | `prefix_sums` | `index_or_minus_one`・`algebra`・`collection` |
 
-   展開時には各ファイルを同名のモジュールで囲み、`collection` からはトレイトだけを、他のモジュールからは公開項目を再エクスポートする。これで複数のファイルが同じ名前を `use` しても衝突しない。取り除く `use crate::` と `use competition::` は 1 行で書く。
+   展開時には各ファイルを同名のモジュールで囲み、`collection`・`grid` は `pub mod` にして `src/lib.rs` の `pub use` で指定した項目だけを、他のモジュールからは公開項目すべてを再エクスポートする。これで複数のファイルが同じ名前を `use` しても衝突しない。取り除く `use crate::` と `use competition::` は 1 行で書く。
 4. `submission.samples(id, check)` はディレクトリ内の全 `.in` を実行し、対応する `.out` とトークン列を比較してから `check(input, output)` を呼ぶ。追加の検査が不要なら `|_, _| {}` を渡す。乱択と上限の入力には `submission.run(input, limit)` を使い、返された文字列を愚直解やチェッカーで検査する。時間制限の型は `Duration`。
 
 `cargo test --test problems` で全問、`cargo test --release --test problems bfs_shortest_path -- --nocapture` で指定した問題の実行時間を確認できる。展開したソースとバイナリは Cargo のテスト用一時ディレクトリ（`CARGO_TARGET_TMPDIR`）の問題 ID ごとのディレクトリに置く。提出形のコンパイルはどちらも `rustc --edition=2024 -O` で行う。

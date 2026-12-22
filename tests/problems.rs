@@ -12,6 +12,8 @@ mod distances;
 mod expand;
 #[path = "problems/fenwick_tree.rs"]
 mod fenwick_tree;
+#[path = "problems/grid.rs"]
+mod grid;
 #[path = "problems/output_templates.rs"]
 mod output_templates;
 #[path = "problems/prefix_sums.rs"]

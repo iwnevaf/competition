@@ -24,6 +24,7 @@ fn module(source: &mut String, path: &str) {
 pub fn library(modules: &[&str]) -> String {
     let mut modules = modules.to_vec();
     for (name, dependency) in [
+        ("grid", "graph"),
         ("fenwick_tree", "algebra"),
         ("fenwick_tree", "collection"),
         ("segment_tree", "algebra"),
@@ -47,7 +48,8 @@ pub fn library(modules: &[&str]) -> String {
 
     let mut source = String::new();
     for name in modules {
-        if name == "collection" {
+        let selective = matches!(name, "collection" | "grid");
+        if selective {
             source.push_str("pub ");
         }
         source.push_str(&format!(
@@ -55,9 +57,10 @@ pub fn library(modules: &[&str]) -> String {
         ));
         module(&mut source, name);
         source.push_str("}\n");
-        if name == "collection" {
+        if selective {
             let lib = include_str!("../../src/lib.rs");
-            let start = lib.find("pub use collection::{").unwrap();
+            let prefix = format!("pub use {name}::{{");
+            let start = lib.find(&prefix).unwrap();
             let exports = lib[start..].split_once(';').unwrap().0;
             source.push_str(&format!("{exports};\n"));
         } else {
