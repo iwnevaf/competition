@@ -7,5 +7,5 @@ repository = "https://github.com/iwnevaf/competition"
 [dependencies]
 
 [workspace]
-members = ["bundle"]
-default-members = [".", "bundle"]
+members = ["cpt"]
+default-members = [".", "cpt"]

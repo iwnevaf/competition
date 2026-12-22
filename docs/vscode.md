@@ -17,7 +17,8 @@
 ### 2. 解答用プロジェクトを作る
 
 ```sh
-competition/scripts/new-contest a
+cargo install --path competition/cpt
+cpt new a
 ```
 
 `competition` の隣に `contest/` ができる。雛形の `rust-toolchain.toml` は次のとおりで、`contest/` で初めて `cargo` を実行したときに、rustup が 1.89.0 と 3 つのコンポーネントを入れる。
@@ -34,7 +35,7 @@ components = ["rust-analyzer", "rustfmt", "clippy"]
 | `rustfmt` | 保存時の整形と `cargo fmt` |
 | `clippy` | `cargo clippy` |
 
-**既にある `contest/` は自動では更新されない。** `new-contest` は `rust-toolchain.toml` がない場合だけコピーするため、古い雛形から作った `contest/` では `components` の行を上の内容に書き換える。書き換えずに入れるなら次でもよい。
+**既にある `contest/` は自動では更新されない。** `cpt new` は `rust-toolchain.toml` がない場合だけコピーするため、古い雛形から作った `contest/` では `components` の行を上の内容に書き換える。書き換えずに入れるなら次でもよい。
 
 ```sh
 rustup component add --toolchain 1.89.0 rust-analyzer rustfmt clippy

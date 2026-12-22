@@ -9,13 +9,13 @@ pub struct CheckProject {
 }
 
 impl CheckProject {
-    /// `project/target/competition-bundle` に作る。同時に使えるのは 1 プロセスだけ。
+    /// `project/target/cpt/.check` に作る。同時に使えるのは 1 プロセスだけ。
     pub fn new(project: &Path) -> Result<Self, String> {
-        let base = project.join("target").join("competition-bundle");
-        let dir = base.join("check");
+        let base = project.join("target").join("cpt");
+        let dir = base.join(".check");
         let io = |err: std::io::Error| format!("{}: {err}", dir.display());
         fs::create_dir_all(dir.join("src")).map_err(io)?;
-        let lock = File::create(base.join("lock")).map_err(io)?;
+        let lock = File::create(base.join(".lock")).map_err(io)?;
         lock.lock().map_err(io)?;
         let manifest = fs::read_to_string(project.join("Cargo.toml")).map_err(io)?;
         fs::write(dir.join("Cargo.toml"), check_manifest(&manifest)?).map_err(io)?;
@@ -32,7 +32,7 @@ impl CheckProject {
         let output = Command::new("cargo")
             .args(["check", "--quiet"])
             .current_dir(&self.dir)
-            .env("CARGO_TARGET_DIR", self.dir.with_file_name("target"))
+            .env("CARGO_TARGET_DIR", self.dir.with_file_name(".target"))
             .output()
             .map_err(|err| format!("cargo を実行できない: {err}"))?;
         Ok(if output.status.success() {

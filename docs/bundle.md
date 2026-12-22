@@ -2,7 +2,7 @@
 
 ライブラリのリポジトリとは別のディレクトリで、ライブラリを依存に追加して解答を書き、提出時に単一ファイルへ展開する。
 
-> `competition-bundle` と `scripts/new-contest` は、[`cpt`](cpt.md) の `cpt bundle`・`cpt new` に移す予定（#139、未実装）。移行までは、この文書の書き方を使う。
+展開は [`cpt`](cpt.md) の `cpt bundle` で行う。この文書は解答用プロジェクトの構成と展開の規則を扱い、`cpt` のほかのコマンドは [cpt.md](cpt.md) にまとめる。
 
 ## 使い方
 
@@ -15,11 +15,12 @@ contest/                解答用プロジェクト（competition の隣に置�
 ```
 
 ```sh
-cargo install --path competition/bundle
+cargo install --path competition/cpt
+cpt new a                              # テンプレートを適用する
 cd contest
-cargo run --bin a                                  # 手元で実行する
-competition-bundle src/bin/a.rs -o submit.rs       # AtCoder 向け（全体展開）
-competition-bundle src/bin/a.rs --codeforces -o submit.rs
+cargo run --bin a                      # 手元で実行する
+cpt bundle a -o submit.rs              # AtCoder 向け（全体展開）
+cpt bundle a --codeforces -o submit.rs
 ```
 
 解答は、展開しないときと同じ書き方をする。
@@ -55,7 +56,7 @@ mod competition {
 
 ## 解答用プロジェクトの雛形
 
-雛形はこのリポジトリの `bundle/template/` に置き、`competition` の隣へコピーして使う。
+雛形はこのリポジトリの `cpt/template/` に置き、`cpt new` が `competition` の隣へコピーする。
 
 - `Cargo.toml` は edition 2024 とし、ライブラリを 1 行の `competition = { path = "../competition" }` で参照する。
 - `rust-toolchain.toml` は `channel = "1.89.0"` とする（[AtCoder の言語一覧](https://img.atcoder.jp/file/language-update/2025-10/language-list.html)）。エディタが同じ版の rust-analyzer と rustfmt を使い、`cargo clippy` も動くように、`components = ["rust-analyzer", "rustfmt", "clippy"]` も指定する。VS Code の設定は [VS Code の開発環境](vscode.md) を参照。
@@ -63,14 +64,14 @@ mod competition {
 
 ## テンプレートの適用
 
-`bundle/template/src/bin/a.rs` が解答のテンプレートで、ロジックは `solve` に書く。`scripts/new-contest` がこれを解答用プロジェクトの `src/bin/<名前>.rs` にコピーする。
+`cpt/template/src/bin/a.rs` が解答のテンプレートで、ロジックは `solve` に書く。`cpt new` がこれを解答用プロジェクトの `src/bin/<名前>.rs` にコピーする。
 
 ```sh
-../competition/scripts/new-contest a b c     # contest/ で実行する
-../competition/scripts/new-contest -f a      # 既にある解答をテンプレートで置き換える
+cpt new a b c     # どのディレクトリで実行してもよい
+cpt new -f a      # 既にある解答をテンプレートで置き換える
 ```
 
-- 適用先は `competition` の隣の `contest/`。環境変数 `CONTEST_DIR` で変えられる。
+- 適用先は `competition` の隣の `contest/`。環境変数 `CONTEST_DIR` で変えられる（[cpt の共通の規則](cpt.md#構成)）。
 - `Cargo.toml`・`rust-toolchain.toml`・`.gitignore` は、適用先にない場合だけ雛形からコピーする。
 - 既にある解答は飛ばす。`-f` を付けると上書きする。
 - 名前に使えるのは英数字・`_`・`-`（先頭は `-` 以外）。引数がない場合や使えない名前がある場合は、何も作らずに失敗する。
@@ -79,18 +80,19 @@ mod competition {
 ## コマンドの契約
 
 ```text
-competition-bundle <FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-unpublished]
+cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-unpublished]
 ```
 
 | 引数 | 内容 |
 |---|---|
-| `<FILE>` | 解答のソース。親ディレクトリをたどって最初に見つかる `Cargo.toml` を解答用プロジェクトとする |
+| `<NAME>` | 問題名。解答用プロジェクト（`CONTEST_DIR`、なければライブラリの隣の `contest/`）の `src/bin/<NAME>.rs` を展開する |
+| `<FILE>` | 解答のソース。`/` を含むか `.rs` で終わる引数はパスとみなす。親ディレクトリをたどって最初に見つかる `Cargo.toml` を解答用プロジェクトとする |
 | `-o <OUT>` | 出力先。省略時は標準出力 |
 | `--codeforces` | 使うモジュールだけに絞る |
 | `--library <DIR>` | ライブラリの場所。省略時はツールのインストール元の親ディレクトリ |
 | `--allow-unpublished` | 未公開の変更があっても展開する。参照 URL の代わりに、未公開であることをコメントに書き、標準エラー出力でも警告する |
 
-診断と警告は標準エラー出力へ書く。成功時の終了コードは 0 とする。失敗時は 0 以外で終了し、出力ファイルを作らず、既存のファイルも変えない。
+診断と警告は標準エラー出力へ書く。成功時の終了コードは 0 とする。失敗時は終了コード 2 で終了し、出力ファイルを作らず、既存のファイルも変えない。
 
 次の場合は失敗とする。
 
@@ -152,14 +154,14 @@ competition-bundle <FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-u
 
 ## 検証条件
 
-次をテストする。テストは `bundle/tests/` にある。通常の `cargo test` のほか、時間がかかるものや追加の準備が要るものは `#[ignore]` にしている。
+次をテストする。テストは `cpt/tests/` にある。通常の `cargo test` のほか、時間がかかるものや追加の準備が要るものは `#[ignore]` にしている。
 
 ```sh
 cargo test                                                    # 通常のテスト
-cargo test -p competition-bundle -- --ignored judge_versions  # rustc 1.89.0 で全提出例
-cargo test -p competition-bundle -- --ignored template        # 雛形（rustc 1.89.0）
+cargo test -p cpt -- --ignored judge_versions  # rustc 1.89.0 で全提出例
+cargo test -p cpt -- --ignored template        # 雛形（rustc 1.89.0）
 LIBRARY_CHECKER_PROBLEMS=.library-checker/problems \
-  cargo test -p competition-bundle -- --ignored library_checker
+  cargo test -p cpt -- --ignored library_checker
 ```
 
 - 展開
@@ -180,9 +182,10 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems \
 - コマンド
   - 未コミットの変更、未追跡のファイル、`origin/main` にないコミットで失敗し、`--allow-unpublished` で成功する。
   - 失敗時に既存の出力ファイルが変わらない。
+  - 問題名とパスのどちらで指定しても同じ出力になる。`a.rs`・`./a.rs` はパスとして扱う。存在しない問題名・使えない名前は失敗する。
   - 上限の前後で警告の有無が変わる。
 - 雛形
-  - 雛形をコピーした直後に、ビルドと展開ができる。
+  - 雛形をコピーした直後に、ビルドと展開（問題名での指定を含む）ができる。
 - Library Checker: [`unionfind`](https://judge.yosupo.jp/problem/unionfind)・[`point_add_range_sum`](https://judge.yosupo.jp/problem/point_add_range_sum)・[`shortest_path`](https://judge.yosupo.jp/problem/shortest_path) の提出例を両方の方式で展開し、公式ケースで検証する。
 - 手動（実装 PR に結果を書く）: AtCoder のコードテストで全体展開の出力を、Codeforces の Custom Test で `--codeforces` の出力を実行する。
 
