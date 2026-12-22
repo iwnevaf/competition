@@ -24,6 +24,20 @@ mod dijkstra;
 mod display_line;
 mod fenwick_tree;
 mod graph;
+/// 長方形の盤面 [`Grid`] と近傍の種類 [`Dirs`]、座標型 [`grid::Pos`]、盤面操作の自由関数。
+///
+/// ```compile_fail,E0425
+/// use competition::*;
+/// let board = Grid::from_vec(1, 2, vec![1, 2]);
+/// let _ = transpose(&board);
+/// ```
+///
+/// ```
+/// use competition::*;
+/// let board = Grid::from_vec(1, 2, vec![1, 2]);
+/// assert_eq!(grid::transpose(&board), Grid::from_vec(2, 1, vec![1, 2]));
+/// ```
+pub mod grid;
 mod index_or_minus_one;
 mod integer;
 mod min_max;
@@ -61,6 +75,7 @@ pub use dijkstra::{
 pub use display_line::{DisplayLine, println_display, write_line};
 pub use fenwick_tree::{FenwickTree, FenwickTreeExt, fenwick_tree};
 pub use graph::{Edge, Graph, IntoEdge};
+pub use grid::{Dirs, Grid};
 pub use index_or_minus_one::{
     IndexOrMinusOne, UnsignedToSigned, to_signed_or_minus_one, to_string_or_minus_one,
 };
