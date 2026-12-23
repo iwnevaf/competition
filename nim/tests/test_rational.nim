@@ -238,6 +238,38 @@ proc integerOperands() =
         assigns(x, n, n.toRational, ctx)
         assigns(l, n, n.toLazyRational, ctx)
 
+proc assignOperandTypes() =
+  ## 複合代入は、二項演算と同じ型の整数を受ける。
+  proc run[R, I](x: R; n: I) =
+    var y = x
+    y += n
+    check y == x + n, $I
+    y = x
+    y -= n
+    check y == x - n, $I
+    y = x
+    y *= n
+    check y == x * n, $I
+    y = x
+    y /= n
+    check y == x / n, $I
+  template all(make: untyped) =
+    run(make(5, 7), 3)
+    run(make(5, 7), 3'i8)
+    run(make(5, 7), 3'i16)
+    run(make(5, 7), 3'i32)
+    run(make(5, 7), 3'i64)
+    run(make(5'i64, 7'i64), 3)
+    run(make(5'i64, 7'i64), 3'i32)
+    run(make(5'i64, 7'i64), 3'i64)
+    run(make(5'i32, 7'i32), 3'i32)
+    run(make(5'i32, 7'i32), 3'i16)
+    var x = make(5'i32, 7'i32)
+    let wide = 3'i64
+    check compiles(x + wide) == compiles(x += wide), ""
+  all(initRational)
+  all(initLazyRational)
+
 proc randomWide() =
   for seed in 1'u64 .. 20'u64:
     var s = seed * 0x9e3779b97f4a7c15'u64 or 1
@@ -433,6 +465,7 @@ zeroDenominator()
 smallUnary()
 smallBinary()
 integerOperands()
+assignOperandTypes()
 randomWide()
 randomNarrow(int8)
 randomNarrow(int16)

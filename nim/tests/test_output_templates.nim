@@ -33,6 +33,14 @@ block orMinusOneValues:
   checkSigned(int32)
   checkSigned(int64)
 
+block orMinusOneSubranges:
+  type Byte = range[1'u8 .. 200'u8]
+  doAssert typeof(none(Natural).orMinusOne) is int and typeof(none(Byte).orMinusOne) is int8
+  doAssert none(Natural).orMinusOne == -1 and some(Natural(0)).orMinusOne == 0
+  doAssert some(high(Natural)).orMinusOne == high(int) and none(Positive).orMinusOne == -1
+  doAssert some(Byte(127)).orMinusOne == 127 and none(Byte).orMinusOne == -1
+  doAssertRaises(AssertionDefect): discard some(Byte(128)).orMinusOne
+
 block orMinusOneIndex:
   var r = initRand(94)
   for _ in 0 ..< 1000:

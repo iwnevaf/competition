@@ -141,6 +141,12 @@ block floatsCharsStrings:
     let x = sc.nextFloat
     doAssert x != x
   both("1.5"): doAssert sc.read(float32) == 1.5'f32
+  # float64 を経由すると 1 + 2^-24 に丸まり、さらに 1 へ丸まる値。
+  both("1.00000005960464477539062500001 -0.1 1e39 1e-46 inf nan"):
+    doAssert sc.readSeq(5, s => s.read(float32)) == @[1.00000011920929'f32, -0.1'f32, Inf, 0, Inf]
+    let x = sc.read(float32)
+    doAssert x != x
+  for token in ["x", "1.5x", "0x1p3", "1_0", ""]: doAssertRaises(ValueError): discard parse(float32, token)
   for token in ["x", "1_0", "1.5x", "-", "+", "1e", "1e+", ".", "-.", "1.5.", "--1", "1,5"]: both(token): fails: discard sc.nextFloat
   both("a # 7"): doAssert (sc.nextChar, sc.nextChar, sc.nextChar) == ('a', '#', '7')
   both("ab"):
@@ -149,6 +155,29 @@ block floatsCharsStrings:
   both("hello wörld"): doAssert (sc.nextString, sc.read(string)) == ("hello", "wörld")
   both("true false"): doAssert (sc.read(bool), sc.read(bool)) == (true, false)
   for token in ["True", "1", "yes"]: both(token): fails: discard sc.read(bool)
+
+block subranges:
+  type
+    Die = range[1 .. 6]
+    Small = range[-3'i8 .. 5'i8]
+    Byte = range[1'u8 .. 200'u8]
+    Wide = range[0'u64 .. high(uint64) - 1]
+  both("0 +7 " & $high(int)):
+    doAssert (sc.read(Natural), sc.read(Natural), sc.read(Natural)) == (Natural(0), Natural(7), high(Natural))
+  both("1 6 -3 5 200 18446744073709551614"):
+    doAssert int(sc.read(Positive)) == 1 and int(sc.read(Die)) == 6
+    doAssert int(sc.read(Small)) == -3 and int(sc.read(Small)) == 5 and int(sc.read(Byte)) == 200
+    doAssert uint64(sc.read(Wide)) == high(uint64) - 1
+  for token in ["-5", "-1", $low(int), "9223372036854775808", "x"]:
+    both(token):
+      let text = message: discard sc.read(Natural)
+      doAssert token in text and "Natural" in text, text
+  for token in ["0", "-1"]: both(token): fails: discard sc.read(Positive)
+  for token in ["0", "7", "-1"]: both(token): fails: discard sc.read(Die)
+  for token in ["-4", "6", "128"]: both(token): fails: discard sc.read(Small)
+  for token in ["0", "201", "256"]: both(token): fails: discard sc.read(Byte)
+  both("18446744073709551615"): fails: discard sc.read(Wide)
+  both("3 1 2"): doAssert sc.readSeq(3, s => int(s.read(Positive))) == @[3, 1, 2]
 
 block oneIndexed:
   both("1 2 " & $high(int)): doAssert (sc.nextInt1, sc.nextInt1, sc.nextInt1) == (0, 1, high(int) - 1)

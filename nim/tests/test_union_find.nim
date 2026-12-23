@@ -1,5 +1,5 @@
 import competition
-import std/[monotimes, random, times]
+import std/[importutils, monotimes, random, times]
 
 proc unitesComponents() =
   var uf = initUnionFind(5)
@@ -76,6 +76,60 @@ proc randomUnions() =
       labels.relabel(a, b)
       uf.matchesLabels(labels, "seed=" & $seed & " n=" & $n & " unions=" & $history)
 
+proc longestChain(uf: UnionFind): int =
+  ## 最も深い要素から代表元までの辺の数。木は変えない。
+  privateAccess(UnionFind)
+  for i in 0 ..< uf.parent.len:
+    var (vertex, depth) = (i, 0)
+    while uf.parent[vertex] != vertex:
+      vertex = uf.parent[vertex]
+      inc depth
+    result = max(result, depth)
+
+proc unionBySize() =
+  ## 小さい木を大きい木に付けるので、どの順に併合しても深さは `log2(n)` 以下になる。
+  ## 向きを入れ替えないか、大きさを更新しなければ、1 つ目か 2 つ目の順で深さが `n - 1` になる。
+  const n = 1024
+  var uf = initUnionFind(n)
+  for i in 1 ..< n: uf.unite(i, i - 1)
+  doAssert uf.longestChain == 1, $uf.longestChain
+  uf = initUnionFind(n)
+  for i in 1 ..< n: uf.unite(i - 1, i)
+  doAssert uf.longestChain == 1, $uf.longestChain
+  uf = initUnionFind(n)
+  for i in countdown(n - 2, 0): uf.unite(i, i + 1)
+  doAssert uf.longestChain == 1, $uf.longestChain
+  var rng = initRand(153)
+  for round in 0 ..< 100:
+    uf = initUnionFind(n)
+    var heads = (0 ..< n).iter.collect
+    while heads.len > 1:
+      ## 代表元どうしを併合し、経路圧縮が効かない木を作る。
+      let i = rng.rand(heads.high)
+      let a = heads[i]
+      heads.del i
+      let j = rng.rand(heads.high)
+      uf.unite(a, heads[j])
+      privateAccess(UnionFind)
+      if uf.parent[heads[j]] != heads[j]: heads[j] = a
+    doAssert uf.longestChain <= 10, $(round, uf.longestChain)
+  uf = initUnionFind(n)
+  for width in [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]:
+    for i in countup(0, n - 1, 2 * width): uf.unite(i, i + width)
+  doAssert uf.longestChain <= 10, $uf.longestChain
+
+proc pathCompression() =
+  ## 深さ 10 の木を作り、調べた経路が短くなることを確かめる。
+  const n = 1024
+  privateAccess(UnionFind)
+  var uf = initUnionFind(n)
+  for width in [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]:
+    for i in countup(0, n - 1, 2 * width): uf.unite(i, i + width)
+  doAssert uf.longestChain == 10, $uf.longestChain
+  for _ in 0 ..< 5:
+    for i in 0 ..< n: doAssert uf.same(i, 0)
+  doAssert uf.longestChain == 1, $uf.longestChain
+
 proc largeInput() =
   ## `run.nim` の release ビルドで 0.03 秒ほど。上限は、並行する処理の負荷を見込んで release で 5 秒、ASan 付きのデバッグビルドで 10 秒。
   const n = 1_000_000
@@ -94,4 +148,6 @@ rejectsOutOfRange()
 copiesAreIndependent()
 allGraphsUpToFourVertices()
 randomUnions()
+unionBySize()
+pathCompression()
 largeInput()

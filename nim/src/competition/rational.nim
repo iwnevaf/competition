@@ -39,14 +39,14 @@ proc competitionNarrow[T](R: typedesc; t: typedesc[T]; num, den: int64): R {.inl
     "有理数の分子か分母が桁あふれした"
   competitionRaw(R, T(num), T(den))
 
-proc competitionSigned[T](R: typedesc; num, den: T): R {.inline.} =
+proc competitionWithSign[T](R: typedesc; num, den: T): R {.inline.} =
   doAssert num > low(T) and den > low(T), "有理数の分子と分母に型の最小値は使えない"
   if den < 0: competitionRaw(R, -num, -den) else: competitionRaw(R, num, den)
 
 proc checkedRational*[T: SomeSignedInt](num, den: T): Option[Rational[T]] =
   ## `num / den` を既約にして作る。`den` が 0 なら `none`。`O(log max(|num|, |den|))` 時間。
   if den != 0:
-    let x = competitionSigned(Rational[T], num, den)
+    let x = competitionWithSign(Rational[T], num, den)
     let g = gcd(x.num, x.denLess1 + 1)
     result = some(competitionRaw(Rational[T], x.num div g, (x.denLess1 + 1) div g))
 
@@ -58,20 +58,20 @@ proc initRational*[T: SomeSignedInt](num, den: T): Rational[T] =
 
 proc checkedLazyRational*[T: SomeSignedInt](num, den: T): Option[LazyRational[T]] {.inline.} =
   ## `num / den` を、分母が正になるよう符号だけ直して作る。`den` が 0 なら `none`。`O(1)`。
-  if den != 0: result = some(competitionSigned(LazyRational[T], num, den))
+  if den != 0: result = some(competitionWithSign(LazyRational[T], num, den))
 
 proc initLazyRational*[T: SomeSignedInt](num, den: T): LazyRational[T] {.inline.} =
   ## `num / den` を、分母が正になるよう符号だけ直して作る。`den` が 0 なら `Defect`。`O(1)`。
   doAssert den != 0, "有理数の分母が 0"
-  competitionSigned(LazyRational[T], num, den)
+  competitionWithSign(LazyRational[T], num, den)
 
 proc toRational*[T: SomeSignedInt](n: T): Rational[T] {.inline.} =
   ## `n / 1`。`O(1)`。
-  competitionSigned(Rational[T], n, T(1))
+  competitionWithSign(Rational[T], n, T(1))
 
 proc toLazyRational*[T: SomeSignedInt](n: T): LazyRational[T] {.inline.} =
   ## `n / 1`。`O(1)`。
-  competitionSigned(LazyRational[T], n, T(1))
+  competitionWithSign(LazyRational[T], n, T(1))
 
 proc numer*[T](x: Rational[T] | LazyRational[T]): T {.inline.} =
   ## 分子。`Rational` では既約、`LazyRational` では既約とは限らない。
@@ -138,12 +138,12 @@ proc abs*[T](x: LazyRational[T]): LazyRational[T] {.inline.} =
 proc recip*[T](x: Rational[T]): Rational[T] {.inline.} =
   ## 逆数。`x` が 0 なら `Defect`。`O(1)`。
   doAssert x.num != 0, "0 の逆数は存在しない"
-  competitionSigned(Rational[T], x.denom, x.num)
+  competitionWithSign(Rational[T], x.denom, x.num)
 
 proc recip*[T](x: LazyRational[T]): LazyRational[T] {.inline.} =
   ## 逆数。`x` が 0 なら `Defect`。`O(1)`。
   doAssert x.num != 0, "0 の逆数は存在しない"
-  competitionSigned(LazyRational[T], x.denom, x.num)
+  competitionWithSign(LazyRational[T], x.denom, x.num)
 
 proc `+`*[T](x, y: Rational[T]): Rational[T] =
   ## 和。結果が `T` に収まればよい。`O(log)` 時間。
@@ -221,37 +221,69 @@ proc `/`*[T](x: LazyRational[T]; n: T): LazyRational[T] {.inline.} =
   ## 整数との商 `a / (b·n)`。`n` が 0 なら `Defect`。`O(1)`。
   x / toLazyRational(n)
 
-proc `+=`*[T](x: var Rational[T]; y: Rational[T] | T) {.inline.} =
+proc `+=`*[T](x: var Rational[T]; y: Rational[T]) {.inline.} =
   ## `x = x + y`。
   x = x + y
 
-proc `+=`*[T](x: var LazyRational[T]; y: LazyRational[T] | T) {.inline.} =
+proc `+=`*[T](x: var Rational[T]; n: T) {.inline.} =
+  ## `x = x + n`。
+  x = x + n
+
+proc `+=`*[T](x: var LazyRational[T]; y: LazyRational[T]) {.inline.} =
   ## `x = x + y`。
   x = x + y
 
-proc `-=`*[T](x: var Rational[T]; y: Rational[T] | T) {.inline.} =
+proc `+=`*[T](x: var LazyRational[T]; n: T) {.inline.} =
+  ## `x = x + n`。
+  x = x + n
+
+proc `-=`*[T](x: var Rational[T]; y: Rational[T]) {.inline.} =
   ## `x = x - y`。
   x = x - y
 
-proc `-=`*[T](x: var LazyRational[T]; y: LazyRational[T] | T) {.inline.} =
+proc `-=`*[T](x: var Rational[T]; n: T) {.inline.} =
+  ## `x = x - n`。
+  x = x - n
+
+proc `-=`*[T](x: var LazyRational[T]; y: LazyRational[T]) {.inline.} =
   ## `x = x - y`。
   x = x - y
 
-proc `*=`*[T](x: var Rational[T]; y: Rational[T] | T) {.inline.} =
+proc `-=`*[T](x: var LazyRational[T]; n: T) {.inline.} =
+  ## `x = x - n`。
+  x = x - n
+
+proc `*=`*[T](x: var Rational[T]; y: Rational[T]) {.inline.} =
   ## `x = x * y`。
   x = x * y
 
-proc `*=`*[T](x: var LazyRational[T]; y: LazyRational[T] | T) {.inline.} =
+proc `*=`*[T](x: var Rational[T]; n: T) {.inline.} =
+  ## `x = x * n`。
+  x = x * n
+
+proc `*=`*[T](x: var LazyRational[T]; y: LazyRational[T]) {.inline.} =
   ## `x = x * y`。
   x = x * y
 
-proc `/=`*[T](x: var Rational[T]; y: Rational[T] | T) {.inline.} =
+proc `*=`*[T](x: var LazyRational[T]; n: T) {.inline.} =
+  ## `x = x * n`。
+  x = x * n
+
+proc `/=`*[T](x: var Rational[T]; y: Rational[T]) {.inline.} =
   ## `x = x / y`。`y` が 0 なら `Defect`。
   x = x / y
 
-proc `/=`*[T](x: var LazyRational[T]; y: LazyRational[T] | T) {.inline.} =
+proc `/=`*[T](x: var Rational[T]; n: T) {.inline.} =
+  ## `x = x / n`。`n` が 0 なら `Defect`。
+  x = x / n
+
+proc `/=`*[T](x: var LazyRational[T]; y: LazyRational[T]) {.inline.} =
   ## `x = x / y`。`y` が 0 なら `Defect`。
   x = x / y
+
+proc `/=`*[T](x: var LazyRational[T]; n: T) {.inline.} =
+  ## `x = x / n`。`n` が 0 なら `Defect`。
+  x = x / n
 
 proc cmp*[T](x, y: Rational[T]): int {.inline.} =
   ## `x` が小さければ負、等しければ 0、大きければ正。どの値でも桁あふれしない。`O(1)`。

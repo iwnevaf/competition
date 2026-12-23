@@ -52,9 +52,13 @@ proc ceilDiv*[T: range](a, b: T): auto {.inline.} =
   ceilDiv(rangeBase(T)(a), rangeBase(T)(b))
 
 proc competitionGcdAll[I](it: I): IterItem(I) {.inline.} =
-  ## `gcdAll` の本体。
+  ## `gcdAll` の本体。累積値で割り切れる要素では `gcd` を呼ばないので、`gcd` の反復は全体で O(log max)。
   mixin iterEach
-  for x in it.iterEach: result = gcd(result, x)
+  for x in it.iterEach:
+    if result == 0: result = gcd(result, x)
+    else:
+      let rest = (when x is SomeSignedInt: abs(x) else: x) mod result
+      if rest != 0: result = gcd(result, rest)
 
 proc competitionLcmAll[I](it: I): IterItem(I) {.inline.} =
   ## `lcmAll` の本体。
@@ -64,6 +68,7 @@ proc competitionLcmAll[I](it: I): IterItem(I) {.inline.} =
 
 proc gcdAll*[C](values: C): auto {.inline.} =
   ## 全要素の最大公約数。空なら 0。`values` は `iter` を呼べる整数の列。符号付きの最小値は対象外。
+  ## 要素数を `n` とすると O(n + log max) 時間。
   mixin iter
   competitionGcdAll(values.iter)
 

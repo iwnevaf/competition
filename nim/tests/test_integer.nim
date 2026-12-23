@@ -1,5 +1,5 @@
 import competition
-import std/[deques, random, sequtils, sets]
+import std/[deques, monotimes, random, sequtils, sets, times]
 import std/math
 
 proc bruteGcd(a, b: int): int =
@@ -102,9 +102,36 @@ proc sources() =
   var total = 0
   doAssert gcdAll(a.mapIt((total += it; it))) == 2 and total == 10
 
+proc gcdAllCost() =
+  ## 累積値が大きいままの列で、要素ごとに `gcd` を呼ばない（契約は O(n + log max)）。
+  ## release ビルドの手元の計測で、要素ごとに呼ぶ場合の 1/16 ほど。
+  const g = 4294967291
+  var rng = initRand(3)
+  var values: seq[int]
+  for _ in 0 ..< 1_000_000: values.add g * rng.rand(1 .. 1 shl 30)
+  var (each, whole) = (high(int64), high(int64))
+  for _ in 0 ..< 5:
+    let start = getMonoTime()
+    var expected = 0
+    for x in values: expected = gcd(expected, x)
+    let middle = getMonoTime()
+    doAssert values.gcdAll == expected and expected mod g == 0
+    each = min(each, (middle - start).inMicroseconds)
+    whole = min(whole, (getMonoTime() - middle).inMicroseconds)
+  when defined(release): doAssert whole * 4 < each, $(whole, each)
+
+proc gcdAllLowest() =
+  for values in [@[low(int)], @[6, low(int)], @[low(int), 6], @[1, low(int)], @[0, low(int)]]:
+    doAssert raises(OverflowDefect, values.gcdAll), $values
+  doAssert [-12, 0, 18, -6].gcdAll == 6 and [0, 0, -5].gcdAll == 5 and [-9, 27, 0].gcdAll == 9
+  doAssert [high(uint64), high(uint64)].gcdAll == high(uint64) and [0'u8, 12, 200].gcdAll == 4'u8
+  doAssert [Natural(4), Natural(0), Natural(6)].gcdAll == 2 and [high(int), -high(int)].gcdAll == high(int)
+
 bytes[int8]()
 bytes[uint8]()
 allTypes()
 overStandard()
 sequences()
 sources()
+gcdAllCost()
+gcdAllLowest()
