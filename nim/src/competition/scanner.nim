@@ -1,4 +1,5 @@
 import std/parseutils
+import std/typetraits
 import competition/lambda
 
 type Scanner* = ref object
@@ -39,8 +40,9 @@ proc nextToken*(sc: Scanner): string =
   let start = sc.competitionAdvance
   sc.buf[start ..< sc.pos]
 
-proc parse*[T: SomeInteger](t: typedesc[T]; s: openArray[char]): T =
-  ## 10 進の整数を読む。先頭に `+`、符号付きの型では `-` も書ける。書式の誤りと範囲外は `ValueError`。
+proc competitionStrtof(s: cstring; rest: pointer): cfloat {.importc: "strtof", header: "<stdlib.h>".}
+
+proc competitionParseInteger[T](t: typedesc[T]; s: openArray[char]): T =
   let negative = T is SomeSignedInt and s.len > 0 and s[0] == '-'
   let limit = uint64(high(T)) + uint64(negative)
   let first = int(negative or s.len > 0 and s[0] == '+')
@@ -54,13 +56,27 @@ proc parse*[T: SomeInteger](t: typedesc[T]; s: openArray[char]): T =
   if r > limit: raise newException(ValueError, "範囲外の値")
   cast[T](if negative: 0'u64 - r else: r)
 
+proc parse*[T: SomeInteger](t: typedesc[T]; s: openArray[char]): T =
+  ## 10 進の整数を読む。先頭に `+`、符号付きの型では `-` も書ける。書式の誤りと範囲外は `ValueError`。
+  ## `Natural` などの範囲型は元の整数型として読み、範囲を確かめる。
+  when T is range:
+    let x = competitionParseInteger(rangeBase(T), s)
+    if x < rangeBase(T)(low(T)) or x > rangeBase(T)(high(T)): raise newException(ValueError, "範囲外の値")
+    T(x)
+  else: competitionParseInteger(T, s)
+
 proc parse*[T: SomeFloat](t: typedesc[T]; s: openArray[char]): T =
-  ## 浮動小数を読む。書式の誤りは `ValueError`。
+  ## 浮動小数を、`T` で表せる最も近い値として読む。書式の誤りは `ValueError`。浮動小数の範囲型は使えない。
+  when T is range: {.error: "浮動小数の範囲型は読めない".}
   var x: BiggestFloat
   let valid = s.len > 0 and '_' notin s and parseBiggestFloat(s, x) == s.len and
     (s[^1] in {'0' .. '9'} or s[^1] == '.' and s.len > 1 and s[^2] in {'0' .. '9'} or s[^1] in {'n', 'N', 'f', 'F'})
   if not valid: raise newException(ValueError, "浮動小数でない")
-  T(x)
+  when T is float32:
+    var token = newString(s.len)
+    for i, c in s: token[i] = c
+    competitionStrtof(token.cstring, nil)
+  else: T(x)
 
 proc parse*(t: typedesc[char]; s: openArray[char]): char =
   ## 1 バイトの文字を読む。長さが 1 でなければ `ValueError`。
@@ -77,9 +93,7 @@ proc parse*(t: typedesc[string]; s: openArray[char]): string =
   result = newString(s.len)
   for i, c in s: result[i] = c
 
-proc read*[T](sc: Scanner; t: typedesc[T]): T =
-  ## 次のトークンを `parse(T, s)` で変換する。独自の型では、`string` か `openArray[char]` を受け取り、失敗で `ValueError` を送出する `parse` を多重定義する。
-  ## 変換に失敗したら、トークンと型名を含むメッセージの `Defect`。
+proc competitionRead[T, R](sc: Scanner; t: typedesc[T]; r: typedesc[R]): R =
   mixin parse
   let start = sc.competitionAdvance
   template token: untyped = sc.buf.toOpenArray(start, sc.pos - 1)
@@ -89,6 +103,14 @@ proc read*[T](sc: Scanner; t: typedesc[T]): T =
   except ValueError as e:
     raise newException(AssertionDefect,
       "Scanner: \"" & sc.buf[start ..< sc.pos] & "\" を " & $T & " として読めない: " & e.msg)
+
+proc read*[T](sc: Scanner; t: typedesc[T]): T =
+  ## 次のトークンを `parse(T, s)` で変換する。独自の型では、`string` か `openArray[char]` を受け取り、失敗で `ValueError` を送出する `parse` を多重定義する。
+  ## 変換に失敗したら、トークンと型名を含むメッセージの `Defect`。
+  when T is range:
+    type R = rangeBase(T)
+    T(competitionRead(sc, T, R))
+  else: competitionRead(sc, T, T)
 
 proc competitionReadSeq[F](sc: Scanner; n: int; f: F): auto =
   doAssert n >= 0, "Scanner: 個数が負"
