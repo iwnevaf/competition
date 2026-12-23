@@ -146,6 +146,15 @@ template iterLends*(X: typedesc): bool =
   elif X is FlatIter: iterLends(X.J)
   else: false
 
+template competitionStays*(X: typedesc): bool =
+  ## 貸した要素の中身が、次に進めた後も元の列に残るか。
+  when supportsCopyMem(IterItem(X)): true
+  elif X is (ViewIter | TableIter | SetIter | DequeIter): true
+  elif X is (HoldIter | FilterIter | TakeWhileIter | SkipWhileIter | InspectIter | EnumerateIter | RevIter |
+      TakeIter | SkipIter | StepIter | PeekIter | CycleIter): competitionStays(X.I)
+  elif X is (ZipIter | ChainIter): competitionStays(X.A) and competitionStays(X.B)
+  else: false
+
 template iterEndless*(X: typedesc): bool =
   ## 終わらないことが型で分かるか。
   when X is (CountIter | RepeatIter | CallIter): true
@@ -207,6 +216,10 @@ template competitionPullBackTo(lend: bool; it, o: untyped): bool =
 
 proc competitionFill(i, e: uint64): int {.inline.} =
   if e - i >= uint64(high(int)): high(int) else: int(e - i) + 1
+
+proc competitionExact(n: int): int {.inline.} =
+  doAssert n < high(int), "長すぎる範囲は後ろから取り出せない"
+  n
 
 proc iterLen*[X: BuiltinIter](s: X): int {.inline.} =
   ## 残りの個数。`iterSized` のときだけ使える。
@@ -276,11 +289,32 @@ proc iterSkip*[X: Iter](s: var X; k: int): bool {.inline.} =
     s.i = 1
     s.e = 0
     result = uint64(k) - 1 == left
+  elif X is CountIter:
+    if k > 0:
+      when X.T is SomeUnsignedInt: s.i += cast[X.T](k)
+      else: s.i += X.T(k)
+    result = true
   elif X is RevIter: result = s.it.iterSkipBack(k)
   elif X is HoldIter: result = s.it.iterSkip(k)
   elif X is EnumerateIter:
     result = s.it.iterSkip(k)
     if k > 0: s.i += k
+  elif X is SkipIter:
+    let n = s.n
+    s.n = 0
+    result = s.it.iterSkip(n) and s.it.iterSkip(k)
+  elif X is TakeIter:
+    let m = min(k, s.n)
+    s.n -= m
+    result = s.it.iterSkip(m) and m == k
+  elif X is StepIter:
+    if k <= 0: return true
+    if not s.started:
+      s.started = true
+      if not s.it.iterSkip(1): return false
+      if k == 1: return true
+      return s.iterSkip(k - 1)
+    result = s.it.iterSkip(if k > high(int) div s.k: high(int) else: k * s.k)
   else:
     competitionSlot(o, X)
     for _ in 0 ..< k:
@@ -305,7 +339,17 @@ proc iterSkipBack*[X: BuiltinIter](s: var X; k: int): bool {.inline.} =
     s.e = 0
     result = uint64(k) - 1 == left
   elif X is RevIter: result = s.it.iterSkip(k)
-  elif X is HoldIter: result = s.it.iterSkipBack(k)
+  elif X is (HoldIter | EnumerateIter): result = s.it.iterSkipBack(k)
+  elif X is SkipIter:
+    let m = min(k, iterLen(s))
+    result = s.it.iterSkipBack(m) and m == k
+  elif X is TakeIter:
+    let n = iterLen(s)
+    let m = min(k, n)
+    if m > 0:
+      if not s.it.iterSkipBack(competitionExact(iterLen(s.it)) - n + m): return false
+      s.n = n - m
+    result = m == k
   else:
     competitionSlot(o, X)
     for _ in 0 ..< k:
@@ -347,7 +391,7 @@ proc hash*[T](s: ViewIter[T]): Hash =
   ## 要素の列のハッシュ値。
   mixin hash
   for i in 0 ..< s.n: result = result !& hash(s.p[i])
-  !$result
+  result = !$result
 
 proc `$`*[T](s: ViewIter[T]): string =
   ## 要素を `[a, b]` の形にする。
@@ -800,7 +844,7 @@ proc iterPull*[I, T](s: var TakeIter[I, T]; o: var T): bool {.inline.} =
 
 proc iterPullBack*[I, T](s: var TakeIter[I, T]; o: var T): bool {.inline.} =
   mixin iterPullBack
-  let extra = iterLen(s.it) - s.n
+  let extra = competitionExact(iterLen(s.it)) - s.n
   if s.n <= 0 or extra > 0 and not s.it.iterSkipBack(extra): return false
   result = s.it.iterPullBack(o)
   if result: s.n = iterLen(s.it)
@@ -982,7 +1026,7 @@ template iter*(a: string): untyped =
 
 template iter*[N, T](a: array[N, T]): untyped =
   ## 24 バイト以下なら値で持ち、それより大きければ `seq` と同じ。
-  when isSmall(array[N, T]): competitionArrayOf(a)
+  when competitionIsSmall(array[N, T]): competitionArrayOf(a)
   elif competitionIsStatic(a) or compiles(addr a): competitionViewOf(a)
   else: intoIter(a)
 
@@ -990,10 +1034,22 @@ template iter*[T](a: openArray[T]): untyped =
   ## 列を参照する。
   competitionViewOf(a)
 
-proc iter*[T: Ordinal](a: HSlice[T, T]): auto {.inline.} =
+template competitionBound(T: typedesc): typedesc =
+  when T is range: rangeBase(T)
+  else: T
+
+proc iter*[A, B: Ordinal](a: HSlice[A, B]): auto {.inline.} =
   ## 範囲の値を順に返す。始端が終端より大きければ空。
-  when T is (uint | uint64): RangeIter[T, uint64](i: uint64(a.a), e: uint64(a.b))
-  else: RangeIter[T, int](i: int(ord(a.a)), e: int(ord(a.b)))
+  ##
+  ## `Natural` などは元の型として扱う。両端の型は、`int` と `int64` の組み合わせだけ違ってよい（`int` になる）。
+  type
+    L = competitionBound(A)
+    R = competitionBound(B)
+  when L is R:
+    when L is (uint | uint64): RangeIter[L, uint64](i: uint64(a.a), e: uint64(a.b))
+    else: RangeIter[L, int](i: int(ord(a.a)), e: int(ord(a.b)))
+  elif L is (int | int64) and R is (int | int64): RangeIter[int, int](i: int(a.a), e: int(a.b))
+  else: {.error: "範囲の両端の型をそろえる".}
 
 template iter*[K, V](t: Table[K, V]): untyped =
   ## `(キー, 値)` を順不同で返す。
@@ -1009,7 +1065,7 @@ template iter*[T](a: Deque[T]): untyped =
 
 template iter*[T](a: Option[T]): untyped =
   ## 0 個か 1 個の要素を返す。24 バイト以下なら値で持つ。
-  when not isSmall(Option[T]) and compiles(addr a): competitionOptionOf(a)
+  when not competitionIsSmall(Option[T]) and compiles(addr a): competitionOptionOf(a)
   else: competitionOnceOf(a)
 
 proc intoIter*[X](x: sink X): auto {.inline.} =
@@ -1018,7 +1074,7 @@ proc intoIter*[X](x: sink X): auto {.inline.} =
   when X is Iter: x
   elif X is HSlice: iter(x)
   elif X is Option: competitionOnceOf(x)
-  elif X is array and (supportsCopyMem(X) and sizeof(X) <= 256 or isSmall(X)): competitionArrayOf(x)
+  elif X is array and (supportsCopyMem(X) and sizeof(X) <= 256 or competitionIsSmall(X)): competitionArrayOf(x)
   else:
     let owner = competitionHold(x)
     competitionHeld(owner, iter(owner[]))
@@ -1074,7 +1130,7 @@ proc competitionChunks*[E](a: ViewIter[E]; k: int): ChunksIter[E, ViewIter[E]] {
   ChunksIter[E, ViewIter[E]](a: a, k: k)
 
 template competitionSlices(a, k, make: untyped): untyped =
-  when isOpenArray(a) or competitionIsStatic(a) or compiles(addr a): make(competitionViewOf(a), k)
+  when competitionIsOpenArray(a) or competitionIsStatic(a) or compiles(addr a): make(competitionViewOf(a), k)
   else:
     block:
       let owner = competitionHold(a)
@@ -1183,9 +1239,9 @@ template scan*(it: Iter; init: typed; f: untyped): untyped =
     competitionScan(i, st, lam(f, var typeof(st), IterItem(typeof(i))))
 
 template competitionFlatBox(I: typedesc): typedesc =
-  when isSmall(IterItem(I)) and iterLends(I): tuple[]
-  elif iterLends(I): ref ByVal[IterItem(I)]
-  else: ref ByOwn[IterItem(I)]
+  when competitionIsSmall(IterItem(I)) and iterLends(I): tuple[]
+  elif iterLends(I): ref CompetitionByVal[IterItem(I)]
+  else: ref CompetitionByOwn[IterItem(I)]
 
 proc competitionFlat*[I, F](it: sink I; f: sink F): auto {.inline.} =
   ## `flatMap`・`flatten` の本体。
@@ -1215,6 +1271,7 @@ template zip*(a: Iter; b: untyped): untyped =
 
 proc competitionChain*[A, B](a: sink A; b: sink B): auto {.inline.} =
   ## `chain` の本体。
+  when IterItem(A) isnot IterItem(B): {.error: "chain は、要素の型が同じ列だけをつなげる".}
   ChainIter[A, B, IterItem(A)](a: a, b: b)
 
 template chain*(a: Iter; b: untyped): untyped =
@@ -1228,11 +1285,18 @@ proc rev*[I: Iter](it: sink I): auto {.inline.} =
   else: {.error: "rev は、後ろから取り出せるイテレータにだけ使える".}
 
 proc take*[I: Iter](it: sink I; n: int): auto {.inline.} =
-  ## 先頭の `n` 個までを返す。
+  ## 先頭の `n` 個までを返す。`n < 0` は `Defect`。
+  doAssert n >= 0, "take の個数は 0 以上"
+  when I is RangeIter:
+    if n > 0 and it.i <= it.e and cast[uint64](it.e) - cast[uint64](it.i) >= uint64(n):
+      var short = it
+      short.e = cast[typeof(it.e)](cast[uint64](it.i) + uint64(n) - 1)
+      return TakeIter[I, IterItem(I)](it: short, n: n)
   TakeIter[I, IterItem(I)](it: it, n: n)
 
 proc skip*[I: Iter](it: sink I; n: int): auto {.inline.} =
-  ## 先頭の `n` 個を飛ばす。
+  ## 先頭の `n` 個を飛ばす。範囲と列では `O(1)`。`n < 0` は `Defect`。
+  doAssert n >= 0, "skip の個数は 0 以上"
   SkipIter[I, IterItem(I)](it: it, n: n)
 
 proc stepBy*[I: Iter](it: sink I; k: int): auto {.inline.} =
@@ -1242,8 +1306,8 @@ proc stepBy*[I: Iter](it: sink I; k: int): auto {.inline.} =
 
 proc peekable*[I: Iter](it: sink I): auto {.inline.} =
   ## `peek` と `nextIf` を使えるようにする。
-  when iterLends(I): PeekIter[I, ByVal[IterItem(I)], IterItem(I)](it: it)
-  else: PeekIter[I, ByOwn[IterItem(I)], IterItem(I)](it: it)
+  when iterLends(I): PeekIter[I, CompetitionByVal[IterItem(I)], IterItem(I)](it: it)
+  else: PeekIter[I, CompetitionByOwn[IterItem(I)], IterItem(I)](it: it)
 
 proc cycle*[I: Iter](it: sink I): auto {.inline.} =
   ## 列を無限に繰り返す。空なら空。
@@ -1340,16 +1404,30 @@ proc count*[X: Iter](it: X): int {.inline.} =
   mixin iterEach
   for x in it.iterEach: inc result
 
+template competitionBest(name, X: untyped) =
+  when competitionStays(X):
+    var name {.cursor, noinit.}: IterItem(X)
+  else:
+    var name: IterItem(X)
+
+template competitionKeep(X, y, x: untyped) =
+  when competitionStays(X): y.competitionLend(x)
+  else: y = competitionGive(X, x)
+
+template competitionKept(X, y: untyped): untyped =
+  when competitionStays(X): y
+  else: move(y)
+
 template competitionPick(it, x, y, better: untyped): untyped =
   block:
     type X = typeof(it)
-    var y: IterItem(X)
+    competitionBest(y, X)
     var has = false
     competitionDrain(it, x):
       if not has or better:
-        y = competitionGive(X, x)
+        competitionKeep(X, y, x)
         has = true
-    if has: some(move(y)) else: none(IterItem(X))
+    if has: some(competitionKept(X, y)) else: none(IterItem(X))
 
 proc min*[X: Iter](it: X): Option[IterItem(X)] {.inline.} =
   ## 最小の要素。同値なら最初のもの。
@@ -1384,16 +1462,16 @@ template maxBy*(it: Iter; f: untyped): untyped =
 template competitionPickKey(it, f, k, best, better: untyped): untyped =
   block:
     type X = typeof(it)
-    var y: IterItem(X)
+    competitionBest(y, X)
     var best: typeof(f).U
     var has = false
     competitionDrain(it, x):
       var k = f.call(x)
       if not has or better:
-        y = competitionGive(X, x)
+        competitionKeep(X, y, x)
         best = move(k)
         has = true
-    if has: some(move(y)) else: none(IterItem(X))
+    if has: some(competitionKept(X, y)) else: none(IterItem(X))
 
 proc competitionMinByKey*[X, F](it: X; f: F): Option[IterItem(X)] {.inline.} =
   ## `minByKey` の本体。
@@ -1419,7 +1497,9 @@ proc competitionFold*[X, A, F](it: X; init: sink A; f: F): A {.inline.} =
   result = init
   for x in it.iterEach:
     when supportsCopyMem(A): result = f.call(result, x)
-    else: result = f.call(move(result), x)
+    else:
+      var next = f.call(move(result), x)
+      result = move(next)
 
 template fold*(it: Iter; init: typed; f: untyped): untyped =
   ## `init` から始めて `acc = f(acc, x)` を繰り返す。
@@ -1530,7 +1610,8 @@ proc last*[X: Iter](it: X): Option[IterItem(X)] {.inline.} =
   competitionPick(it, x, y, true)
 
 proc nth*[X: Iter](it: X; n: int): Option[IterItem(X)] {.inline.} =
-  ## 0 から数えて `n` 番目の要素。`it` は進まない。
+  ## 0 から数えて `n` 番目の要素。`it` は進まない。範囲と列では `O(1)`。`n < 0` は `Defect`。
+  doAssert n >= 0, "nth の番号は 0 以上"
   mixin next
   var c = it
   if c.iterSkip(n): result = next(c)

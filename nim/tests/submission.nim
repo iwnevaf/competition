@@ -1,5 +1,5 @@
 ## 提出例を単一ファイルに展開してコンパイルし、`tests/problems/` のサンプルで確かめる。
-import std/[os, osproc, sequtils, strutils]
+import std/[hashes, os, osproc, sequtils, strutils]
 
 const
   root = currentSourcePath().parentDir.parentDir
@@ -20,7 +20,7 @@ proc expand(answer: string): string =
       for l in (root / "src" / "competition" / m & ".nim").lines:
         if not l.strip.startsWith("##") and not l.isInternal: result.add l & "\n"
 
-let work = getTempDir() / "competition-nim-submission"
+let work = getTempDir() / "competition-nim-submission-" & $abs(hash(root))
 var names, commands: seq[string]
 for f in walkFiles(root / "examples" / "*.nim"):
   let name = f.splitFile.name

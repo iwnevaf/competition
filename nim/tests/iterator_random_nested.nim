@@ -87,7 +87,9 @@ proc nested(r: var Rand) =
       for y in 0 ..< x: want.add x * y + row.len + p.items[0][0] + name.len + i * k
   agree(g.iter.enumerate.flatMap((i, row) => row.iter.flatMap(x => (0 ..< x).iter.map(y =>
     (inc count; x * y + row.len + p.items[0][0] + name.len + i * k)))), want)
-  doAssert count == 0 or count >= want.len * 5
+  count = 0
+  doAssert g.iter.flatMap(row => row.iter.map(x => (inc count; x))).count == count
+  doAssert count == g.iter.map(row => row.len).sum
   want.setLen 0
   for row in g:
     for x in row: want.add x * row.len + row.len + k
@@ -120,7 +122,8 @@ proc extremes(r: var Rand) =
   doAssert tagged.iter.minByKey(t => t[0]) == lo and tagged.iter.maxByKey(t => t[0]) == hi
   doAssert tagged.iter.minBy((s, t) => cmp(s[0], t[0])) == lo
   doAssert tagged.iter.maxBy((s, t) => cmp(s[0], t[0])) == hi
-  doAssert tagged.iter.map(t => (t[0], $t[1])).minByKey(t => t[0]).isSome == lo.isSome
+  let text = if lo.isSome: some((lo.get[0], $lo.get[1])) else: none((int, string))
+  doAssert tagged.iter.map(t => (t[0], $t[1])).minByKey(t => t[0]) == text
 
 runRandom:
   sizedStage(r)

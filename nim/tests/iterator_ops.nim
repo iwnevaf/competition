@@ -1,5 +1,5 @@
 import competition
-import std/[algorithm, deques, math, sequtils, sets, strutils, tables]
+import std/[algorithm, deques, hashes, math, options, sequtils, sets, strutils, sugar, tables]
 
 template check(cond: untyped) = doAssert cond, astToStr(cond)
 
@@ -8,11 +8,20 @@ type
     n: int
   Bag = object
     data: seq[int]
+  Crate = object
+    data: seq[int]
+    tag: string
 
 proc next(it: var Countdown): Option[int] =
   if it.n > 0:
     result = some(it.n)
     dec it.n
+
+proc crateView(c: Crate): auto = c.data.iter
+
+template iter(c: Crate): untyped = iterFrom(c, crateView)
+
+proc crateOf(xs: varargs[int]): Crate = Crate(data: @xs, tag: "temporary")
 
 template iter(b: Bag): untyped = b.data.iter
 
@@ -74,6 +83,19 @@ proc sources() =
   let big = some((1, 2, 3, 4))
   check o.iter.collect == @["x"] and none(int).iter.count == 0 and some(5).iter.sum == 5
   check big.iter.collect == @[(1, 2, 3, 4)]
+  check [1, 2].toDeque.iter.rev.collect == @[2, 1] and some((1, 2, 3, 4)).iter.count == 1
+  check (0 ..< 3_000_000_000_000).iter.nth(5) == some(5)
+  proc spans(n: Natural; m: int64; p: Positive): seq[int] =
+    (0 ..< n).iter.chain(0 ..< m).chain(p .. p).chain(Natural(1) .. n).collect
+  check spans(2, 1, 4) == @[0, 1, 0, 4, 1, 2]
+  check (Natural(0) .. Natural(1)).iter.map(x => x - 1).collect == @[-1, 0]
+  check (0 .. high(int)).iter.take(5).rev.collect == @[4, 3, 2, 1, 0]
+  check (low(int) .. high(int)).iter.take(2).rev.collect == @[low(int) + 1, low(int)]
+  check countFrom(0).stepBy(high(int) div 4).take(4).last == some(high(int) div 4 * 3)
+  check countFrom(250'u8).stepBy(3).take(3).collect == @[250'u8, 253, 0]
+  for i in iter(0 ..< 3).rev:
+    check i == 2
+    break
   check countFrom(3).take(3).collect == @[3, 4, 5]
   check once("q").collect == @["q"] and once(4).rev.collect == @[4] and empty(string).count == 0
   check repeat("z").take(3).collect(string) == "zzz"
@@ -100,15 +122,32 @@ proc slices() =
   check make(1, 2, 3).windows(2).map(w => w.sum).collect == @[3, 5]
   check [1, 2, 3].windows(3).map(w => w.sum).collect == @[6]
   check "abcab".windows(2).filter(w => w == "ab").count == 2
-  for w in a.chunks(3):
-    check w[^1] == w[w.len - 1]
-    check $w == $w.collect.mapIt(it) or $w == ($w.collect)[1 .. ^1]
-    break
+  let w = a.chunks(3).first.get
+  check w[^1] == 3 and $w == "[1, 2, 3]" and w == @[1, 2, 3] and w != @[1, 2] and w == [1, 2, 3].windows(3).first.get
+  check @[1, 2, 1, 2].windows(2).collect(HashSet).len == 2 and hash(w) == hash(@[1, 2, 3].windows(3).first.get)
   check a.windows(2).map(w => w.collect).collect(HashSet).len == 4
   check a.windows(3).first.get.windows(2).count == 2
   doAssertRaises(AssertionDefect): discard a.windows(0).count
   doAssertRaises(AssertionDefect): discard a.chunks(0).count
   doAssertRaises(IndexDefect): discard a.windows(2).map(w => w[2]).count
+
+proc jumps() =
+  let huge = 0 ..< 4_000_000_000_000_000_000.int
+  let n = 4_000_000_000_000_000_000.int
+  let far = 3_000_000_000_000_000_000.int
+  check huge.iter.nth(far) == some(far) and huge.iter.rev.nth(far) == some(n - 1 - far)
+  check huge.iter.enumerate.rev.skip(far).first == some((n - 1 - far, n - 1 - far))
+  check huge.iter.enumerate.rev.nth(far) == some((n - 1 - far, n - 1 - far))
+  check huge.iter.enumerate.rev.stepBy(far).count == 2 and huge.iter.enumerate.stepBy(far).rev.count == 2
+  check huge.iter.enumerate.take(3).rev.collect == @[(2, 2), (1, 1), (0, 0)]
+  check huge.iter.skip(5).rev.nth(far) == some(n - 1 - far) and huge.iter.skip(5).skip(far).first == some(far + 5)
+  check huge.iter.take(far).skip(far - 1).collect == @[far - 1]
+  check huge.iter.take(far).rev.skip(far - 1).collect == @[0]
+  check huge.iter.stepBy(2).nth(far div 2) == some(far) and huge.iter.stepBy(2).skip(far).first.isNone
+  let a = @[1, 2, 3]
+  doAssertRaises(AssertionDefect): discard a.iter.take(-1).count
+  doAssertRaises(AssertionDefect): discard a.iter.skip(-1).count
+  doAssertRaises(AssertionDefect): discard a.iter.nth(-1)
 
 proc adapters() =
   let a = @[1, 2, 3, 4, 5, 6]
@@ -203,12 +242,26 @@ proc terminals() =
   a.iter.forEach(x => (s += x))
   a.iter.enumerate.forEach((i, x) => (if i > 0: s += x))
   check s == 9
+  let words = @["apple pie", "fig", "watermelon"].iter.map(x => x & "!").collect
+  check words.iter.reduce((x, y) => (if x.len >= y.len: x else: y)) == some("watermelon!")
+  check words.iter.reduce((x, y) => y) == some("watermelon!")
+  check words.iter.map(w => @[w]).reduce((x, y) => x & y) == some(words)
+  check words.iter.map(w => (let r = new string; r[] = w; r)).reduce((x, y) => y).get[] == "watermelon!"
+  check words.iter.fold("", (x, y) => (if x.len >= y.len: x else: y)) == "watermelon!"
+  check words.iter.tryFold("", (x, y) => some(if x.len >= y.len: x else: y)) == some("watermelon!")
+  proc unite(x: int): bool {.discardable.} =
+    s += x
+    true
+  a.iter.forEach(x => unite(x))
+  check s == 15
+  a.iter.forEach(x => (s -= x; x.unite))
+  check s == 15
   check a.iter.all(x => x > 0) and not a.iter.all(x => x > 1) and e.iter.all(x => false)
   check a.iter.any(x => x == 2) and not e.iter.any(x => true)
   check a.iter.find(x => x < 3) == some(1) and a.iter.find(x => x > 9).isNone
   check a.iter.enumerate.find((i, x) => i == x) == some((1, 1))
   check a.iter.enumerate.find((_, x) => x == 2) == some((2, 2))
-  check a.iter.find(x => (let y = x + s; y == 10)) == some(1)
+  check a.iter.find(x => (let y = x + s; y == 16)) == some(1)
   check a.iter.findMap(x => (if x < 3: some($x) else: none(string))) == some("1")
   check a.iter.position(x => x == 2) == some(2) and a.iter.position(x => x == 9).isNone
   check a.iter.last == some(2) and e.iter.last.isNone and a.iter.map(x => $x).last == some("2")
@@ -351,6 +404,25 @@ proc custom() =
   check it.max == some(4) and it.min == some(1) and it.sum == 10 and it.fold(0, max) == 4
   check it.nth(2) == some(2) and it.first == some(4) and it.iter.partition(x => x > 2) == (@[4, 3], @[2, 1])
   check not compiles(it.rev)
+  check it.takeWhile(x => x > 2).collect == @[4, 3] and it.skipWhile(x => x > 2).collect == @[2, 1]
+  check it.scan(0, (st, x) => (st += x; some(st))).collect == @[4, 7, 9, 10]
+  check it.mapWhile(x => (if x > 2: some($x) else: none(string))).collect == @["4", "3"]
+  check it.filterMap(x => (if x > 2: some($x) else: none(string))).last == some("3")
+  var seen = 0
+  check it.inspect(x => (seen += x)).count == 4 and seen == 10
+  it.forEach(x => (seen -= x))
+  check seen == 0 and it.product == 24
+  check it.tryFold(0, (acc, x) => some(acc + x)) == some(10) and it.reduce((x, y) => x - y) == some(-2)
+  check it.enumerate.unzip == (@[0, 1, 2, 3], @[4, 3, 2, 1]) and it.map(x => @[x]).flatten.count == 4
+  check it.minBy((x, y) => cmp(x, y)) == some(1) and it.maxBy((x, y) => cmp(x, y)) == some(4)
+  check it.minByKey(x => -x) == some(4) and it.maxByKey(x => -x) == some(1)
+  check it.all(x => x > 0) and it.any(x => x == 1) and it.find(x => x < 3) == some(2)
+  check it.findMap(x => (if x < 3: some($x) else: none(string))) == some("2") and it.position(x => x == 1) == some(3)
+  check it.skip(1).collect(HashSet) == [1, 2, 3].toHashSet and it.enumerate.collect(Table).len == 4
+  check it.collect(Deque).len == 4 and it.map(x => $x).collect(string) == "4321"
+  let c = Crate(data: @[1, 2, 3], tag: "a long enough object")
+  check c.iter.rev.collect == @[3, 2, 1] and crateOf(1, 2).iter.map(x => x + 1).sum == 5
+  check (0 ..< 3).iter.flatMap(x => crateOf(x, 1)).sum == 6 and c.iter.zip(crateOf(5, 6)).count == 2
   let b = bagOf(3, 4)
   check b.iter.rev.collect == @[4, 3] and bagOf(1, 2).iter.sum == 3
 
@@ -361,9 +433,11 @@ proc rejected() =
   check not compiles(a.iter.flatMap(x => a.iter).rev)
   check not compiles(a.iter.filter(x => x > 0).enumerate.rev)
   check not compiles(a.iter.map(x => x).next)
+  check not compiles(a.iter.chain(@["a"]).count)
 
 sources()
 slices()
+jumps()
 adapters()
 terminals()
 laziness()

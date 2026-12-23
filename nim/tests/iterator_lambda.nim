@@ -1,7 +1,7 @@
 import competition
 import iterator_module_a
 import iterator_module_b
-import std/[algorithm, math, options, sequtils, sets, strformat, strutils, sugar, tables]
+import std/[algorithm, deques, math, options, sequtils, sets, strformat, strutils, sugar, tables]
 
 template check(cond: untyped) = doAssert cond, astToStr(cond)
 
@@ -44,6 +44,25 @@ proc patterns() =
   check a.iter.map(x => x mod 2 == 0).collect == @[false, true, false]
   check a.iter.map(x => fmt"{x}-{a.len}").collect(string) == "1-32-33-3"
   check a.iter.map(x => &"{x:>3}").collect(string) == "  1  2  3"
+
+proc borrowed() =
+  let a = @[3, 1, 2, 5]
+  let k = 2
+  let words = @["ab", "c", "", "def"]
+  check a.iter.map(x => some(x * k).get).collect == @[6, 2, 4, 10]
+  check a.iter.map(x => a.iter.max.get).sum == 20
+  check a.iter.map(x => a.iter.find(y => y >= x).get).collect == @[3, 3, 3, 5]
+  check a.windows(2).map(w => w.max.get).collect == @[3, 2, 5]
+  check a.iter.enumerate.map((i, x) => some(x * i).get).collect == @[0, 1, 4, 15]
+  check a.iter.map(x => (let y = x * k; some(y).get)).collect == @[6, 2, 4, 10]
+  check a.iter.map(x => (block: some(x * k).get)).collect == @[6, 2, 4, 10]
+  check a.iter.map(x => (if x == 1: return 0; some(x * k).get)).collect == @[6, 0, 4, 10]
+  check a.iter.map(x => a.iter.map(y => y * x).collect[1]).collect == a
+  check a.iter.map(x => {x: x * k}.toTable[x]).collect == @[6, 2, 4, 10]
+  check words.iter.map(w => some(w & "!").get).collect == @["ab!", "c!", "!", "def!"]
+  check words.iter.filter(w => some(w.len > 0).get).count == 3
+  check a.iter.map(x => (let a = a[0] * x; a)).sum == 33
+  check a.iter.fold(0, (acc, x) => some(acc + x).get) == 11
 
 proc captures(n: int; b: var seq[int]; o: openArray[int]; w: var openArray[int]; big: Big): int =
   let small = 2
@@ -174,6 +193,13 @@ proc lifetimes() =
   proc pairShift(p: (int, int)): auto = (0 ..< 3).iter.map(x => x * p[0] + p[1])
   proc overArg(a: seq[int]; k: int): auto = a.iter.map(x => x + k + a.len)
   proc owned(n: int): auto = newSeqWith(n, n).iter.map(x => x + n)
+  proc ofString(s: string): auto = s.iter.map(c => ord(c) - ord('0') + s.len)
+  proc ofTemporaries(n: int): auto =
+    ($n).iter.map(c => ord(c) - ord('0')).chain({1: n}.toTable.iter.map((k, v) => v))
+      .chain([n, n].toHashSet.iter).chain([n, n, n, n].iter).chain(some((n, 0, 0, 0)).iter.map(t => t[0]))
+      .chain([n].toDeque.iter)
+  check ofString("12").sum == 7
+  check ofTemporaries(5).sum == 45
   proc ofRef(k: int): auto =
     let r = Node(v: k)
     (0 ..< 3).iter.map(x => x + r.v)
@@ -220,6 +246,7 @@ proc lifetimes() =
   bothWays @[@[@[1, 2]], @[@[3], @[4]]].iter.flatten.flatten, 10
 
 patterns()
+borrowed()
 block:
   var b = @[1, 2, 3]
   var w = [0, 0, 0]

@@ -2,7 +2,7 @@
 ##
 ## - 引数なし: `nim c` と `nim cpp` の release ビルド。
 ## - `asan`: ASan・UBSan 付きのデバッグビルド。
-import std/[os, osproc, strutils]
+import std/[hashes, os, osproc, strutils]
 
 const
   here = currentSourcePath().parentDir
@@ -11,7 +11,8 @@ const
   asan = "-d:useMalloc --passC:-fsanitize=address,undefined --passL:-fsanitize=address,undefined " &
     "--passC:-fno-sanitize-recover=undefined"
 
-let work = getTempDir() / "competition-nim-tests"
+if paramCount() > 1 or paramCount() == 1 and paramStr(1) != "asan": quit("使い方: run [asan]", 2)
+let work = getTempDir() / "competition-nim-tests-" & $abs(hash(here))
 let sanitize = paramCount() > 0 and paramStr(1) == "asan"
 var labels, commands: seq[string]
 for t in tests:

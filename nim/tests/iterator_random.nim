@@ -52,7 +52,9 @@ template stage(r: var Rand; it0, model0, body: untyped; it, model: untyped) =
     for i in countdown(model0.high, 0): model.add model0[i]
     body
   else:
-    let it = it0.inspect(x => (if x < 0: calls.add x)).filterMap(x => (if x > k: some(x - k) else: none(int)))
+    calls.setLen 0
+    doAssert it0.inspect(x => calls.add(x)).count == model0.len and calls == model0
+    let it = it0.map(x => some(x).get).filterMap(x => (if x > k: some(x - k) else: none(int)))
     var model: seq[int]
     for x in model0: (if x > k: model.add x - k)
     body
@@ -118,4 +120,3 @@ proc afterForward(r: var Rand) =
 runRandom:
   chains(r)
   afterForward(r)
-doAssert calls.len == 0

@@ -13,32 +13,32 @@ type
   Fn*[E, U; ID: static int] = object
     ## `lam` が作る関数。`E` は捕捉した値、`U` は返り値の型、`ID` は手続きの番号。
     env*: E
-  ByVal*[T] = object
+  CompetitionByVal*[T] = object
     ## 所有せずに持つ値。`seq` などは中身を元の変数と共有する。
     v* {.cursor.}: T
-  ByOwn*[T] = object
+  CompetitionByOwn*[T] = object
     ## 所有する小さな値（`ref`・クロージャ）。
     v*: T
-  ByBox*[T] = object
+  CompetitionByBox*[T] = object
     ## 所有する値。複製しても中身は共有する。
     r*: ref T
-  ByRef*[T] = object
+  CompetitionByRef*[T] = object
     ## 変数への参照。
     p*: ptr T
-  ByView*[T] = object
+  CompetitionByView*[T] = object
     ## `openArray` への参照。
     p*: ptr UncheckedArray[T]
     n*: int
 
-template isSmall*(T: typedesc): bool =
+template competitionIsSmall*(T: typedesc): bool =
   ## 参照ではなく値のまま受け渡す大きさか。
   sizeof(T) <= 24
 
-template isPlain*(T: typedesc): bool =
+template competitionIsPlain*(T: typedesc): bool =
   ## ヒープを使わない小さな型か。
   supportsCopyMem(T) and sizeof(T) <= 24
 
-template isOpenArray*(x: typed): bool =
+template competitionIsOpenArray*(x: typed): bool =
   ## `openArray` か（`seq`・`string`・`array` は除く）。
   x is openArray and x isnot (seq | string | array)
 
@@ -124,41 +124,41 @@ proc competitionHasRoutine(n: NimNode): bool =
   for c in n:
     if competitionHasRoutine(c): return true
 
-proc competitionView[T](a: openArray[T]): ByView[T] {.inline.} =
-  ByView[T](p: cast[ptr UncheckedArray[T]](if a.len > 0: a[0].unsafeAddr else: nil), n: a.len)
+proc competitionView[T](a: openArray[T]): CompetitionByView[T] {.inline.} =
+  CompetitionByView[T](p: cast[ptr UncheckedArray[T]](if a.len > 0: a[0].unsafeAddr else: nil), n: a.len)
 
 proc competitionClosure[T: proc](x: T): T {.inline.} = x
 
-proc competitionBox[T](x: T): ByBox[T] {.inline.} =
+proc competitionBox[T](x: T): CompetitionByBox[T] {.inline.} =
   new result.r
   result.r[] = x
 
 proc competitionValue[T](x: T): T {.inline.} = x
 
 template competitionCapVar*(x: typed): untyped =
-  when isOpenArray(x): competitionView(x)
-  else: ByRef[typeof(x)](p: addr x)
+  when competitionIsOpenArray(x): competitionView(x)
+  else: CompetitionByRef[typeof(x)](p: addr x)
 
 template competitionCapProc*(x: typed): untyped =
   block:
     type P = typeof(competitionClosure(x))
-    ByOwn[P](v: x)
+    CompetitionByOwn[P](v: x)
 
 template competitionCapLet*(x: typed): untyped =
-  when isOpenArray(x): competitionView(x)
+  when competitionIsOpenArray(x): competitionView(x)
   elif x is array:
-    when isSmall(typeof(x)): ByVal[typeof(x)](v: x)
-    else: ByRef[typeof(x)](p: addr x)
+    when competitionIsSmall(typeof(x)): CompetitionByVal[typeof(x)](v: x)
+    else: CompetitionByRef[typeof(x)](p: addr x)
   else:
     block:
       type P = typeof(competitionValue(x))
-      when P is (ref | proc): ByOwn[P](v: x)
-      elif isSmall(P): ByVal[P](v: x)
-      else: ByRef[P](p: addr x)
+      when P is (ref | proc): CompetitionByOwn[P](v: x)
+      elif competitionIsSmall(P): CompetitionByVal[P](v: x)
+      else: CompetitionByRef[P](p: addr x)
 
 template competitionCapInner*(x: typed): untyped =
-  when typeof(x) is (ref | proc): ByOwn[typeof(x)](v: x)
-  elif isPlain(typeof(x)): ByVal[typeof(x)](v: x)
+  when typeof(x) is (ref | proc): CompetitionByOwn[typeof(x)](v: x)
+  elif competitionIsPlain(typeof(x)): CompetitionByVal[typeof(x)](v: x)
   else: competitionBox(x)
 
 proc competitionBind(id, cap: NimNode; isProc, mutable: bool): NimNode =
@@ -170,18 +170,18 @@ proc competitionBind(id, cap: NimNode; isProc, mutable: bool): NimNode =
     return quote do:
       template `id`(): untyped {.used, dirty.} =
         mixin `cap`
-        when `cap` is ByRef: `cap`.p[]
+        when `cap` is CompetitionByRef: `cap`.p[]
         else: `cap`.v
       template `id`(`args`: varargs[untyped]): untyped {.used, dirty.} =
         mixin `cap`
-        when `cap` is ByRef: `cap`.p[](`args`)
+        when `cap` is CompetitionByRef: `cap`.p[](`args`)
         else: `cap`.v(`args`)
   result = quote do:
     template `id`: untyped {.used, dirty.} =
       mixin `cap`
-      when `cap` is ByRef: `cap`.p[]
-      elif `cap` is ByView: toOpenArray(`cap`.p, 0, `cap`.n - 1)
-      elif `cap` is ByBox: `cap`.r[]
+      when `cap` is CompetitionByRef: `cap`.p[]
+      elif `cap` is CompetitionByView: toOpenArray(`cap`.p, 0, `cap`.n - 1)
+      elif `cap` is CompetitionByBox: `cap`.r[]
       else: `cap`.v
 
 proc competitionDestructure(pat, src, outp: NimNode; probe, mutable: bool) =
@@ -198,7 +198,7 @@ proc competitionDestructure(pat, src, outp: NimNode; probe, mutable: bool) =
         if mutable: outp.add alias
         else:
           outp.add quote do:
-            when isPlain(typeof(`e`)): `decl`
+            when competitionIsPlain(typeof(`e`)): `decl`
             else: `alias`
 
 proc competitionReplaceSym(n: NimNode; syms, ids: seq[NimNode]; hit: var seq[bool]): NimNode =
@@ -230,11 +230,51 @@ proc competitionArgOf*[T](t: typedesc[T]): var T =
   var p: ptr T
   p[]
 
+proc competitionNoReturn(n: NimNode; found: var bool): NimNode =
+  if n.kind in RoutineNodes: return n
+  if n.kind == nnkInfix and n[0].eqIdent("=>"): return n
+  if n.kind == nnkReturnStmt:
+    found = true
+    let stop = newCall(bindSym"quit", newLit(0))
+    return if n[0].kind == nnkEmpty: stop
+      else: newStmtList(nnkDiscardStmt.newTree(competitionNoReturn(n[0], found)), stop)
+  result = n
+  for i in 0 ..< n.len: result[i] = competitionNoReturn(n[i], found)
+
+proc competitionReturnLast(n: NimNode): NimNode =
+  case n.kind
+  of nnkPar, nnkStmtListExpr, nnkStmtList:
+    if n.len == 0: return n
+    result = n
+    result[^1] = competitionReturnLast(n[^1])
+    if n.kind == nnkPar: result = result[0]
+  of nnkBlockStmt, nnkBlockExpr:
+    if n[0].kind != nnkEmpty: return nnkReturnStmt.newTree(n)
+    result = nnkBlockStmt.newTree(n[0], competitionReturnLast(n[1]))
+  else:
+    var found = false
+    discard competitionNoReturn(n.copyNimTree, found)
+    result = if found: n else: nnkReturnStmt.newTree(n)
+
+proc competitionDiscardLast(n: NimNode; names: seq[string]): NimNode =
+  result = n
+  case n.kind
+  of nnkPar, nnkStmtListExpr, nnkStmtList:
+    if n.len > 0: result[^1] = competitionDiscardLast(n[^1], names)
+    if n.kind == nnkPar and n.len == 1: result = result[0]
+  of nnkCall, nnkCommand, nnkDotExpr:
+    let f = if n.kind == nnkDotExpr: n else: n[0]
+    let callee = if f.kind == nnkDotExpr: f[1] else: f
+    for name in names:
+      if callee.eqIdent(name): return nnkDiscardStmt.newTree(n)
+  else: discard
+
 macro competitionRegister*(f: typed): untyped =
   result = newLit(competitionFns.len)
   competitionFns.add f
 
-macro competitionBuild*(isVoid: static bool; types, pats, body: untyped; probe: typed): untyped =
+macro competitionBuild*(voidFlag: static int; types, pats, body: untyped; probe: typed): untyped =
+  let isVoid = voidFlag == 1
   var inner, caps: seq[NimNode]
   competitionDefs(probe, inner)
   competitionUses(probe, inner, caps)
@@ -258,10 +298,15 @@ macro competitionBuild*(isVoid: static bool; types, pats, body: untyped; probe: 
       competitionCount.inc
       uniqs.add ident("competitionCap" & $competitionCount.value)
   var hit = newSeq[bool](caps.len)
+  var results: seq[string]
+  for i, c in caps:
+    if c.symKind in {nskProc, nskFunc} and c.getTypeImpl[0][0].kind != nnkEmpty and not c.getTypeImpl[0][0].eqIdent("void"):
+      results.add c.strVal
+      results.add uniqs[i].strVal & "Alias"
   var syms = caps
   var aliases: seq[NimNode]
   for u in uniqs: aliases.add ident(u.strVal & "Alias")
-  let body = competitionReplaceSym(body.copyNimTree, syms, aliases, hit)
+  var body = competitionReplaceSym(body.copyNimTree, syms, aliases, hit)
   for i, c in caps:
     let fld = ident("c" & $i)
     let cap = uniqs[i]
@@ -303,6 +348,7 @@ macro competitionBuild*(isVoid: static bool; types, pats, body: untyped; probe: 
     let arg = newCall(bindSym"competitionArgOf", base)
     probeCall.add arg
     closureCall.add arg
+  body = if isVoid: competitionDiscardLast(body, results) else: competitionReturnLast(body)
   let code = newStmtList(prelude, newBlockStmt(body))
   let def = newProc(fn, body = code)
   def[3] = params
@@ -316,7 +362,7 @@ macro competitionBuild*(isVoid: static bool; types, pats, body: untyped; probe: 
     let u = ret(closureCall)
     decl.add def
     decl.add quote do:
-      Fn[ByOwn[typeof(`fn`)], `u`, -1](env: ByOwn[typeof(`fn`)](v: `fn`))
+      Fn[CompetitionByOwn[typeof(`fn`)], `u`, -1](env: CompetitionByOwn[typeof(`fn`)](v: `fn`))
   else:
     params.insert 1, newIdentDefs(e, newCall(ident"typeof", env))
     def.pragma = nnkPragma.newTree(ident"nimcall", ident"inline")
@@ -351,17 +397,6 @@ proc competitionUnbind(n: NimNode; names: seq[string]): NimNode =
     return n
   result = n
   for i in 0 ..< n.len: result[i] = competitionUnbind(n[i], names)
-
-proc competitionNoReturn(n: NimNode; found: var bool): NimNode =
-  if n.kind in RoutineNodes: return n
-  if n.kind == nnkInfix and n[0].eqIdent("=>"): return n
-  if n.kind == nnkReturnStmt:
-    found = true
-    let stop = newCall(bindSym"quit", newLit(0))
-    return if n[0].kind == nnkEmpty: stop
-      else: newStmtList(nnkDiscardStmt.newTree(competitionNoReturn(n[0], found)), stop)
-  result = n
-  for i in 0 ..< n.len: result[i] = competitionNoReturn(n[i], found)
 
 proc competitionLam(isVoid: bool; f, types: NimNode): NimNode =
   var f = f
@@ -408,7 +443,8 @@ proc competitionLam(isVoid: bool; f, types: NimNode): NimNode =
     if pats[i].kind == nnkTupleConstr: competitionDestructure(pats[i], d, decl, true, mutable)
   var found = false
   decl.add competitionNoReturn(body.copyNimTree, found)
-  newCall(bindSym"competitionBuild", newLit(isVoid), types, pats, body, newBlockStmt(decl))
+  if isVoid: decl.add nnkDiscardStmt.newTree(newEmptyNode())
+  newCall(bindSym"competitionBuild", newLit(ord(isVoid)), types, pats, body, newBlockStmt(decl))
 
 macro lam*(f: untyped; types: varargs[untyped]): untyped =
   ## `x => 式`・手続き・クロージャの変数を `Fn` にする。`types` は引数の型で、変更する引数は `var T`、所有権ごと渡す引数は `sink T` と書く。

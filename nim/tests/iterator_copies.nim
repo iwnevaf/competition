@@ -13,6 +13,8 @@ proc `=dup`(b: C): C =
   result.id = b.id
   result.p = b.p
 proc mk(i: int): C = (result.id = i; new result.p)
+proc `<`(a, b: C): bool = a.id < b.id
+
 template cnt(expected: int; body: untyped) =
   copies = 0
   body
@@ -52,6 +54,14 @@ proc main =
   cnt 1: s += {1: mk(3)}.toTable.iter.map((k, v) => v.id).sum
   cnt 10: s += a.iter.collect.len
   cnt 0: (let c = mk(9); s += a.iter.map(x => x.id + c.id + a[0].id).sum)
+  cnt 1: s += a.iter.last.get.id
+  cnt 1: s += a.iter.max.get.id + 1
+  cnt 1: s += a.iter.min.get.id + 1
+  cnt 1: s += a.iter.maxBy((x, y) => cmp(x.id, y.id)).get.id
+  cnt 1: s += a.iter.filter(x => x.id > 2).enumerate.maxByKey((i, x) => x.id).get[1].id
+  cnt 1: s += a.iter.chain(a).last.get.id
+  cnt 1: s += g.iter.flatten.first.get.id + 1
+  cnt 0: s += (0..<10).iter.map(i => mk(i)).max.get.id
   doAssert s > 0
 main()
 echo "ok"
