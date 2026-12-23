@@ -1,10 +1,16 @@
 ## 提出例を単一ファイルに展開してコンパイルし、`tests/problems/` のサンプルで確かめる。
+## 名前（拡張子なし）を引数に書くと、その提出例だけを対象にする。
 import std/[hashes, os, osproc, sequtils, strutils]
 
 const
   root = currentSourcePath().parentDir.parentDir
-  modules = ["algebra", "lambda", "lazy_iterator"]
   flags = "-d:release --opt:speed --multimethods:on --warning[SmallLshouldNotBeUsed]:off --hints:off"
+
+let modules = block:
+  var found: seq[string]
+  for line in lines(root / "src" / "competition.nim"):
+    if line.startsWith("import competition/"): found.add line.split('/')[1]
+  found
 
 proc isInternal(line: string): bool =
   let words = line.splitWhitespace
@@ -24,6 +30,7 @@ let work = getTempDir() / "competition-nim-submission-" & $abs(hash(root))
 var names, commands: seq[string]
 for f in walkFiles(root / "examples" / "*.nim"):
   let name = f.splitFile.name
+  if paramCount() > 0 and name notin commandLineParams(): continue
   let code = f.expand
   doAssert "import competition" notin code and not code.splitLines.anyIt(it.strip.startsWith("##"))
   createDir(work / name)
@@ -32,8 +39,9 @@ for f in walkFiles(root / "examples" / "*.nim"):
   for backend in ["cpp", "c"]:
     commands.add "nim " & backend & " " & flags & " --nimcache:" & quoteShell(work / name / backend) &
       " -o:" & quoteShell(work / name / backend & ".out") & " " & quoteShell(work / name / name & ".nim")
-doAssert names.len > 0
-doAssert execProcesses(commands, {poStdErrToStdOut, poUsePath, poEvalCommand}) == 0, "提出形をコンパイルできない"
+doAssert names.len > 0, "対象がない"
+doAssert execProcesses(commands, {poStdErrToStdOut, poUsePath, poEvalCommand},
+  n = min(countProcessors(), 6)) == 0, "提出形をコンパイルできない"
 
 for name in names:
   var samples = 0

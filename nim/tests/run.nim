@@ -3,24 +3,35 @@
 ## - 引数なし: `nim c` と `nim cpp` の release ビルド。
 ## - `asan`: ASan・UBSan 付きのデバッグビルド。
 ## - `check`: ライブラリ・テスト・提出例の `nim check`。警告があれば失敗にする。
-import std/[hashes, os, osproc, strutils]
+##
+## テストは `iterator_*.nim` のうち下に挙げたものと、`test_*.nim` のすべて。
+## 続けて名前（拡張子なし）を書くと、そのファイルだけを対象にする。
+import std/[algorithm, hashes, os, osproc, sequtils, strutils]
 
 const
   here = currentSourcePath().parentDir
-  tests = ["iterator_ops", "iterator_copies", "iterator_lambda", "iterator_random", "iterator_random_nested"]
+  iteratorTests = ["iterator_ops", "iterator_copies", "iterator_lambda", "iterator_random", "iterator_random_nested"]
   release = "-d:release --opt:speed --multimethods:on"
   asan = "-d:useMalloc --passC:-fsanitize=address,undefined --passL:-fsanitize=address,undefined " &
     "--passC:-fno-sanitize-recover=undefined"
 
-if paramCount() > 1 or paramCount() == 1 and paramStr(1) notin ["asan", "check"]: quit("使い方: run [asan|check]", 2)
-let work = getTempDir() / "competition-nim-tests-" & $abs(hash(here))
-let mode = if paramCount() > 0: paramStr(1) else: ""
+var names = commandLineParams()
+let mode = if names.len > 0 and names[0] in ["asan", "check"]: names[0] else: ""
+if mode != "": names.delete(0)
 let sanitize = mode == "asan"
+let work = getTempDir() / "competition-nim-tests-" & $abs(hash(here))
+var tests = @iteratorTests
+for path in walkFiles(here / "test_*.nim"): tests.add path.splitFile.name
+tests.sort
+if names.len > 0 and mode != "check":
+  for name in names:
+    if name notin tests: quit("テストがない: " & name, 2)
+  tests.keepItIf(it in names)
 var labels, commands: seq[string]
 if mode == "check":
   for dir in ["src", "tests", "examples"]:
     for path in walkDirRec(here.parentDir / dir):
-      if path.endsWith(".nim"):
+      if path.endsWith(".nim") and (names.len == 0 or path.splitFile.name in names):
         labels.add path.relativePath(here.parentDir)
         commands.add "nim check --hints:off --path:" & quoteShell(here.parentDir / "src") &
           " --nimcache:" & quoteShell(work / "check" / $labels.len) & " " & quoteShell(path) &
@@ -36,6 +47,7 @@ else:
         "--nimcache:" & quoteShell(work / id / "cache"), "-o:" & quoteShell(work / id / "test"),
         quoteShell(here / t & ".nim")].join(" ")
 
+if commands.len == 0: quit("対象がない", 2)
 var failed: seq[string]
 proc report(i: int; p: Process) =
   let code = p.peekExitCode
@@ -43,5 +55,5 @@ proc report(i: int; p: Process) =
   if code != 0: failed.add labels[i]
 
 discard execProcesses(commands, {poStdErrToStdOut, poUsePath, poEvalCommand, poParentStreams},
-  n = min(countProcessors(), 4), afterRunEvent = report)
+  n = min(countProcessors(), 6), afterRunEvent = report)
 if failed.len > 0: quit("失敗: " & failed.join(", "))
