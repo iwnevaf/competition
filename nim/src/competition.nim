@@ -21,6 +21,11 @@ import competition/prefix_sums
 import competition/segment_tree
 import competition/fenwick_tree
 import competition/union_find
+import competition/graph
+import competition/breadth_first_search
+import competition/depth_first_search
+import competition/dijkstra
+import competition/grid
 export algebra
 export lambda
 export lazy_iterator
@@ -44,3 +49,8 @@ export prefix_sums
 export segment_tree
 export fenwick_tree
 export union_find
+export graph
+export breadth_first_search
+export depth_first_search
+export dijkstra
+export grid
