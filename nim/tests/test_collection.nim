@@ -165,6 +165,19 @@ proc mixedCounts(seed: int) =
     let rebuilt = pairs.iter.flatMap((k, c) => repeat(k).take(c)).countTable
     doAssert counts == rebuilt and counts.hash == rebuilt.hash, note
 
+proc everySlot() =
+  ## 内部の配列のどの位置にあるキーも扱える。Nim 2.2.4 の `withValue` は、変更しない `Table` の先頭の位置を見落とす。
+  var t: Table[int, int]
+  for i in 0 ..< 1000: t.set(i, i + 1)
+  let fixed = t
+  for i in 0 ..< 1000:
+    doAssert fixed.lookup(i) == some(i + 1) and t.lookup(i) == some(i + 1), $i
+    t.addAt(i, 1)
+    doAssert t.chminAt(i, i) and t.chmaxAt(i, i + 9) and not t.insertIfAbsent(i, 0), $i
+    doAssert t.lookup(i) == some(i + 9) and t.erase(i) == some(i + 9) and t.lookup(i).isNone, $i
+  let s = (0 ..< 1000).iter.collect(HashSet)
+  for i in 0 ..< 1000: doAssert s.lookup(i) == some(true), $i
+
 proc registration() =
   proc cycle[C, T](t: typedesc[C]; absent, value: T; registers, ordered: bool) =
     var a: C
@@ -353,6 +366,7 @@ for seed in 1 .. 10:
   doAssert b[0] == 0 and b[9] == 0
   assignments(seed)
   mixedCounts(seed)
+everySlot()
 registration()
 rows()
 bounds()

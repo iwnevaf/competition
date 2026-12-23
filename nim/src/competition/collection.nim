@@ -32,7 +32,7 @@ proc lookup*[T](a: openArray[T]; i: int): Option[T] {.inline.} =
 proc lookup*[K, V](t: Table[K, V]; key: K): Option[V] {.inline.} =
   ## `key` の値の複製。なければ `none`。期待 `O(1)`。
   mixin hash, `==`
-  t.withValue(key, p): result = some(p)
+  if t.hasKey(key): result = some(t[key])
 
 proc lookup*[K](s: HashSet[K]; key: K): Option[bool] {.inline.} =
   ## 含まれるなら `some(true)`、なければ `none`。期待 `O(1)`。
