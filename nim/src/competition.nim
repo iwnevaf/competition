@@ -6,6 +6,7 @@ import competition/binary_power
 import competition/integer
 import competition/chmin_chmax
 import competition/binary_search
+import competition/sorted_table
 import competition/scanner
 import competition/yes_no
 import competition/index_or_minus_one
@@ -17,6 +18,7 @@ export binary_power
 export integer
 export chmin_chmax
 export binary_search
+export sorted_table
 export scanner
 export yes_no
 export index_or_minus_one
