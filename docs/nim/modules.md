@@ -1,6 +1,6 @@
 # モジュールの対応
 
-> 未実装。段階 3（#150）で実装する。
+> 未実装。段階 3（#150）で実装する。例外は、[遅延イテレータ](iterator.md)が使う `zero(T)`・`one(T)`（組み込みの数値型）で、[`algebra.nim`](../../nim/src/competition/algebra.nim) に実装した。
 
 共通の変更（`usize` → `int`、拡張トレイトの廃止、構築の名前など）は[規約](conventions.md)に従う。契約・計算量・同値な答えの選び方は、リンク先の Rust 版の文書に従う。
 
@@ -104,17 +104,18 @@ Rust 版が標準の `BTreeMap`・`BTreeSet` に頼っている箇所のため�
 
 ```nim
 proc initSortedTable[K, V](): SortedTable[K, V]
-proc iter[K, V](t: SortedTable[K, V]): auto        # (キー, 値) を昇順に。rev も使える
-proc range[K, V](t: SortedTable[K, V], l, r: K): auto       # l 以上 r 未満
-proc rangeFrom[K, V](t: SortedTable[K, V], l: K): auto      # l 以上
-proc rangeUntil[K, V](t: SortedTable[K, V], r: K): auto     # r 未満
-proc rangeThrough[K, V](t: SortedTable[K, V], r: K): auto   # r 以下
+template iter[K, V](t: SortedTable[K, V]): untyped        # (キー, 値) を昇順に。rev も使える
+template range[K, V](t: SortedTable[K, V], l, r: K): untyped       # l 以上 r 未満
+template rangeFrom[K, V](t: SortedTable[K, V], l: K): untyped      # l 以上
+template rangeUntil[K, V](t: SortedTable[K, V], r: K): untyped     # r 未満
+template rangeThrough[K, V](t: SortedTable[K, V], r: K): untyped   # r 以下
 proc first[K, V](t: SortedTable[K, V]): Option[(K, V)]
 proc last[K, V](t: SortedTable[K, V]): Option[(K, V)]
 proc popFirst[K, V](t: var SortedTable[K, V]): Option[(K, V)]
 proc popLast[K, V](t: var SortedTable[K, V]): Option[(K, V)]
 ```
 
+- 遅延イテレータを返すもの（ここの `iter`・`range` 系と、`entries`・`edges`・`neighbors`・`rows` など）はテンプレートにし、`iterFrom` を使う。`proc` にすると、一時的な値から作ったときに参照先が先に消える。
 - `SortedSet[K]` も同じ手続きを持ち、要素は `K` になる。どちらも、上の共通操作のうち Map・Set のものと、値としての `==` を持つ。
 - イテレータの `collect(SortedTable)`・`collect(SortedSet)` でも作れる。
 - `range` は `l ..< r` ではなく値 2 つで受ける。Nim の `..<` は、組・文字列・浮動小数のように前の値がない型では使えないためである。`l > r` は `Defect` とする。
