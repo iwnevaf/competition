@@ -160,6 +160,17 @@ proc powers[P: static int](F: typedesc[Fp[P]]) =
     check table.pow(e) == binaryPowMul(base, e), ctx(e)
     if base != zero(F): check binaryPowMul(base, P - 1) == one(F), ctx(P - 1)
 
+proc additiveGroup[P: static int](F: typedesc[Fp[P]]) =
+  let m = Additive[F]()
+  static: doAssert isCommutative(Additive[F]) and m is Group
+  for x in [0, 1, 2, P div 2, P - 2, P - 1]:
+    let a = F.init(x)
+    check identity(m) == zero(F) and m.op(a, identity(m)) == a and m.op(identity(m), a) == a, (P, x)
+    check m.op(a, m.inv(a)) == zero(F) and m.op(m.inv(a), a) == zero(F), (P, x)
+    let p = Multiplicative[F]()
+    check p.op(a, identity(p)) == a, (P, x)
+    if a != zero(F): check p.op(a, a.inv) == identity(p), (P, x)
+
 proc parsing() =
   type M = Fp[998244353]
   for (s, v) in {"0": 0, "998244352": 998244352, "998244353": 0, "-1": 998244352, "+5": 5, "-998244353": 0,
@@ -235,6 +246,8 @@ extremes(Fp[2])
 large random
 large sumAndProduct
 sumAndProduct(Fp[2])
+large additiveGroup
+additiveGroup(Fp[2])
 large powers
 powers(Fp[2])
 powers(Fp[13])
