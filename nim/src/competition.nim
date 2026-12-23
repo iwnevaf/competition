@@ -11,6 +11,7 @@ import competition/yes_no
 import competition/index_or_minus_one
 import competition/prime_field
 import competition/prime_sieve
+import competition/trial_division
 export algebra
 export lambda
 export lazy_iterator
@@ -24,3 +25,4 @@ export yes_no
 export index_or_minus_one
 export prime_field
 export prime_sieve
+export trial_division
