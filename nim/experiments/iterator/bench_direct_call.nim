@@ -44,15 +44,3 @@ proc main =
   bench "flatMap 1e7x5 lazy": (0..<10_000_000).iter.flatMap(i => (0..<5).iter.map(j => i xor j)).sum
 main()
 
-proc v(a: var seq[int]) =
-  echo (0..<a.len).iter.map(i => a[i] * 2).sum
-  var cnt = 0
-  echo (0..<a.len).iter.map(i => (inc cnt; a[i] += 1; a[i])).sum, " ", cnt
-  let p = @[(1, 2), (3, 4)]
-  echo p.iter.map((x, y) => x * y).sum
-  let ss = @["ab", "c"]
-  echo (0..<2).iter.map(i => ss[i].len).sum
-var g = @[1, 2, 3]
-v(g)
-let kk = 10
-echo (0..<3).iter.map(i => g[i] * kk).sum
