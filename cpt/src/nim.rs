@@ -30,10 +30,14 @@ impl Output {
     }
 
     fn command(&self, release: bool) -> Command {
-        let path = |option: &str, path: PathBuf| {
-            let mut argument = std::ffi::OsString::from(option);
-            argument.push(path);
-            argument
+        // Nim はオプションのパスにある `$` を変数とみなす。
+        let path = |option: &str, path: PathBuf| match path.to_str() {
+            Some(path) => format!("{option}{}", path.replace('$', "$$")).into(),
+            None => {
+                let mut argument = std::ffi::OsString::from(option);
+                argument.push(path);
+                argument
+            }
         };
         let mut command = Command::new("nim");
         command
@@ -63,6 +67,7 @@ pub(crate) fn build(solution: &Path, work: &Path, release: bool) -> Result<PathB
     let status = output
         .command(release)
         .arg(solution)
+        .current_dir(solution.parent().unwrap_or(Path::new(".")))
         .stdin(Stdio::null())
         .stdout(std::io::stderr())
         .status()
@@ -140,9 +145,16 @@ pub(crate) fn bundle(
     fs::write(&submit, source.text()).map_err(io)?;
     // 標準入力から渡すと、解答の隣にファイルを作らずに、作業ディレクトリの nim.cfg が使われる。
     let dir = file.parent().unwrap_or(Path::new("."));
+    let cache = output.dir.join("nimcache");
+    // 前回の記録を読まないように、先に消す。
+    let record = cache.join("solution.json");
+    if record.exists() {
+        fs::remove_file(&record).map_err(|err| format!("{}: {err}", record.display()))?;
+    }
     let result = output
         .command(true)
-        .args(["-d:nimBetterRun", "-"])
+        // エラーの場所を直せるように、設定によらず `stdinfile.nim` の前にパスを付けさせない。
+        .args(["--listFullPaths:off", "-d:nimBetterRun", "-"])
         .current_dir(dir)
         .stdin(File::open(&submit).map_err(io)?)
         .output()
@@ -154,11 +166,10 @@ pub(crate) fn bundle(
             source.locate(&String::from_utf8_lossy(&message))
         ));
     }
-    let cache = output.dir.join("nimcache");
-    let record = cache.join("solution.json");
-    let record =
-        fs::read_to_string(&record).map_err(|err| format!("{}: {err}", record.display()))?;
-    if let Some(path) = local_dependency(&dependencies(&record, dir), &cache) {
+    let text = fs::read_to_string(&record).map_err(|err| format!("{}: {err}", record.display()))?;
+    let unknown = || format!("{}: 依存の記録を読み取れない", record.display());
+    let files = dependencies(&text, dir).ok_or_else(unknown)?;
+    if let Some(path) = local_dependency(&files, &cache).ok_or_else(unknown)? {
         return Err(format!(
             "提出先にないファイルを使っている: {}",
             path.display()
@@ -177,40 +188,55 @@ pub(crate) fn bundle(
 ///
 /// `depfiles` には Nim のソース・設定と `staticRead` で読んだファイルが、`compile` には C のソースが並ぶ。
 /// どちらも、パスとハッシュ・コマンドの組である。相対パスは `dir` から解決する。
-fn dependencies(record: &str, dir: &Path) -> Vec<PathBuf> {
-    let mut section = "";
-    record
-        .lines()
-        .map(str::trim)
-        .filter_map(|line| {
-            if line.ends_with(": [") {
-                section = line;
+/// 記録の形が想定と違えば `None` を返す。
+fn dependencies(record: &str, dir: &Path) -> Option<Vec<PathBuf>> {
+    let mut paths = Vec::new();
+    let mut sections = 0;
+    // 対象の配列の中にいる間の、`[` の深さ。
+    let mut depth = 0;
+    for line in record.lines().map(str::trim) {
+        if depth == 0 {
+            let name = line.strip_suffix(": [");
+            if name.is_some_and(|name| ["\"depfiles\"", "\"compile\""].contains(&name)) {
+                sections += 1;
+                depth = 1;
+            } else if ["\"depfiles\"", "\"compile\""]
+                .iter()
+                .any(|name| line.starts_with(name))
+            {
+                // 空の配列は 1 行で書かれる。
+                line.trim_end_matches(',').ends_with(": []").then_some(())?;
+                sections += 1;
             }
-            let listed = section.starts_with("\"depfiles\"") || section.starts_with("\"compile\"");
+        } else if line == "[" {
+            depth += 1;
+        } else if line == "]" || line == "]," {
+            depth -= 1;
+        } else if let Some(path) = line.strip_suffix(',') {
             // 組の 1 つ目だけが `,` で終わる。
-            let path = line.strip_prefix('"')?.strip_suffix(',')?;
-            listed.then(|| decode_json(path)).flatten()
-        })
-        .map(|path| dir.join(path))
-        .collect()
+            paths.push(dir.join(decode_json(path.strip_prefix('"')?)?));
+        }
+    }
+    (sections == 2 && depth == 0).then_some(paths)
 }
 
 /// 提出先にないファイルを返す。
 ///
 /// Nim 本体・nimble のパッケージ・設定ファイル・`cache` に生成されたもののほかは、すべて提出先にないとみなす。
-fn local_dependency(files: &[PathBuf], cache: &Path) -> Option<PathBuf> {
+/// Nim 本体の場所が分からなければ、外側の `None` を返す。
+fn local_dependency(files: &[PathBuf], cache: &Path) -> Option<Option<PathBuf>> {
     let real = |path: &Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
     let cache = real(cache);
     let files: Vec<PathBuf> = files.iter().map(|path| real(path)).collect();
-    // `system.nim` は必ず最初に読まれる。配布物では `lib/` の隣にもソースがある。
-    let nim = files
+    // `system.nim` は必ず最初に読まれる。配布物では `lib/` の隣の `compiler/` と `dist/` にもソースがある。
+    let lib = files
         .iter()
-        .find(|path| path.ends_with("system.nim"))
-        .and_then(|path| path.parent())
-        .map(|lib| match lib.parent() {
-            Some(root) if lib.ends_with("lib") => root,
-            _ => lib,
-        });
+        .find(|path| path.ends_with("system.nim"))?
+        .parent()?;
+    let mut nim = vec![lib.to_owned()];
+    if lib.ends_with("lib") {
+        nim.extend(["compiler", "dist"].map(|dir| lib.with_file_name(dir)));
+    }
     let is_package = |path: &Path| {
         let parts: Vec<_> = path.iter().collect();
         parts.windows(2).any(|pair| {
@@ -220,16 +246,17 @@ fn local_dependency(files: &[PathBuf], cache: &Path) -> Option<PathBuf> {
                 && ["pkgs", "pkgs2"].iter().any(|dir| pair[1] == *dir)
         })
     };
-    files
+    let missing = files
         .iter()
         .find(|path| {
             !(path.ends_with("nim.cfg")
                 || path.ends_with("config.nims")
                 || path.starts_with(&cache)
-                || nim.is_some_and(|nim| path.starts_with(nim))
+                || nim.iter().any(|dir| path.starts_with(dir))
                 || is_package(path))
         })
-        .cloned()
+        .cloned();
+    Some(missing)
 }
 
 /// `root/nim/src/competition.nim` の `import` の順に、モジュールを 1 つに連結する。
@@ -321,27 +348,17 @@ fn competition_import(source: &str) -> Option<&str> {
     let code = code_only(source);
     let code: Vec<&str> = code.lines().collect();
     let indent = |line: &str| line.len() - line.trim_start().len();
-    source.lines().enumerate().find_map(|(index, original)| {
-        let line = code[index];
-        let start = line.split_inclusive([';', ':']).find_map(|part| {
-            let offset = part.as_ptr() as usize - line.as_ptr() as usize;
+    let refers = |statement: &str| {
+        // `:` の後に続く文も調べる（`when true: import …`）。
+        let start = statement.split_inclusive(':').find_map(|part| {
+            let offset = part.as_ptr() as usize - statement.as_ptr() as usize;
             let keyword = part.split_whitespace().next()?;
             ["import", "from", "include"]
                 .contains(&keyword)
                 .then_some(offset)
-        })?;
-        // 字下げの深い行と、`,` に続く行は、同じ文の続き。
-        let mut statement = line[start..].trim().to_owned();
-        for next in code[index + 1..]
-            .iter()
-            .filter(|next| !next.trim().is_empty())
-        {
-            if indent(next) <= indent(line) && !statement.ends_with(',') {
-                break;
-            }
-            statement.push(' ');
-            statement.push_str(next.trim());
-        }
+        });
+        let Some(start) = start else { return false };
+        let statement = statement[start..].trim();
         let modules = if statement.starts_with("from") {
             statement.split(" import").next().unwrap_or("")
         } else {
@@ -350,6 +367,28 @@ fn competition_import(source: &str) -> Option<&str> {
         modules
             .split(|c: char| !c.is_alphanumeric() && c != '_')
             .any(|word| word == "competition")
+    };
+    source.lines().enumerate().find_map(|(index, original)| {
+        let line = code[index];
+        let (complete, last) = line.rsplit_once(';').unwrap_or(("", line));
+        // 字下げの深い行と、`,` に続く行は、行末の文の続き。
+        let mut statement = last.trim_end().to_owned();
+        for next in code[index + 1..]
+            .iter()
+            .filter(|next| !next.trim().is_empty())
+        {
+            if statement.contains(';') || indent(next) <= indent(line) && !statement.ends_with(',')
+            {
+                break;
+            }
+            statement.push(' ');
+            statement.push_str(next.trim());
+        }
+        let last = statement.split(';').next().unwrap_or("");
+        complete
+            .split(';')
+            .chain([last])
+            .any(refers)
             .then_some(original)
     })
 }

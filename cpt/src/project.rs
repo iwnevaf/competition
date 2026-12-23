@@ -20,13 +20,13 @@ pub fn validate_name(name: &str) -> Result<(), String> {
 /// Nim の解答の問題名として使えるかを確かめる。
 ///
 /// ファイル名がモジュール名になるので、英字で始まり、英数字と `_` だけからなり、`_` が連続しない名前に限る。
-/// `competition` はライブラリと重なるので使えない。
+/// `competition` はライブラリと重なるので使えない。大文字小文字を区別しないファイルシステムもあるので、`Competition` なども除く。
 pub fn validate_nim_name(name: &str) -> Result<(), String> {
     validate_name(name)?;
     let valid = name.starts_with(|c: char| c.is_ascii_alphabetic())
         && !name.contains('-')
         && !name.contains("__")
-        && name != "competition";
+        && !name.eq_ignore_ascii_case("competition");
     if valid {
         Ok(())
     } else {
@@ -219,6 +219,7 @@ pub fn apply_template(
 /// 雛形の `nim.cfg` に、`library` の場所を書き入れる。
 ///
 /// 雛形は、隣の `competition` を相対パスで指す。そこにライブラリがなければ絶対パスに直す。
+/// `nim.cfg` では `$` が変数を表すので、`$$` と書く。
 fn nim_config(text: &str, contest: &Path, library: &Path) -> String {
     let real = |path: &Path| {
         fs::canonicalize(path)
@@ -232,7 +233,10 @@ fn nim_config(text: &str, contest: &Path, library: &Path) -> String {
     let path = library.display().to_string();
     text.replace(
         "$config/../../competition",
-        &path.replace('\\', "\\\\").replace('"', "\\\""),
+        &path
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('$', "$$"),
     )
 }
 

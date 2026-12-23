@@ -16,7 +16,7 @@ fn validates_names() {
 
 #[test]
 fn validates_nim_names() {
-    for name in ["a", "A1", "ex_2", "a_", "type"] {
+    for name in ["a", "A1", "ex_2", "a_", "type", "competition2"] {
         assert!(validate_nim_name(name).is_ok(), "{name}");
     }
     for name in [
@@ -29,6 +29,8 @@ fn validates_nim_names() {
         "a.nim",
         "あ",
         "competition",
+        "Competition",
+        "COMPETITION",
     ] {
         assert!(validate_nim_name(name).is_err(), "{name}");
     }
@@ -87,6 +89,10 @@ fn writes_library_path_in_nim_config() {
             format!("path = \"{library}/nim/src\"\n")
         );
     }
+    assert_eq!(
+        config("/nowhere/contest", "/nowhere/$a \"b\""),
+        "path = \"/nowhere/$$a \\\"b\\\"/nim/src\"\n"
+    );
 }
 
 #[test]

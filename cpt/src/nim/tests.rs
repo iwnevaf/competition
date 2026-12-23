@@ -82,6 +82,13 @@ fn rejects_other_forms_of_import() {
         "let c = '\\''\nimport competition, x",
         "let s = r\"\\\"\nimport competition, x",
         "include competition",
+        "from std/strutils import split; import competition",
+        "import std/strutils except split; import competition",
+        "import std/strutils; from competition import gcd",
+        "import std/os; import std/strutils,\n  competition",
+        "import std/os,\n  std/strutils; import competition",
+        "import std/strutils,\n  competition; let x = 1",
+        "when true: echo 1; import competition",
         "import competition\nimport competition",
         "import competition\nfrom competition import gcd",
     ] {
@@ -96,6 +103,10 @@ fn accepts_unrelated_text() {
         "import std/strutils # competition",
         "echo \"import competition, x\"",
         "import competition_utils",
+        "import std/strutils; let competition = 1",
+        "import std/strutils; echo 1\nlet competition = 1",
+        "import std/os,\n  std/strutils; let competition = 1",
+        "from std/strutils import split; let competition = 1",
         "from std/strutils import competition",
         "let x = 1'u8\nlet y = \"#[\"\necho y",
     ] {
@@ -160,25 +171,51 @@ fn reads_dependencies_from_build_record() {
   ],
   "nimexe": "00"
 }"#;
-    assert_eq!(
-        dependencies(record, Path::new("/c/nim")),
-        [
-            Path::new("/c/nim/./../c.c"),
-            Path::new("/x/nimcache/@ma.nim.cpp"),
-            Path::new("/c/nim/a \"b\".nim")
-        ]
+    let read = |record: &str| dependencies(record, Path::new("/c/nim"));
+    let expected = [
+        "/c/nim/./../c.c",
+        "/x/nimcache/@ma.nim.cpp",
+        "/c/nim/a \"b\".nim",
+    ]
+    .map(PathBuf::from);
+    assert_eq!(read(record).unwrap(), expected);
+    // 対象の配列の後に、`,` で終わる文字列の行があっても混ざらない。
+    let reordered = record.replace(
+        "\"link\": [\n    \"/x/a.o\",",
+        "\"nimexe\":\n  \"00\",\n  \"link\": [\n    \"/x/a.o\",",
     );
+    assert_ne!(reordered, record);
+    assert_eq!(read(&reordered).unwrap(), expected);
+    let empty = "{\n  \"compile\": [],\n  \"depfiles\": []\n}";
+    assert_eq!(read(empty), Some(vec![]));
+    // 形が想定と違えば、依存なしとはみなさない。
+    for broken in [
+        "",
+        "{}",
+        "{\n  \"compile\": []\n}",
+        &record.replace("\"depfiles\"", "\"files\""),
+        &record.replace("\"./../c.c\"", "\"\\uZZZZ\""),
+        &record.replace("\"./../c.c\"", "1"),
+        &record.replace("  ],\n  \"nimexe\": \"00\"\n}", ""),
+        record.split("  ],\n  \"nimexe\"").next().unwrap(),
+    ] {
+        assert_eq!(read(broken), None, "{broken}");
+    }
 }
 
 #[test]
 fn finds_files_missing_in_judge() {
     let find = |system: &str, file: &str| {
         let files = [system, file].map(PathBuf::from);
-        local_dependency(&files, Path::new("/x/nimcache")).is_some()
+        local_dependency(&files, Path::new("/x/nimcache"))
+            .unwrap()
+            .is_some()
     };
     for (file, missing) in [
         ("/opt/nim/lib/std/x.nim", false),
         ("/opt/nim/compiler/ast.nim", false),
+        ("/opt/nim/dist/checksums/src/checksums/md5.nim", false),
+        ("/opt/nim/helper.nim", true),
         ("/x/nimcache/@ma.nim.cpp", false),
         ("/c/.nimble/pkgs2/x/x.nim", false),
         ("/opt/nimble/pkgs/x/x.nim", false),
@@ -195,4 +232,10 @@ fn finds_files_missing_in_judge() {
     // `lib/` のない配置。
     assert!(!find("/usr/lib/nim/system.nim", "/usr/lib/nim/std/x.nim"));
     assert!(find("/usr/lib/nim/system.nim", "/usr/lib/x.nim"));
+    // 共有の `lib/` に直接置かれていても、隣のディレクトリは通さない。
+    assert!(find("/usr/local/lib/system.nim", "/usr/local/src/x.nim"));
+    // `system.nim` が見つからなければ、依存なしとはみなさない。
+    for files in [vec![], vec![PathBuf::from("/c/helper.nim")]] {
+        assert_eq!(local_dependency(&files, Path::new("/x/nimcache")), None);
+    }
 }

@@ -141,7 +141,17 @@ fn applies_nim_template_without_overwriting() {
 #[test]
 fn rejects_invalid_names_before_creating_anything() {
     let contest = Contest::new("names");
-    for name in ["1", "a-b", "_a", "a__b", "competition", "", "a.nim", "../a"] {
+    for name in [
+        "1",
+        "a-b",
+        "_a",
+        "a__b",
+        "competition",
+        "Competition",
+        "",
+        "a.nim",
+        "../a",
+    ] {
         contest.error(&["new", "--lang", "nim", name]);
         contest.error(&["new", "a", name, "--lang", "nim"]);
         assert!(!contest.path("").exists(), "{name}");
@@ -482,6 +492,61 @@ fn rejects_unsupported_solutions() {
     }
     contest.write("nim/a.nim", &format!("{expanded}echo zero(int)\n"));
     contest.ok(&["bundle", "a", "-o", "contest/submit.nim"]);
+
+    // 最上位の定数は、展開したときだけライブラリの公開名と衝突する。`solve` の中なら衝突しない。
+    let global = "const modulus = 7\ntype Mint = Fp[modulus]\necho Mint.init(8), Mint.modulus\n";
+    let local = "proc solve() =\n  let modulus = 7\n  echo modulus, Fp[5].modulus\nsolve()\n";
+    contest.write("cases/a/1.in", "");
+    contest.write("nim/a.nim", &format!("{expanded}{global}"));
+    contest.ok(&["test", "a"]);
+    contest.error(&["test", "a", "--bundled"]);
+    contest.error(&["bundle", "a"]);
+    contest.write("nim/a.nim", &format!("{expanded}{local}"));
+    contest.ok(&["test", "a", "--bundled"]);
+
+    // ライブラリを使わない解答には、何も入れない。
+    contest.write("nim/a.nim", "echo 1\n");
+    let source = contest.ok(&["bundle", "a"]);
+    assert_eq!(source.lines().count(), 2, "{source}");
+    assert!(source.ends_with("\necho 1\n"), "{source}");
+}
+
+/// パスに `$` があっても使える。`--listFullPaths` を有効にしていても、エラーの場所は変わらない。
+#[test]
+#[ignore = "Nim 2.2.4 が PATH に必要"]
+fn supports_dollar_in_path_and_full_paths() {
+    let contest = Contest::new("dollar");
+    let dir = contest.workspace.path("con$test");
+    let run = |args: &[&str]| {
+        let output = contest
+            .command(args)
+            .env("CONTEST_DIR", &dir)
+            .output()
+            .unwrap();
+        (output.status.code(), stderr(&output))
+    };
+    assert_eq!(run(&["new", "--lang", "nim", "a"]).0, Some(0));
+    fs::create_dir_all(dir.join("cases/a")).unwrap();
+    fs::write(dir.join("cases/a/1.in"), "").unwrap();
+    for args in [&["test", "a"][..], &["bundle", "a"]] {
+        let (code, message) = run(args);
+        assert_eq!(code, Some(0), "{args:?}: {message}");
+    }
+    let config = fs::read_to_string(dir.join("nim/nim.cfg")).unwrap() + "listFullPaths:on\n";
+    fs::write(dir.join("nim/nim.cfg"), config).unwrap();
+    fs::write(
+        dir.join("nim/a.nim"),
+        "import competition\n\necho missing\n",
+    )
+    .unwrap();
+    let (code, message) = run(&["bundle", "a"]);
+    assert_eq!(code, Some(2), "{message}");
+    let place = format!("{}(3, 6)", dir.join("nim/a.nim").display());
+    let line = message.lines().find(|line| line.contains("undeclared"));
+    assert!(
+        line.is_some_and(|line| line.starts_with(&place)),
+        "{message}"
+    );
 }
 
 #[test]

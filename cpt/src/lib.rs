@@ -14,6 +14,7 @@ use check::CheckProject;
 use project::Language;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// 提出できるソースの大きさ（バイト）。
 const SIZE_LIMIT: usize = 512 * 1024;
@@ -56,7 +57,11 @@ pub fn bundle(options: &Options) -> Result<Bundle, String> {
             let name = file.file_stem().unwrap_or_default();
             (project::work_dir(&options.contest, name), None)
         } else {
-            let dir = std::env::temp_dir().join(format!("cpt-bundle-{}", std::process::id()));
+            // 同じプロセスから同時に呼ばれても重ならない名前にする。
+            static COUNT: AtomicUsize = AtomicUsize::new(0);
+            let count = COUNT.fetch_add(1, Ordering::Relaxed);
+            let dir =
+                std::env::temp_dir().join(format!("cpt-bundle-{}-{count}", std::process::id()));
             (dir.clone(), Some(TemporaryDir(dir)))
         };
         return Ok(bundle_nim(options, &file, &work)?.0);
