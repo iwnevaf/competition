@@ -146,6 +146,7 @@ proc popLast[K, V](t: var SortedTable[K, V]): Option[(K, V)]
 - `t[key]` は値をその場で読み書きする。キーがなければ `Defect` とする。`lookup` と `set` だけでは、`seq` などを値に持つ表を更新するたびに値の複製が起きるためである。登録は `set` に限り、`t[key] = x` は使えない。
 - `hash`・`$` と、空の集合を作る `initSortedSet[K]()` も定義する。`var t: SortedTable[K, V]` と宣言しただけの値も空の表として使える。
 - `import competition` した後は、`range` と `set` を型クラスとして単独で書けない（`T is range` など）。`system.range` と書く。`range[0 .. 5]` と `set[char]` はそのまま使える。
+- Rust 版の `CountTable` の `extend` は移植しない。値の列は `addMany` で足す。
 - `SortedCountTable` はこの上に作る。`HashMap` に当たるものは標準の `Table`、`BinaryHeap` に当たるものは標準の `HeapQueue`（最小が先頭）を使う。
 
 ### グラフ・グリッド
@@ -217,7 +218,7 @@ Rust 版との比（`nim cpp`、1 回目の実行の最小値を 5 プロセス�
   | `library_checker_many_aplusb_128bit` | 除く。128 ビット整数の入出力は対象外 |
   | `library_checker_static_range_sum_unsigned` | 除く。`from_unsigned` を移植しないため |
   | `display_line_types` | 除く。`DisplayLine` を移植しないため |
-  | `scanner_signed_sum` | 総和が 64 ビットを超えるサンプル（`over_i64`）だけを除く |
+  | `scanner_signed_sum` | 総和が 64 ビットを超えるサンプル（`over_i64`・`under_i64`）だけを除く |
   | `library_checker_kth_root_integer` | 128 ビットの代わりに `lastTrue(0'u64 .. a, …)` を使い、冪の比較は除算でオーバーフローを避ける |
 
 - Library Checker の提出例は公式ケースで検証する。

@@ -76,25 +76,31 @@ let ans = a.iter.enumerate.filter((i, x) => x > k).map((i, x) => i * x).sum
 
 ### 提出例
 
-階差のように、隣り合う要素を調べる問題（[ソースの全体](../../nim/examples/yes_no_sorted.nim)）:
+階差のように、隣り合う要素を調べる問題（[`yes_no_sorted.nim`](../../nim/examples/yes_no_sorted.nim)）:
 
 ```nim
-proc solve(input: string) =
-  let tokens = input.splitWhitespace
-  let n = tokens[0].parseInt
-  let a = tokens.iter.skip(1).take(n).map(parseInt).collect
-  echo if a.windows(2).all(w => w[0] <= w[1]): "Yes" else: "No"
+import competition
+
+proc solve(sc: Scanner) =
+  let a = sc.ints(sc.nextInt)
+  echo a.windows(2).all(w => w[0] <= w[1]).yesNo
+
+solve(initScanner(stdin.readAll))
 ```
 
-累積和とクエリ（[ソースの全体](../../nim/examples/prefix_sums_count.nim)）:
+累積和とクエリ（[`prefix_sums_count.nim`](../../nim/examples/prefix_sums_count.nim)）:
 
 ```nim
-proc solve(input: string) =
-  let tokens = input.splitWhitespace
-  let s = tokens[2]
-  let sums = once(0).chain(s.iter.scan(0, (acc, c) => (acc += ord(c == 'a'); some(acc)))).collect
-  let queries = tokens.iter.skip(3).map(parseInt).collect
-  for q in queries.chunks(2): stdout.writeLine sums[q[1]] - sums[q[0]]
+import competition
+
+proc solve(sc: Scanner) =
+  let (_, q) = (sc.nextInt, sc.nextInt)
+  let counts = initPrefixSums(sc.nextString.iter.map(c => ord(c == 'a')), Additive[int]())
+  for _ in 0 ..< q:
+    let (l, r) = (sc.nextInt, sc.nextInt)
+    stdout.writeLine counts.fold(l ..< r)
+
+solve(initScanner(stdin.readAll))
 ```
 
 ## ラムダ
@@ -285,7 +291,7 @@ nim cpp -r -d:release --opt:speed --multimethods:on --path:nim/src -o:/tmp/itera
 | `iterator_copies.nim` | 要素を複製した回数 |
 | `iterator_random.nim`・`iterator_random_nested.nim` | 操作を無作為に組み合わせ、`seq` を使った愚直解と比べる（各 10,000 回、シード固定） |
 | `iterator_bench.nim` | 手書きのループとの比較。1.5 倍以内の判定はここだけで行い、`run.nim` には含めない |
-| `submission.nim` | 4 つの[提出例](../../nim/examples)。サンプルは Rust 版の `tests/problems/` を共用する |
+| `submission.nim` | すべての[提出例](../../nim/examples)。サンプルは Rust 版の `tests/problems/` を共用する |
 
 ### 検証条件
 
