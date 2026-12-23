@@ -2,7 +2,7 @@
 ##
 ## - 引数なし: `nim c` と `nim cpp` の release ビルド。
 ## - `asan`: ASan・UBSan 付きのデバッグビルド。
-## - `check`: ライブラリ・テスト・提出例の `nim check`。警告があれば失敗にする。
+## - `check`: ライブラリ・テスト・提出例の `nim check`。警告があるか、`nim` が異常終了すれば失敗にする。
 ##
 ## テストは `iterator_*.nim` のうち下に挙げたものと、`test_*.nim` のすべて。
 ## 続けて名前（拡張子なし）を書くと、そのファイルだけを対象にする。
@@ -33,9 +33,10 @@ if mode == "check":
     for path in walkDirRec(here.parentDir / dir):
       if path.endsWith(".nim") and (names.len == 0 or path.splitFile.name in names):
         labels.add path.relativePath(here.parentDir)
-        commands.add "nim check --hints:off --path:" & quoteShell(here.parentDir / "src") &
+        commands.add "out=$(nim check --hints:off --path:" & quoteShell(here.parentDir / "src") &
           " --nimcache:" & quoteShell(work / "check" / $labels.len) & " " & quoteShell(path) &
-          " 2>&1 | awk '{ print } /(Warning|Error):/ { bad = 1 } END { exit bad }'"
+          " 2>&1); code=$?; [ -z \"$out\" ] || printf '%s\\n' \"$out\"; " &
+          "case \"$out\" in *Warning:*|*Error:*) exit 1;; esac; exit $code"
 else:
   for t in tests:
     for backend in (if sanitize: @["c"] else: @["c", "cpp"]):
