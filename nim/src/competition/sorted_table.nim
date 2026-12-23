@@ -423,7 +423,7 @@ proc competitionTo*[K, V](t: SortedTable[K, V]; T: typedesc; r: K; through: stat
   CursorIter[SortedCursor[K, V, T], T](
     c: competitionCursorOf(t, T, CompetitionPlace(), competitionPlaceOf(t, r, through)))
 
-proc competitionTableOf*[K](s: SortedSet[K]): lent SortedTable[K, tuple[]] {.inline.} =
+proc competitionSortedBase*[K](s: SortedSet[K]): lent SortedTable[K, tuple[]] {.inline.} =
   ## 集合の中身。
   s.t
 
@@ -446,7 +446,7 @@ template iter*[K, V](t: SortedTable[K, V]): untyped =
 template iter*[K](s: SortedSet[K]): untyped =
   ## 要素を昇順に返す。`rev` も使える。
   block:
-    template view(x: untyped): untyped = competitionWhole(competitionTableOf(x), K)
+    template view(x: untyped): untyped = competitionWhole(competitionSortedBase(x), K)
     iterFrom(s, view)
 
 template entries*[K, V](t: SortedTable[K, V]): untyped =
@@ -456,7 +456,7 @@ template entries*[K, V](t: SortedTable[K, V]): untyped =
 template entries*[K](s: SortedSet[K]): untyped =
   ## `(要素, true)` を要素の昇順に返す。
   block:
-    template view(x: untyped): untyped = competitionWhole(competitionTableOf(x), (K, bool))
+    template view(x: untyped): untyped = competitionWhole(competitionSortedBase(x), (K, bool))
     iterFrom(s, view)
 
 template range*[K, V](t: SortedTable[K, V]; l, r: K): untyped =
@@ -470,7 +470,7 @@ template range*[K, V](t: SortedTable[K, V]; l, r: K): untyped =
 template range*[K](s: SortedSet[K]; l, r: K): untyped =
   ## `l` 以上 `r` 未満の要素を昇順に返す。`rev` も使える。`l > r` は `Defect`。
   block:
-    template view(x: untyped): untyped = competitionBetween(competitionTableOf(x), K, l, r)
+    template view(x: untyped): untyped = competitionBetween(competitionSortedBase(x), K, l, r)
     iterFrom(s, view)
 
 template rangeFrom*[K, V](t: SortedTable[K, V]; l: K): untyped =
@@ -482,7 +482,7 @@ template rangeFrom*[K, V](t: SortedTable[K, V]; l: K): untyped =
 template rangeFrom*[K](s: SortedSet[K]; l: K): untyped =
   ## `l` 以上の要素を昇順に返す。`rev` も使える。
   block:
-    template view(x: untyped): untyped = competitionFrom(competitionTableOf(x), K, l)
+    template view(x: untyped): untyped = competitionFrom(competitionSortedBase(x), K, l)
     iterFrom(s, view)
 
 template rangeUntil*[K, V](t: SortedTable[K, V]; r: K): untyped =
@@ -494,7 +494,7 @@ template rangeUntil*[K, V](t: SortedTable[K, V]; r: K): untyped =
 template rangeUntil*[K](s: SortedSet[K]; r: K): untyped =
   ## `r` 未満の要素を昇順に返す。`rev` も使える。
   block:
-    template view(x: untyped): untyped = competitionTo(competitionTableOf(x), K, r, false)
+    template view(x: untyped): untyped = competitionTo(competitionSortedBase(x), K, r, false)
     iterFrom(s, view)
 
 template rangeThrough*[K, V](t: SortedTable[K, V]; r: K): untyped =
@@ -506,7 +506,7 @@ template rangeThrough*[K, V](t: SortedTable[K, V]; r: K): untyped =
 template rangeThrough*[K](s: SortedSet[K]; r: K): untyped =
   ## `r` 以下の要素を昇順に返す。`rev` も使える。
   block:
-    template view(x: untyped): untyped = competitionTo(competitionTableOf(x), K, r, true)
+    template view(x: untyped): untyped = competitionTo(competitionSortedBase(x), K, r, true)
     iterFrom(s, view)
 
 proc len*[K, V](t: SortedTable[K, V]): int {.inline.} =
