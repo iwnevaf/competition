@@ -97,7 +97,7 @@ proc solve(sc: Scanner) =
 | [`chmin`・`chmax`](../chmin-chmax.md)（関数・メソッド・マクロ） | `chmin(a[i], x)` の 1 つ。`var` 引数で受け、更新したら `true`。戻り値は捨ててよい（`{.discardable.}`） |
 | [`min`・`max`](../min-max.md) | 標準のものを使う（モジュールは作らない）。同値のときは `max` も左の引数を返し、Rust 版と違うので、`Min`・`Max` の `op` では自前で選ぶ |
 | [`compress`・`CoordinateCompression`](../coordinate-compression.md) | `values.compress` は `(ranks, cc)`。`initCoordinateCompression(values)`、`len`・`value`・`values`・`rank`・`lowerBound`・`upperBound` は同名 |
-| [`count_table`・`count_table_dense`](../count-table.md) | `values.countTable`・`values.countTableDense(size)`。型は `SortedCountTable[K]`。`add`・`addMany`・`remove`・`count`・`total`・`distinct`・`mode` は同名 |
+| [`count_table`・`count_table_dense`](../count-table.md) | `values.countTable`・`values.countTableDense(size)`。型は `SortedCountTable[K]`。`add`・`addMany`・`remove`・`count`・`total`・`distinct`・`mode` は同名。空の表は `initSortedCountTable[K]()`。回数に負の値を渡すと `Defect` |
 | [`prefix_sums(values, zero)`](../prefix-sums.md) | `values.prefixSums`（`seq` を返す）。`zero` は `zero(T)` を既定値とする |
 | `PrefixSums::new(values, m)` | `initPrefixSums(values, m)` |
 | [`segment_tree`](../segment-tree.md)・`with_len` | `values.segmentTree(m)`・`initSegmentTree(n, m)` |
@@ -144,7 +144,10 @@ proc popLast[K, V](t: var SortedTable[K, V]): Option[(K, V)]
 - イテレータの `collect(SortedTable)`・`collect(SortedSet)` でも作れる。
 - `range` は `l ..< r` ではなく値 2 つで受ける。Nim の `..<` は、組・文字列・浮動小数のように前の値がない型では使えないためである。`l > r` は `Defect` とする。
 - `x` 以上の最小は `t.rangeFrom(x).first`、`x` 以下の最大は `t.rangeThrough(x).rev.first` と書く。
-- 検索・挿入・削除は `O(log n)`（償却や期待値でもよい）、走査は 1 要素あたり償却 `O(1)`。データ構造は計測して決める。
+- 検索・挿入・削除は `O(log n)`（償却や期待値でもよい）、走査は 1 要素あたり償却 `O(1)`。データ構造は計測して B+ 木にした（[SortedTable の実装](sorted-table.md)）。
+- `t[key]` は値をその場で読み書きする。キーがなければ `Defect` とする。`lookup` と `set` だけでは、`seq` などを値に持つ表を更新するたびに値の複製が起きるためである。登録は `set` に限り、`t[key] = x` は使えない。
+- `hash`・`$` と、空の集合を作る `initSortedSet[K]()` も定義する。`var t: SortedTable[K, V]` と宣言しただけの値も空の表として使える。
+- `import competition` した後は、`range` と `set` を型クラスとして単独で書けない（`T is range` など）。`system.range` と書く。`range[0 .. 5]` と `set[char]` はそのまま使える。
 - `SortedCountTable` はこの上に作る。`HashMap` に当たるものは標準の `Table`、`BinaryHeap` に当たるものは標準の `HeapQueue`（最小が先頭）を使う。
 
 ### グラフ・グリッド

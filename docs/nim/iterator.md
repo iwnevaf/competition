@@ -37,6 +37,8 @@ let ans = a.iter.enumerate.filter((i, x) => x > k).map((i, x) => i * x).sum
   template iter(b: Bag): untyped = iterFrom(b, view)  # view(b) が b を参照するイテレータを返す
   ```
 
+  `next` だけの型では `rev` を使えない。`rev` に対応させるには、両端から取り出す `iterPull`・`iterPullBack`・`iterEach` を持つカーソルを `CursorIter`（個数が分かるなら `SizedCursorIter`）に包む。例は [`sorted_table.nim`](../../nim/src/competition/sorted_table.nim) にある。
+
   `iter` は `proc` ではなくテンプレートで定義する。`proc` では、引数が一時的な値かどうかを区別できず、`f(x).iter` の参照先が先に消える。`view` も、24 バイト以下の `object` が直接持つ配列を参照するならテンプレートにする。引数の写しを参照してしまうためである。
 
 ### つなげる
@@ -59,7 +61,7 @@ let ans = a.iter.enumerate.filter((i, x) => x > k).map((i, x) => i * x).sum
 - `next` は `var` の変数だけに使える。`f(x).next` のように一時的な値から 1 つ取るときは、複製に対して `next` を呼ぶ `first` を使う。Rust にない名前だが、Nim では一時的な値を `var` 引数に渡せないため加える。
 - `nth` も複製に対して働き、`it` を進めない。
 - `collect` は `seq` を返す。`collect(HashSet)`・`collect(Table)`・`collect(Deque)`・`collect(string)` のように型を渡すと、その型で集める。長さが分かるときは先に領域を確保する。
-- `collect(HashSet)`・`collect(Table)`・`collect(Deque)` には、それぞれ `std/sets`・`std/tables`・`std/deques` の `import` が要る。
+- `collect(HashSet)`・`collect(Table)`・`collect(Deque)` には、それぞれ `std/sets`・`std/tables`・`std/deques` の `import` が要る。`collect(SortedTable)`・`collect(SortedSet)` には要らない。
 - `min`・`max`・`reduce`・`find`・`last` などは `Option` を返す。元の列にある要素は、結果の 1 個だけを複製する。次の場合は、複製が増える。
   - `flatMap`・`flatten` の後の `last`・`max` 系は、候補が変わるたびに複製する。
   - 元の列と、`map` などが作った値の列を `zip`・`chain` で混ぜると、要素ごとに複製しうる（`a.iter.zip(b.iter.map(…)).last` など）。
