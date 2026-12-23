@@ -1,10 +1,14 @@
 ## 提出例を単一ファイルに展開してコンパイルし、`tests/problems/` のサンプルで確かめる。
+## `library_checker_*` はサンプルがなくてもよい（公式ケースは `library_checker.nim` で確かめる）。
 ## 名前（拡張子なし）を引数に書くと、その提出例だけを対象にする。
 import std/[hashes, os, osproc, sequtils, strutils]
 
 const
   root = currentSourcePath().parentDir.parentDir
   flags = "-d:release --opt:speed --multimethods:on --warning[SmallLshouldNotBeUsed]:off --hints:off"
+
+  # 総和が 64 ビットを超えるサンプルは対象外（docs/nim/modules.md の「検証条件」）。
+  excluded = ["scanner_signed_sum/over_i64", "scanner_signed_sum/under_i64"]
 
 let modules = block:
   var found: seq[string]
@@ -46,12 +50,13 @@ doAssert execProcesses(commands, {poStdErrToStdOut, poUsePath, poEvalCommand},
 for name in names:
   var samples = 0
   for input in walkFiles(root.parentDir / "tests" / "problems" / name / "*.in"):
+    if name & "/" & input.splitFile.name in excluded: continue
     for backend in ["cpp", "c"]:
       let (output, code) = execCmdEx(quoteShell(work / name / backend & ".out"), input = input.readFile)
       doAssert code == 0, name & " " & input & "\n" & output
       doAssert output.splitWhitespace == input.changeFileExt("out").readFile.splitWhitespace,
         name & " " & input & "\n" & output
     inc samples
-  doAssert samples > 0, name & " のサンプルがない"
+  doAssert samples > 0 or name.startsWith("library_checker_"), name & " のサンプルがない"
   echo name, ": ", samples, " サンプル"
 echo "ok"
