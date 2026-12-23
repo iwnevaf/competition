@@ -3,6 +3,7 @@ import competition/lambda
 import competition/lazy_iterator
 import competition/monoid
 import competition/binary_power
+import competition/integer
 import competition/scanner
 import competition/yes_no
 import competition/index_or_minus_one
@@ -11,6 +12,7 @@ export lambda
 export lazy_iterator
 export monoid
 export binary_power
+export integer
 export scanner
 export yes_no
 export index_or_minus_one
