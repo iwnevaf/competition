@@ -101,7 +101,7 @@ proc competitionDescend[K, V](t: SortedTable[K, V]; key: K; path: var Competitio
 template competitionHas(leaf, i, key: untyped): bool =
   i < leaf.n and not (key < leaf.keys[i])
 
-proc competitionFind*[K, V](t: SortedTable[K, V]; key: K): ptr V {.inline.} =
+proc competitionValueAt*[K, V](t: SortedTable[K, V]; key: K): ptr V {.inline.} =
   ## `key` の値の場所。なければ `nil`。次に変更するまで有効。
   mixin `<`
   if t.count == 0: return nil
@@ -401,7 +401,7 @@ template competitionCursorOf(t, T, x, y: untyped): untyped =
     p: if t.count > 0: cast[ptr UncheckedArray[CompetitionLeaf[typeof(t).K, typeof(t).V]]](unsafeAddr t.leaves[0]) else: nil,
     a: x, b: y)
 
-proc competitionAll*[K, V](t: SortedTable[K, V]; T: typedesc): auto {.inline.} =
+proc competitionWhole*[K, V](t: SortedTable[K, V]; T: typedesc): auto {.inline.} =
   ## `iter`・`entries` の本体。
   SizedCursorIter[SortedCursor[K, V, T], T](
     c: competitionCursorOf(t, T, CompetitionPlace(), competitionStop(t)), n: t.count)
@@ -440,13 +440,13 @@ template iter*[K, V](t: SortedTable[K, V]): untyped =
   ##
   ## 変数なら参照し、一時的な値なら所有する。使い終わるまで `t` を変更しない。
   block:
-    template view(x: untyped): untyped = competitionAll(x, (K, V))
+    template view(x: untyped): untyped = competitionWhole(x, (K, V))
     iterFrom(t, view)
 
 template iter*[K](s: SortedSet[K]): untyped =
   ## 要素を昇順に返す。`rev` も使える。
   block:
-    template view(x: untyped): untyped = competitionAll(competitionTableOf(x), K)
+    template view(x: untyped): untyped = competitionWhole(competitionTableOf(x), K)
     iterFrom(s, view)
 
 template entries*[K, V](t: SortedTable[K, V]): untyped =
@@ -456,7 +456,7 @@ template entries*[K, V](t: SortedTable[K, V]): untyped =
 template entries*[K](s: SortedSet[K]): untyped =
   ## `(要素, true)` を要素の昇順に返す。
   block:
-    template view(x: untyped): untyped = competitionAll(competitionTableOf(x), (K, bool))
+    template view(x: untyped): untyped = competitionWhole(competitionTableOf(x), (K, bool))
     iterFrom(s, view)
 
 template range*[K, V](t: SortedTable[K, V]; l, r: K): untyped =
@@ -527,15 +527,15 @@ proc isEmpty*[K](s: SortedSet[K]): bool {.inline.} =
 
 proc hasKey*[K, V](t: SortedTable[K, V]; key: K): bool {.inline.} =
   ## `key` が登録されているか。`O(log n)`。
-  competitionFind(t, key) != nil
+  competitionValueAt(t, key) != nil
 
 proc hasKey*[K](s: SortedSet[K]; key: K): bool {.inline.} =
   ## `key` が含まれるか。`O(log n)`。
-  competitionFind(s.t, key) != nil
+  competitionValueAt(s.t, key) != nil
 
 proc lookup*[K, V](t: SortedTable[K, V]; key: K): Option[V] {.inline.} =
   ## `key` の値の複製。なければ `none`。`O(log n)`。
-  let p = competitionFind(t, key)
+  let p = competitionValueAt(t, key)
   if p != nil: result = some(p[])
 
 proc lookup*[K](s: SortedSet[K]; key: K): Option[bool] {.inline.} =
@@ -544,13 +544,13 @@ proc lookup*[K](s: SortedSet[K]; key: K): Option[bool] {.inline.} =
 
 proc `[]`*[K, V](t: SortedTable[K, V]; key: K): lent V {.inline.} =
   ## `key` の値を複製せずに読む。なければ `Defect`。`O(log n)`。
-  let p = competitionFind(t, key)
+  let p = competitionValueAt(t, key)
   doAssert p != nil, "キーがない"
   p[]
 
 proc `[]`*[K, V](t: var SortedTable[K, V]; key: K): var V {.inline.} =
   ## `key` の値をその場で書き換える。なければ `Defect`。`O(log n)`。
-  let p = competitionFind(t, key)
+  let p = competitionValueAt(t, key)
   doAssert p != nil, "キーがない"
   p[]
 
@@ -670,8 +670,8 @@ template competitionSame(s, t, T: untyped): bool =
   block:
     var same = s.count == t.count
     if same:
-      var a = competitionAll(s, T)
-      var b = competitionAll(t, T)
+      var a = competitionWhole(s, T)
+      var b = competitionWhole(t, T)
       competitionSlot(x, typeof(a))
       competitionSlot(y, typeof(b))
       while same and a.iterPull(x) and b.iterPull(y): same = x == y
@@ -690,13 +690,13 @@ proc `==`*[K](a, b: SortedSet[K]): bool =
 proc hash*[K, V](t: SortedTable[K, V]): Hash =
   ## `==` と矛盾しないハッシュ値。`O(n)`。
   mixin hash
-  for x in competitionAll(t, (K, V)).iterEach: result = result !& hash(x[0]) !& hash(x[1])
+  for x in competitionWhole(t, (K, V)).iterEach: result = result !& hash(x[0]) !& hash(x[1])
   result = !$result
 
 proc hash*[K](s: SortedSet[K]): Hash =
   ## `==` と矛盾しないハッシュ値。`O(n)`。
   mixin hash
-  for x in competitionAll(s.t, K).iterEach: result = result !& hash(x)
+  for x in competitionWhole(s.t, K).iterEach: result = result !& hash(x)
   result = !$result
 
 proc `$`*[K, V](t: SortedTable[K, V]): string =
@@ -704,7 +704,7 @@ proc `$`*[K, V](t: SortedTable[K, V]): string =
   mixin `$`
   if t.count == 0: return "{:}"
   result = "{"
-  for x in competitionAll(t, (K, V)).iterEach:
+  for x in competitionWhole(t, (K, V)).iterEach:
     if result.len > 1: result.add ", "
     result.addQuoted x[0]
     result.add ": "
@@ -715,7 +715,7 @@ proc `$`*[K](s: SortedSet[K]): string =
   ## `{1, 2}` の形にする。
   mixin `$`
   result = "{"
-  for x in competitionAll(s.t, K).iterEach:
+  for x in competitionWhole(s.t, K).iterEach:
     if result.len > 1: result.add ", "
     result.addQuoted x
   result.add "}"

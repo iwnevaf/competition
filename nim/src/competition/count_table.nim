@@ -32,7 +32,7 @@ proc add*[K](t: var SortedCountTable[K]; key: sink K) {.inline.} =
 
 proc remove*[K](t: var SortedCountTable[K]; key: K): bool {.inline, discardable.} =
   ## `key` の回数を 1 減らし、減らせたかを返す。0 になったキーは消える。`O(log d)`。
-  let p = competitionFind(t.counts, key)
+  let p = competitionValueAt(t.counts, key)
   if p == nil: return false
   if p[] == 1: t.counts.erase(key)
   else: dec p[]
@@ -41,7 +41,7 @@ proc remove*[K](t: var SortedCountTable[K]; key: K): bool {.inline, discardable.
 
 proc count*[K](t: SortedCountTable[K]; key: K): int {.inline.} =
   ## `key` の回数。含まれなければ 0。`O(log d)`。
-  let p = competitionFind(t.counts, key)
+  let p = competitionValueAt(t.counts, key)
   if p == nil: 0 else: p[]
 
 proc total*[K](t: SortedCountTable[K]): int {.inline.} =
@@ -71,7 +71,7 @@ proc lookup*[K](t: SortedCountTable[K]; key: K): Option[int] {.inline.} =
 template iter*[K](t: SortedCountTable[K]): untyped =
   ## `(キー, 回数)` をキーの昇順に返す。回数は 1 以上。`rev` も使える。
   block:
-    template view(x: untyped): untyped = competitionAll(competitionCountsOf(x), (K, int))
+    template view(x: untyped): untyped = competitionWhole(competitionCountsOf(x), (K, int))
     iterFrom(t, view)
 
 template entries*[K](t: SortedCountTable[K]): untyped =
@@ -85,7 +85,7 @@ proc mode*[K](t: SortedCountTable[K]): Option[(K, int)] {.inline.} =
 proc set*[K](t: var SortedCountTable[K]; key: sink K; times: int) {.inline.} =
   ## `key` の回数を `times` にする。0 ならキーを消す。負なら `Defect`。`O(log d)`。
   doAssert times >= 0, "回数は 0 以上"
-  let p = competitionFind(t.counts, key)
+  let p = competitionValueAt(t.counts, key)
   if p == nil:
     if times > 0:
       t.sum += times
