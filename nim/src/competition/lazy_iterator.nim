@@ -36,6 +36,15 @@ type
   DequeIter*[T] = object
     p: ptr UncheckedArray[T]
     mask, i, e: uint
+  CursorIter*[C, T] = object
+    ## コレクションが定めるカーソル `C` で、両端から取り出すイテレータ。
+    ##
+    ## `C` には `iterPull`・`iterPullBack`・`iterEach` を定義する。要素は複製せずに貸し、元の列に残るものに限る。
+    c*: C
+  SizedCursorIter*[C, T] = object
+    ## 残りの個数 `n` が分かる `CursorIter`。
+    c*: C
+    n*: int
   HoldIter*[O, I, T] = object
     owner: ref O
     it: I
@@ -119,7 +128,8 @@ type
     got: bool
 
   SourceIter* = ViewIter | RangeIter | CountIter | ArrayIter | OnceIter | RepeatIter | TableIter |
-    SetIter | DequeIter | WindowsIter | ChunksIter | CallIter | FromFnIter | SuccessorsIter
+    SetIter | DequeIter | WindowsIter | ChunksIter | CallIter | FromFnIter | SuccessorsIter |
+    CursorIter | SizedCursorIter
   AdapterIter* = HoldIter | MapIter | FilterIter | FilterMapIter | MapWhileIter | TakeWhileIter |
     SkipWhileIter | InspectIter | ScanIter | FlatIter | EnumerateIter | ZipIter | ChainIter | RevIter |
     TakeIter | SkipIter | StepIter | PeekIter | CycleIter
@@ -140,7 +150,7 @@ template IterItem*(X: typedesc): typedesc =
 template iterLends*(X: typedesc): bool =
   ## `iterPull` が要素を複製せずに貸すか。貸した要素は次に進めるまで有効。
   when supportsCopyMem(IterItem(X)): true
-  elif X is (ViewIter | TableIter | SetIter | DequeIter): true
+  elif X is (ViewIter | TableIter | SetIter | DequeIter | CursorIter | SizedCursorIter): true
   elif X is (HoldIter | FilterIter | TakeWhileIter | SkipWhileIter | InspectIter | EnumerateIter | RevIter |
       TakeIter | SkipIter | StepIter | PeekIter | CycleIter): iterLends(X.I)
   elif X is (ZipIter | ChainIter): iterLends(X.A) and iterLends(X.B)
@@ -150,7 +160,7 @@ template iterLends*(X: typedesc): bool =
 template competitionStays*(X: typedesc): bool =
   ## 貸した要素の中身が、次に進めた後も元の列に残るか。
   when supportsCopyMem(IterItem(X)): true
-  elif X is (ViewIter | TableIter | SetIter | DequeIter): true
+  elif X is (ViewIter | TableIter | SetIter | DequeIter | CursorIter | SizedCursorIter): true
   elif X is (HoldIter | FilterIter | TakeWhileIter | SkipWhileIter | InspectIter | EnumerateIter | RevIter |
       TakeIter | SkipIter | StepIter | PeekIter | CycleIter): competitionStays(X.I)
   elif X is (ZipIter | ChainIter): competitionStays(X.A) and competitionStays(X.B)
@@ -165,7 +175,7 @@ template iterEndless*(X: typedesc): bool =
 template iterSized*(X: typedesc): bool =
   ## 残りの個数がすぐに分かるか（`iterLen` を使えるか）。
   when X is (ViewIter | RangeIter | ArrayIter | OnceIter | TableIter | SetIter | DequeIter | WindowsIter |
-      ChunksIter): true
+      ChunksIter | SizedCursorIter): true
   elif X is (HoldIter | MapIter | InspectIter | EnumerateIter | RevIter | SkipIter | StepIter | PeekIter):
     iterSized(X.I)
   elif X is TakeIter: iterSized(X.I) or iterEndless(X.I)
@@ -177,7 +187,8 @@ template iterSized*(X: typedesc): bool =
 
 template iterReversible*(X: typedesc): bool =
   ## 後ろから取り出せるか（`rev` を使えるか）。
-  when X is (ViewIter | RangeIter | ArrayIter | OnceIter | DequeIter | WindowsIter | ChunksIter): true
+  when X is (ViewIter | RangeIter | ArrayIter | OnceIter | DequeIter | WindowsIter | ChunksIter |
+      CursorIter | SizedCursorIter): true
   elif X is (HoldIter | MapIter | FilterIter | FilterMapIter | InspectIter | RevIter): iterReversible(X.I)
   elif X is ChainIter: iterReversible(X.A) and iterReversible(X.B)
   elif X is (EnumerateIter | TakeIter | SkipIter | StepIter): iterReversible(X.I) and iterSized(X.I)
@@ -185,15 +196,19 @@ template iterReversible*(X: typedesc): bool =
     iterReversible(X.A) and iterSized(X.A) and iterReversible(X.B) and iterSized(X.B)
   else: false
 
-template competitionSlot(name, X: untyped) =
+template competitionSlot*(name, X: untyped) =
+  ## 取り出した要素を受ける変数を宣言する。
   when iterLends(X):
     var name {.cursor, noinit.}: IterItem(X)
   else:
     var name: IterItem(X)
 
-template competitionAt(x: typed): untyped = (unsafeAddr x)[]
+template competitionAt*(x: typed): untyped =
+  ## 複製せずに参照する。
+  (unsafeAddr x)[]
 
-proc competitionLend[T](o: var T; x: T) {.inline.} =
+proc competitionLend*[T](o: var T; x: T) {.inline.} =
+  ## 所有しない変数 `o` に `x` を写す。
   when supportsCopyMem(T): o = x
   else: copyMem(addr o, unsafeAddr x, sizeof(T))
 
@@ -228,7 +243,7 @@ proc iterLen*[X: BuiltinIter](s: X): int {.inline.} =
   elif X is RangeIter: (if s.i > s.e: 0 else: competitionFill(cast[uint64](s.i), cast[uint64](s.e)))
   elif X is ArrayIter: s.e - s.i
   elif X is OnceIter: ord(s.has)
-  elif X is (TableIter | SetIter): s.n
+  elif X is (TableIter | SetIter | SizedCursorIter): s.n
   elif X is DequeIter: int(s.e - s.i)
   elif X is WindowsIter: max(s.a.n - s.k + 1, 0)
   elif X is ChunksIter: (if s.a.n == 0: 0 else: (s.a.n - 1) div s.k + 1)
@@ -559,6 +574,32 @@ proc iterPullBack*[T](s: var DequeIter[T]; o: var T): bool {.inline.} =
 
 iterator iterEach*[T](s: DequeIter[T]): lent T {.inline.} =
   for i in 0'u ..< s.e - s.i: yield s.p[(s.i + i) and s.mask]
+
+proc iterPull*[C, T](s: var CursorIter[C, T]; o: var T): bool {.inline.} =
+  mixin iterPull
+  s.c.iterPull(o)
+
+proc iterPullBack*[C, T](s: var CursorIter[C, T]; o: var T): bool {.inline.} =
+  mixin iterPullBack
+  s.c.iterPullBack(o)
+
+iterator iterEach*[C, T](s: CursorIter[C, T]): lent T {.inline.} =
+  mixin iterEach
+  for x in s.c.iterEach: yield competitionAt(x)
+
+proc iterPull*[C, T](s: var SizedCursorIter[C, T]; o: var T): bool {.inline.} =
+  mixin iterPull
+  result = s.c.iterPull(o)
+  if result: dec s.n
+
+proc iterPullBack*[C, T](s: var SizedCursorIter[C, T]; o: var T): bool {.inline.} =
+  mixin iterPullBack
+  result = s.c.iterPullBack(o)
+  if result: dec s.n
+
+iterator iterEach*[C, T](s: SizedCursorIter[C, T]): lent T {.inline.} =
+  mixin iterEach
+  for x in s.c.iterEach: yield competitionAt(x)
 
 proc iterPull*[O, I, T](s: var HoldIter[O, I, T]; o: var T): bool {.inline.} =
   mixin iterPull
@@ -1370,11 +1411,13 @@ proc cycle*[I: Iter](it: sink I): auto {.inline.} =
   ## 列を無限に繰り返す。空なら空。
   CycleIter[I, IterItem(I)](orig: it, it: it)
 
-template competitionGive(X: typedesc; x: untyped): untyped =
+template competitionGive*(X: typedesc; x: untyped): untyped =
+  ## `X` から取り出した要素を渡す。貸したものは複製し、そうでなければ移動する。
   when iterLends(X): x
   else: move(x)
 
-template competitionDrain(it, x, body: untyped): untyped =
+template competitionDrain*(it, x, body: untyped): untyped =
+  ## 残りの要素を順に `x` として `body` を実行する。
   mixin iterPull, iterEach
   when iterLends(typeof(it)):
     for x in it.iterEach: body
