@@ -128,20 +128,36 @@ proc `/`*[P: static int](x: int; y: Fp[P]): Fp[P] {.inline.} =
   ## 整数を `init` で写してから割る。`y` が 0 なら `Defect`。
   Fp[P].init(x) / y
 
-proc `+=`*[P: static int](x: var Fp[P]; y: Fp[P] | int) {.inline.} =
+proc `+=`*[P: static int](x: var Fp[P]; y: Fp[P]) {.inline.} =
   ## `x = x + y`。
   x = x + y
 
-proc `-=`*[P: static int](x: var Fp[P]; y: Fp[P] | int) {.inline.} =
+proc `+=`*[P: static int](x: var Fp[P]; y: int) {.inline.} =
+  ## `x = x + y`。
+  x = x + y
+
+proc `-=`*[P: static int](x: var Fp[P]; y: Fp[P]) {.inline.} =
   ## `x = x - y`。
   x = x - y
 
-proc `*=`*[P: static int](x: var Fp[P]; y: Fp[P] | int) {.inline.} =
+proc `-=`*[P: static int](x: var Fp[P]; y: int) {.inline.} =
+  ## `x = x - y`。
+  x = x - y
+
+proc `*=`*[P: static int](x: var Fp[P]; y: Fp[P]) {.inline.} =
   ## `x = x * y`。
   x = x * y
 
-proc `/=`*[P: static int](x: var Fp[P]; y: Fp[P] | int) {.inline.} =
-  ## `x = x / y`。`y` が 0（整数なら `P` の倍数）なら `Defect`。
+proc `*=`*[P: static int](x: var Fp[P]; y: int) {.inline.} =
+  ## `x = x * y`。
+  x = x * y
+
+proc `/=`*[P: static int](x: var Fp[P]; y: Fp[P]) {.inline.} =
+  ## `x = x / y`。`y` が 0 なら `Defect`。
+  x = x / y
+
+proc `/=`*[P: static int](x: var Fp[P]; y: int) {.inline.} =
+  ## `x = x / y`。`y` が `P` の倍数なら `Defect`。
   x = x / y
 
 proc parse*[P: static int](t: typedesc[Fp[P]]; s: string): Fp[P] =

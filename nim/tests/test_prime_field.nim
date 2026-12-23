@@ -252,5 +252,31 @@ large powers
 powers(Fp[2])
 powers(Fp[13])
 parsing()
+proc assignOperandTypes() =
+  ## 複合代入は、二項演算と同じ型の整数を受ける。
+  proc check[I](F: typedesc; n: I) =
+    var x = F.init(5)
+    let steps = (x + n, (x + n) - n, ((x + n) - n) * n, (((x + n) - n) * n) / n)
+    x += n
+    doAssert x == steps[0], $I
+    x -= n
+    doAssert x == steps[1], $I
+    x *= n
+    doAssert x == steps[2], $I
+    x /= n
+    doAssert x == steps[3], $I
+  type F = Fp[998244353]
+  check(F, 3)
+  check(F, 3'i8)
+  check(F, 3'i16)
+  check(F, 3'i32)
+  check(F, 3'i64)
+  check(F, Natural(3))
+  check(F, F.init(3))
+  var x = F.init(1)
+  let (big, text) = (3'u64, "3")
+  doAssert compiles(x + big) == compiles(x += big) and not compiles(x += text)
+
 zeroHasNoInverse()
+assignOperandTypes()
 rejectedModuli()
