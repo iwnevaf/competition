@@ -320,6 +320,12 @@ fn new_solution_tests_and_bundles() {
     contest.write("nim/nim.cfg", &template("nim/nim.cfg"));
     assert!(contest.ok(&["test", "a"]).contains("1/1 AC"));
 
+    // BOM が付いていても、展開した結果は変わらない。
+    contest.write("nim/a.nim", &format!("\u{feff}{}", template("nim/a.nim")));
+    assert!(contest.ok(&["test", "a"]).contains("1/1 AC"));
+    assert_eq!(contest.ok(&["bundle", "a"]), source);
+    contest.write("nim/a.nim", &template("nim/a.nim"));
+
     // 両方にあれば選べる。
     contest.write("src/bin/a.rs", "fn main() { missing(); }\n");
     assert!(contest.ok(&["test", "a", "--lang", "nim"]).contains("AC"));
@@ -328,6 +334,26 @@ fn new_solution_tests_and_bundles() {
     // 出力先が解答と同じなら書かない。
     contest.error(&["bundle", "contest/nim/a.nim", "-o", "contest/nim/a.nim"]);
     assert_eq!(contest.read("nim/a.nim"), template("nim/a.nim"));
+
+    // 未公開の変更があれば、許可したときだけ、警告して展開する。
+    fs::write(contest.workspace.path("competition/untracked"), "").unwrap();
+    contest.error(&["bundle", "--lang", "nim", "a"]);
+    for args in [
+        &["bundle", "--lang", "nim", "a", "--allow-unpublished"][..],
+        &["test", "--lang", "nim", "a", "--bundled"],
+    ] {
+        let output = contest.run(args);
+        assert!(output.status.success(), "{args:?}: {}", stderr(&output));
+        let warning = stderr(&output);
+        assert!(
+            warning.contains("warning: ライブラリに未コミットの変更がある"),
+            "{args:?}: {warning}"
+        );
+        if args[0] == "bundle" {
+            let source = String::from_utf8(output.stdout).unwrap();
+            assert!(source.starts_with("# competition: 未公開の版"));
+        }
+    }
 }
 
 #[test]
@@ -399,10 +425,13 @@ else:
         assert!(contest.ok(args).contains("1/1 AC"), "{args:?}");
     }
 
-    contest.write("nim/a.nim", "echo missing\n");
+    // 展開しても、解答の行番号でエラーを示す。
+    contest.write("nim/a.nim", "import competition\n\necho missing\n");
     for args in [&["test", "a"][..], &["test", "a", "--bundled"]] {
         let message = contest.error(args);
         assert!(message.contains("undeclared identifier"), "{message}");
+        assert!(message.contains("nim/a.nim(3, 6)"), "{message}");
+        assert!(!message.contains("stdinfile"), "{message}");
     }
     assert_eq!(contest.solutions(), ["a.nim", "nim.cfg"]);
 }
@@ -412,23 +441,43 @@ else:
 fn rejects_unsupported_solutions() {
     let contest = Contest::with_solution("limit", "");
     contest.write("nim/helper.nim", "proc help*(): int = 1\n");
+    contest.write("helper.nim", "proc help*(): int = 1\n");
+    contest.write("lib/configured.nim", "proc help*(): int = 1\n");
+    contest.write("data.txt", "1\n");
+    contest.write("helper.c", "int help(void) { return 1; }\n");
+    let config = contest.read("nim/nim.cfg") + "path = \"$config/../lib\"\n";
+    contest.write("nim/nim.cfg", &config);
     contest.write("submit.nim", "old");
     let expanded = "import competition\n";
-    for source in [
+    for (source, reason) in [
         // モジュール名での修飾。
-        "echo competition.zero(int)\n",
-        "echo algebra.zero(int)\n",
+        ("echo competition.zero(int)\n", "undeclared"),
+        ("echo algebra.zero(int)\n", "undeclared"),
         // 同じ引数の手続きと、同じ名前の型。
-        "proc nextInt(sc: Scanner): int = 1\n",
-        "proc yesNo(cond: bool): string = \"\"\necho yesNo(true)\n",
-        "type Scanner = object\n",
+        ("proc nextInt(sc: Scanner): int = 1\n", "redefinition"),
+        (
+            "proc yesNo(cond: bool): string = \"\"\necho yesNo(true)\n",
+            "ambiguous",
+        ),
+        ("type Scanner = object\n", "redefinition"),
         // 提出先にないファイル。
-        "import helper\necho help()\n",
-        "include helper\necho help()\n",
-        "import \"competition\"\n",
+        ("import helper\necho help()\n", "contest/nim/helper.nim"),
+        ("include helper\necho help()\n", "contest/nim/helper.nim"),
+        ("import ../helper\necho help()\n", "contest/helper.nim"),
+        (
+            "import configured\necho help()\n",
+            "contest/lib/configured.nim",
+        ),
+        (
+            "const data = staticRead(\"../data.txt\")\necho data\n",
+            "contest/data.txt",
+        ),
+        ("{.compile: \"../helper.c\".}\n", "contest/helper.c"),
+        ("import \"competition\"\n", "nim/src/competition.nim"),
     ] {
         contest.write("nim/a.nim", &format!("{expanded}{source}"));
-        contest.error(&["bundle", "a", "-o", "contest/submit.nim"]);
+        let message = contest.error(&["bundle", "a", "-o", "contest/submit.nim"]);
+        assert!(message.contains(reason), "{source}: {message}");
         assert_eq!(contest.read("submit.nim"), "old", "{source}");
     }
     contest.write("nim/a.nim", &format!("{expanded}echo zero(int)\n"));
@@ -447,11 +496,27 @@ fn bundles_file_with_config_in_its_directory() {
         "import competition\nwhen not defined(marker): {.error: \"no config\".}\necho zero(int)\n",
     )
     .unwrap();
-    let message = contest.error(&["bundle", "elsewhere/a-b.nim"]);
+    // 一時ディレクトリは、成功しても失敗しても残らない。
+    let temporary = contest.workspace.path("tmp");
+    fs::create_dir_all(&temporary).unwrap();
+    let bundle = || {
+        let output = contest
+            .command(&["bundle", "elsewhere/a-b.nim"])
+            .env("TMPDIR", &temporary)
+            .output()
+            .unwrap();
+        assert!(names(&temporary).is_empty(), "{:?}", names(&temporary));
+        output
+    };
+    let output = bundle();
+    assert_eq!(output.status.code(), Some(2));
+    let message = stderr(&output);
     assert!(message.contains("no config"), "{message}");
+    assert!(message.contains("elsewhere/a-b.nim(2, "), "{message}");
     fs::write(dir.join("nim.cfg"), "define:marker\n").unwrap();
-    let source = contest.ok(&["bundle", "elsewhere/a-b.nim"]);
-    assert!(source.contains("ViewIter"));
+    let output = bundle();
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("ViewIter"));
     assert_eq!(names(&dir), ["a-b.nim", "nim.cfg"]);
     assert!(!contest.path("").exists());
 }

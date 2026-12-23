@@ -73,6 +73,56 @@ pub(crate) fn build(solution: &Path, work: &Path, release: bool) -> Result<PathB
     Ok(output.executable())
 }
 
+/// 行ごとに元の場所を覚えているソース。
+#[derive(Default)]
+pub struct Source {
+    text: String,
+    origins: Vec<(PathBuf, usize)>,
+}
+
+impl Source {
+    /// ソースの内容。
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// `file` の `number` 行目（1 始まり）を足す。
+    fn push(&mut self, line: &str, file: &Path, number: usize) {
+        self.text.push_str(line);
+        self.text.push('\n');
+        self.origins.push((file.to_owned(), number));
+    }
+
+    fn append(&mut self, other: &Source) {
+        self.text.push_str(&other.text);
+        self.origins.extend_from_slice(&other.origins);
+    }
+
+    /// コンパイラの出力にある `stdinfile.nim(行, 桁)` を、元のファイルと行に直す。
+    fn locate(&self, message: &str) -> String {
+        let marker = "stdinfile.nim(";
+        let mut parts = message.split(marker);
+        let mut output = parts.next().unwrap_or_default().to_owned();
+        for part in parts {
+            let digits = part.bytes().take_while(u8::is_ascii_digit).count();
+            let origin = part[..digits]
+                .parse::<usize>()
+                .ok()
+                .and_then(|line| self.origins.get(line.checked_sub(1)?));
+            match origin {
+                Some((file, line)) => {
+                    output.push_str(&format!("{}({line}{}", file.display(), &part[digits..]));
+                }
+                None => {
+                    output.push_str(marker);
+                    output.push_str(part);
+                }
+            }
+        }
+        output
+    }
+}
+
 /// 解答を展開し、`work` でコンパイルできることを確かめる。展開したコードは `work/submit.nim` にも置く。
 ///
 /// 戻り値の 2 つ目は、展開したコードの実行ファイル。
@@ -83,11 +133,11 @@ pub(crate) fn bundle(
     work: &Path,
 ) -> Result<(Bundle, PathBuf), String> {
     let solution = fs::read_to_string(file).map_err(|err| format!("{}: {err}", file.display()))?;
-    let source = expand(header, &solution, &load(library)?)?;
+    let source = expand(header, file, &solution, &load(library)?)?;
     let output = Output::new(work.join("nim-bundled"))?;
     let submit = work.join("submit.nim");
     let io = |err: std::io::Error| format!("{}: {err}", submit.display());
-    fs::write(&submit, &source).map_err(io)?;
+    fs::write(&submit, source.text()).map_err(io)?;
     // 標準入力から渡すと、解答の隣にファイルを作らずに、作業ディレクトリの nim.cfg が使われる。
     let dir = file.parent().unwrap_or(Path::new("."));
     let result = output
@@ -98,129 +148,150 @@ pub(crate) fn bundle(
         .output()
         .map_err(cannot_run)?;
     if !result.status.success() {
+        let message = [result.stdout, result.stderr].concat();
         return Err(format!(
-            "展開したコードのコンパイルに失敗した（stdinfile.nim は {}）\n{}{}",
-            submit.display(),
-            String::from_utf8_lossy(&result.stdout),
-            String::from_utf8_lossy(&result.stderr)
+            "展開したコードのコンパイルに失敗した\n{}",
+            source.locate(&String::from_utf8_lossy(&message))
         ));
     }
-    let record = output.dir.join("nimcache").join("solution.json");
+    let cache = output.dir.join("nimcache");
+    let record = cache.join("solution.json");
     let record =
         fs::read_to_string(&record).map_err(|err| format!("{}: {err}", record.display()))?;
-    if let Some(path) = local_dependency(&dependencies(&record), dir) {
+    if let Some(path) = local_dependency(&dependencies(&record, dir), &cache) {
         return Err(format!(
             "提出先にないファイルを使っている: {}",
             path.display()
         ));
     }
     let bundle = Bundle {
-        warnings: crate::size_warning(source.len(), crate::SIZE_LIMIT)
+        warnings: crate::size_warning(source.text.len(), crate::SIZE_LIMIT)
             .into_iter()
             .collect(),
-        source,
+        source: source.text,
     };
     Ok((bundle, output.executable()))
 }
 
 /// `-d:nimBetterRun` で nimcache に残る記録から、コンパイルに使ったファイルを取り出す。
-fn dependencies(record: &str) -> Vec<PathBuf> {
+///
+/// `depfiles` には Nim のソース・設定と `staticRead` で読んだファイルが、`compile` には C のソースが並ぶ。
+/// どちらも、パスとハッシュ・コマンドの組である。相対パスは `dir` から解決する。
+fn dependencies(record: &str, dir: &Path) -> Vec<PathBuf> {
+    let mut section = "";
     record
         .lines()
-        .skip_while(|line| line.trim() != "\"depfiles\": [")
-        .filter_map(|line| decode_json(line.trim().strip_prefix('"')?))
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
+        .map(str::trim)
+        .filter_map(|line| {
+            if line.ends_with(": [") {
+                section = line;
+            }
+            let listed = section.starts_with("\"depfiles\"") || section.starts_with("\"compile\"");
+            // 組の 1 つ目だけが `,` で終わる。
+            let path = line.strip_prefix('"')?.strip_suffix(',')?;
+            listed.then(|| decode_json(path)).flatten()
+        })
+        .map(|path| dir.join(path))
         .collect()
 }
 
-/// 解答のディレクトリかライブラリにあるソースを返す。Nim 本体と nimble のパッケージは除く。
+/// 提出先にないファイルを返す。
 ///
-/// `nim.cfg` は `--library` と別の写しを指せるので、ライブラリは場所ではなく末尾のパスで見分ける。
-fn local_dependency(files: &[PathBuf], dir: &Path) -> Option<PathBuf> {
+/// Nim 本体・nimble のパッケージ・設定ファイル・`cache` に生成されたもののほかは、すべて提出先にないとみなす。
+fn local_dependency(files: &[PathBuf], cache: &Path) -> Option<PathBuf> {
     let real = |path: &Path| fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
-    let dir = real(dir);
-    let is_library = |path: &Path| {
-        path.ends_with("src/competition.nim")
-            || path
-                .parent()
-                .is_some_and(|dir| dir.ends_with("src/competition"))
-    };
+    let cache = real(cache);
     let files: Vec<PathBuf> = files.iter().map(|path| real(path)).collect();
+    // `system.nim` は必ず最初に読まれる。配布物では `lib/` の隣にもソースがある。
     let nim = files
         .iter()
-        .find(|path| path.ends_with("lib/system.nim"))
-        .and_then(|path| path.ancestors().nth(2));
+        .find(|path| path.ends_with("system.nim"))
+        .and_then(|path| path.parent())
+        .map(|lib| match lib.parent() {
+            Some(root) if lib.ends_with("lib") => root,
+            _ => lib,
+        });
+    let is_package = |path: &Path| {
+        let parts: Vec<_> = path.iter().collect();
+        parts.windows(2).any(|pair| {
+            [".nimble", "nimble", "nimbledeps"]
+                .iter()
+                .any(|dir| pair[0] == *dir)
+                && ["pkgs", "pkgs2"].iter().any(|dir| pair[1] == *dir)
+        })
+    };
     files
         .iter()
-        .filter(|path| !path.ends_with("nim.cfg") && !path.ends_with("config.nims"))
-        .filter(|path| nim.is_none_or(|nim| !path.starts_with(nim)))
-        .filter(|path| {
-            !path.iter().any(|part| {
-                ["pkgs", "pkgs2", "nimbledeps"]
-                    .iter()
-                    .any(|dir| part == *dir)
-            })
+        .find(|path| {
+            !(path.ends_with("nim.cfg")
+                || path.ends_with("config.nims")
+                || path.starts_with(&cache)
+                || nim.is_some_and(|nim| path.starts_with(nim))
+                || is_package(path))
         })
-        .find(|path| path.starts_with(&dir) || is_library(path))
         .cloned()
 }
 
 /// `root/nim/src/competition.nim` の `import` の順に、モジュールを 1 つに連結する。
 ///
 /// 文書の行と、ライブラリ内のモジュールを指す `import`・`export` を除く。
-pub fn load(root: &Path) -> Result<String, String> {
+pub fn load(root: &Path) -> Result<Source, String> {
     let src = root.join("nim").join("src");
-    let read = |path: PathBuf| {
-        fs::read_to_string(&path).map_err(|err| format!("{}: {err}", path.display()))
-    };
-    let entry = read(src.join("competition.nim"))?;
+    let read =
+        |path: &Path| fs::read_to_string(path).map_err(|err| format!("{}: {err}", path.display()));
+    let entry_path = src.join("competition.nim");
+    let entry = read(&entry_path)?;
     let modules: Vec<&str> = entry.lines().filter_map(internal_import).collect();
-    let mut output = String::new();
-    let mut append = |name: &str, text: &str| {
-        let kept: String = text
-            .lines()
-            .filter(|line| !is_doc(line) && !is_internal(line, &modules))
-            .flat_map(|line| [line, "\n"])
-            .collect();
-        match competition_import(&kept) {
-            Some(line) => Err(format!("{name} に展開できない行がある: {line}")),
-            None => {
-                output.push_str(&kept);
-                Ok(())
+    let mut output = Source::default();
+    let mut append = |path: &Path, text: &str| {
+        let mut kept = Source::default();
+        for (index, line) in text.lines().enumerate() {
+            if !is_doc(line) && !is_internal(line, &modules) {
+                kept.push(line, path, index + 1);
             }
         }
+        if let Some(line) = competition_import(&kept.text) {
+            return Err(format!("{} に展開できない行がある: {line}", path.display()));
+        }
+        output.append(&kept);
+        Ok(())
     };
     for module in &modules {
-        let file = format!("{module}.nim");
-        append(&file, &read(src.join("competition").join(&file))?)?;
+        let path = src.join("competition").join(format!("{module}.nim"));
+        append(&path, &read(&path)?)?;
     }
-    append("competition.nim", &entry)?;
+    append(&entry_path, &entry)?;
     Ok(output)
 }
 
 /// 解答の `import competition` だけの行をライブラリの中身で置き換え、先頭に `header` を置く。
 ///
+/// `file` は解答のパスで、エラーの場所を示すのに使う。BOM は除く。
 /// ほかの形で `competition` を `import` していればエラーを返す。
-pub fn expand(header: &str, solution: &str, library: &str) -> Result<String, String> {
+pub fn expand(
+    header: &str,
+    file: &Path,
+    solution: &str,
+    library: &Source,
+) -> Result<Source, String> {
+    let solution = solution.strip_prefix('\u{feff}').unwrap_or(solution);
     let code = code_only(solution);
-    let mut output = header.to_owned();
+    let mut output = Source::default();
+    header.lines().for_each(|line| output.push(line, file, 1));
     let mut rest = String::new();
     let mut expanded = false;
-    for (line, code) in solution.lines().zip(code.lines()) {
+    for (index, (line, code)) in solution.lines().zip(code.lines()).enumerate() {
         if code.trim_end() == "import competition" && line.trim_end() == code.trim_end() {
             if expanded {
                 return Err("import competition は 1 回だけ書く".to_owned());
             }
             expanded = true;
-            output.push_str(library);
-            rest.push('\n');
+            output.append(library);
         } else {
-            output.push_str(line);
-            output.push('\n');
+            output.push(line, file, index + 1);
             rest.push_str(line);
-            rest.push('\n');
         }
+        rest.push('\n');
     }
     match competition_import(&rest) {
         Some(line) => Err(format!(

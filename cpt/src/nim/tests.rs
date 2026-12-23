@@ -1,5 +1,39 @@
-use super::{code_only, competition_import, dependencies, expand, load, local_dependency};
+use super::{Source, code_only, competition_import, dependencies, load, local_dependency};
 use std::path::{Path, PathBuf};
+
+/// 解答を `a.nim`、ライブラリの全行を `lib.nim` として展開する。
+fn expand(header: &str, solution: &str, library: &str) -> Result<String, String> {
+    expand_source(header, solution, library).map(|source| source.text)
+}
+
+fn expand_source(header: &str, solution: &str, library: &str) -> Result<Source, String> {
+    let mut source = Source::default();
+    for (index, line) in library.lines().enumerate() {
+        source.push(line, Path::new("lib.nim"), index + 1);
+    }
+    super::expand(header, Path::new("a.nim"), solution, &source)
+}
+
+#[test]
+fn reports_original_locations() {
+    let solution = "# 1\nimport competition\necho 3\n";
+    let source = expand_source("# url\n", solution, "x\ny\n").unwrap();
+    assert_eq!(source.text(), "# url\n# 1\nx\ny\necho 3\n");
+    assert_eq!(
+        source.locate(
+            "stdinfile.nim(5, 2) from here\nstdinfile.nim(4, 1) Error: [stdinfile.nim(2, 1)]\nb.nim(5, 1)"
+        ),
+        "a.nim(3, 2) from here\nlib.nim(2, 1) Error: [a.nim(1, 1)]\nb.nim(5, 1)"
+    );
+    for message in [
+        "stdinfile.nim(6, 1)",
+        "stdinfile.nim(0, 1)",
+        "stdinfile.nim(",
+        "x",
+    ] {
+        assert_eq!(source.locate(message), message);
+    }
+}
 
 #[test]
 fn replaces_only_standalone_import() {
@@ -11,6 +45,10 @@ fn replaces_only_standalone_import() {
     assert_eq!(expand("", "echo 1\n", "lib\n").unwrap(), "echo 1\n");
     assert_eq!(
         expand("", "import competition \r\n", "lib\n").unwrap(),
+        "lib\n"
+    );
+    assert_eq!(
+        expand("", "\u{feff}import competition\n", "lib\n").unwrap(),
         "lib\n"
     );
     // 文字列やコメントの中の行は置き換えない。
@@ -85,9 +123,10 @@ fn blanks_comments_and_literals() {
 #[test]
 fn library_has_no_docs_or_internal_imports() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let library = load(root).unwrap();
+    let source = load(root).unwrap();
+    let library = source.text();
     assert!(library.contains("ViewIter"));
-    assert!(competition_import(&library).is_none());
+    assert!(competition_import(library).is_none());
     assert!(library.lines().all(|line| !line.trim().starts_with("##")));
     // モジュールは入口の `import` の順に並ぶ。
     let position = |text: &str| library.find(text).unwrap();
@@ -96,41 +135,64 @@ fn library_has_no_docs_or_internal_imports() {
 }
 
 #[test]
-fn finds_local_dependency() {
+fn reads_dependencies_from_build_record() {
     let record = r#"{
   "outputFile": "/x/solution",
-  "depfiles": [
+  "compile": [
     [
-      "/opt/nim/lib/system.nim",
-      "00"
+      "./../c.c",
+      "gcc -c ./../c.c"
     ],
+    [
+      "/x/nimcache/@ma.nim.cpp",
+      "g++ -c"
+    ]
+  ],
+  "link": [
+    "/x/a.o",
+    "/x/b.o"
+  ],
+  "depfiles": [
     [
       "/c/nim/a \"b\".nim",
       "11"
     ]
   ],
-"#;
-    let files = dependencies(record);
+  "nimexe": "00"
+}"#;
     assert_eq!(
-        files,
+        dependencies(record, Path::new("/c/nim")),
         [
-            Path::new("/opt/nim/lib/system.nim"),
+            Path::new("/c/nim/./../c.c"),
+            Path::new("/x/nimcache/@ma.nim.cpp"),
             Path::new("/c/nim/a \"b\".nim")
         ]
     );
-    let find = |dir: &str| local_dependency(&files, Path::new(dir));
-    assert_eq!(find("/c/nim").as_deref(), Some(files[1].as_path()));
-    assert_eq!(find("/x"), None);
-    // Nim 本体・パッケージ・設定ファイルは、解答のディレクトリの下にあってもよい。
-    assert_eq!(find("/opt"), None);
-    for (file, local) in [
+}
+
+#[test]
+fn finds_files_missing_in_judge() {
+    let find = |system: &str, file: &str| {
+        let files = [system, file].map(PathBuf::from);
+        local_dependency(&files, Path::new("/x/nimcache")).is_some()
+    };
+    for (file, missing) in [
+        ("/opt/nim/lib/std/x.nim", false),
+        ("/opt/nim/compiler/ast.nim", false),
+        ("/x/nimcache/@ma.nim.cpp", false),
         ("/c/.nimble/pkgs2/x/x.nim", false),
+        ("/opt/nimble/pkgs/x/x.nim", false),
         ("/c/nim.cfg", false),
-        ("/l/nim/src/competition.nim", true),
+        ("/c/config.nims", false),
+        ("/c/pkgs/x.nim", true),
+        ("/c/helper.nim", true),
+        ("/c/data.txt", true),
         ("/l/nim/src/competition/gcd.nim", true),
-        ("/l/nim/src/gcd.nim", false),
+        ("/opt/x.nim", true),
     ] {
-        let found = local_dependency(&[PathBuf::from(file)], Path::new("/c"));
-        assert_eq!(found.is_some(), local, "{file}");
+        assert_eq!(find("/opt/nim/lib/system.nim", file), missing, "{file}");
     }
+    // `lib/` のない配置。
+    assert!(!find("/usr/lib/nim/system.nim", "/usr/lib/nim/std/x.nim"));
+    assert!(find("/usr/lib/nim/system.nim", "/usr/lib/x.nim"));
 }
