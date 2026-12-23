@@ -49,7 +49,7 @@ proc solve(sc: Scanner) =
 
 | Rust 版 | Nim |
 |---|---|
-| [`Monoid`・`Group`](../monoid.md) | `identity(m)`・`op(m, a, b)`・`inv(m, a)` を定義した型。値の型は `Value(M)` で得る。[`Commutative`](../algebra.md) は `isCommutative(M)` |
+| [`Monoid`・`Group`](../monoid.md) | `identity(m)`・`op(m, a, b)`・`inv(m, a)` を定義した型。値の型は `Value(M)`（`identity(m)` の返り値の型）で得る。`Monoid`・`Group` は `concept`。[`Commutative`](../algebra.md) は `isCommutative(M)` で、既定は `false` |
 | `Zero::zero`・`One::one` | `zero(T)`・`one(T)` |
 | `Bounded::MIN`・`MAX` | `low(T)`・`high(T)`（標準）。独自の型では多重定義する |
 | `Additive`・`Multiplicative`・`Min`・`Max` | 同名の `object`。`Additive[int]()` と書く |
@@ -60,8 +60,8 @@ proc solve(sc: Scanner) =
 
 | Rust 版 | Nim |
 |---|---|
-| [`gcd`・`floor_div`](../integer.md) | `math.gcd`・`math.floorDiv` を再公開する |
-| `lcm`・`ceil_div` | 組み込みの整数型すべてに `lcm`・`ceilDiv` を定義する。標準の `lcm` は `lcm(0, 0)` がゼロ除算になり、負の値で負を返す。標準の `ceilDiv` は負の値を扱えない |
+| [`gcd`](../integer.md) | `math.gcd` を再公開する。符号なし整数には、`gcd(x, 2)` のように整数リテラルも渡せる版を足す（標準のものはコンパイルできない） |
+| `lcm`・`floor_div`・`ceil_div` | 組み込みの整数型すべてに `lcm`・`floorDiv`・`ceilDiv` を定義する。標準の `lcm` は `lcm(0, 0)` がゼロ除算になり、負の値で負を返す。標準の `ceilDiv` は負の値を扱えない。標準の `floorDiv` は実行時検査が切られていて、ゼロ除算とオーバーフローが `Defect` にならない |
 | `gcd_all`・`lcm_all` | `values.gcdAll`・`values.lcmAll` |
 | [`Fp<P>`](../prime-field.md) | `Fp[P: static int]`。`type Mint = Fp[998244353]`、`Mint.init(x)`、`value`・`inv`・`checkedInv`・`invFermat`・四則・`$`。`MODULUS`・`ZERO`・`ONE` は `Mint.modulus`・`zero(Mint)`・`one(Mint)`。`P` が素数で `2^31` 未満であることは、Rust 版と同じくコンパイル時に検査する。整数との混合演算は Rust 版と同じ範囲で `int` に対して用意する。`FromStr` は `parse(T, s)` |
 | [`Rational`・`LazyRational`](../rational.md) | `initRational(a, b)`・`initLazyRational(a, b)`。`checked_new` は `checkedRational`・`checkedLazyRational`、`from_integer` は `toRational`・`toLazyRational`、`numer`・`denom` などは同名。成分の型は 64 ビット以下の符号付き整数。`var` で宣言しただけの値も 0/1 になるように、分母は 1 を引いて持つ。`LazyRational` の `hash` は `{.error.}` で使えなくする |
@@ -76,7 +76,7 @@ proc solve(sc: Scanner) =
 |---|---|
 | [`first_true`・`last_true`](../binary-search.md) | `firstTrue(l ..< r, x => …)`・`lastTrue(…)`（`Option`）。組み込みの整数型で使える。範囲の書き方の制限は[規約](conventions.md#範囲)に従う。`lastTrue(l .. high(T), …)` は正しく動く。`firstTrue(l .. high(T), …)` は、該当がないときに返す値を表せないので `Defect` とする |
 | [`chmin`・`chmax`](../chmin-chmax.md)（関数・メソッド・マクロ） | `chmin(a[i], x)` の 1 つ。`var` 引数で受け、更新したら `true`。戻り値は捨ててよい（`{.discardable.}`） |
-| [`min`・`max`](../min-max.md) | 標準のものを使う。同値のときに返す側が Rust 版と違いうるので、`Min`・`Max` の `op` では自前で選ぶ |
+| [`min`・`max`](../min-max.md) | 標準のものを使う（モジュールは作らない）。同値のときは `max` も左の引数を返し、Rust 版と違うので、`Min`・`Max` の `op` では自前で選ぶ |
 | [`compress`・`CoordinateCompression`](../coordinate-compression.md) | `values.compress` は `(ranks, cc)`。`initCoordinateCompression(values)`、`len`・`value`・`values`・`rank`・`lowerBound`・`upperBound` は同名 |
 | [`count_table`・`count_table_dense`](../count-table.md) | `values.countTable`・`values.countTableDense(size)`。型は `SortedCountTable[K]`。`add`・`addMany`・`remove`・`count`・`total`・`distinct`・`mode` は同名 |
 | [`prefix_sums(values, zero)`](../prefix-sums.md) | `values.prefixSums`（`seq` を返す）。`zero` は `zero(T)` を既定値とする |
