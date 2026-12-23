@@ -9,6 +9,7 @@ import competition/binary_search
 import competition/scanner
 import competition/yes_no
 import competition/index_or_minus_one
+import competition/graph
 export algebra
 export lambda
 export lazy_iterator
@@ -20,3 +21,4 @@ export binary_search
 export scanner
 export yes_no
 export index_or_minus_one
+export graph
