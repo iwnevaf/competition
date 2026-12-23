@@ -70,6 +70,9 @@ proc solve(sc: Scanner) =
 
 `std/rationals` にも `Rational` と `toRational` がある。提出用に展開すると `competition.Rational` のような修飾は使えないので、`std/rationals` は同時に `import` しない。
 
+- `Fp` の `value`・`modulus` は `int` を返す。`parse` は、書式の誤りに `ValueError` を送出する。
+- `Fp` の法は型を使った時点で検査するので、`nim check` でも、`var x: Fp[4]` のような宣言だけでもエラーになる。整数リテラルとの演算は `x * 2` と書ける。
+
 ### 探索・列
 
 | Rust 版 | Nim |
