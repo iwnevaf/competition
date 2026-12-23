@@ -90,16 +90,14 @@ proc read*[T](sc: Scanner; t: typedesc[T]): T =
     raise newException(AssertionDefect,
       "Scanner: \"" & sc.buf[start ..< sc.pos] & "\" を " & $T & " として読めない: " & e.msg)
 
-proc competitionReadSeq[F](sc: Scanner; n: int; f: F; T: typedesc): seq[T] =
+proc competitionReadSeq[F](sc: Scanner; n: int; f: F): auto =
   doAssert n >= 0, "Scanner: 個数が負"
-  result = newSeqOfCap[T](n)
+  result = newSeqOfCap[typeof(f.call(sc))](n)
   for _ in 0 ..< n: result.add f.call(sc)
 
 template readSeq*(sc: Scanner; n: int; f: untyped): untyped =
   ## `f(sc)` を `n` 回呼んだ結果を、呼んだ順に並べる。`sc.readSeq(h, s => s.nextString)` のように使う。
-  block:
-    let g = lam(f, Scanner)
-    competitionReadSeq(sc, n, g, typeof(g.call(sc)))
+  competitionReadSeq(sc, n, lam(f, Scanner))
 
 proc nextInt*(sc: Scanner): int =
   ## `int` を読む。

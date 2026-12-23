@@ -189,6 +189,13 @@ block readSeqOrder:
     doAssert sc.readSeq(h, s => s.ints(w)) == @[@[1, 2], @[3, 4]]
   both("1"): fails: discard sc.ints(-1)
 
+block readSeqChains:
+  both("1 2 a bc 3 4 5"):
+    let offset = 1
+    doAssert sc.readSeq(2, s => s.nextInt).iter.map(x => x + offset).collect == @[2, 3]
+    doAssert sc.readSeq(2, s => s.nextString).iter.map(s => s.len).sum == 3
+    doAssert sc.readSeq(1, s => s.nextInt * offset).iter.zip(sc.readSeq(2, _ => sc.nextInt)).collect == @[(3, 4)]
+
 block evaluationOrder:
   proc minus(a, b, c: int): int = a * 100 + b * 10 + c
   both("1 2 3 4 1 2 5 6 7 9 4 8 3"):
