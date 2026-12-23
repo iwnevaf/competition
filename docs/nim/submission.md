@@ -1,7 +1,5 @@
 # Nim の解答と提出
 
-> 未実装。段階 3（#150）で実装する。
-
 Rust 製の [`cpt`](../cpt.md) を拡張し、`new`・`add`・`test`・`bundle` を Nim の解答にも使えるようにする。ここに書いていない挙動は [cpt.md](../cpt.md) と [bundle.md](../bundle.md) に従う。
 
 ## 構成

@@ -1,14 +1,12 @@
 # モジュールの対応
 
-> 未実装。段階 3（#150）で実装する。例外は、[遅延イテレータ](iterator.md)が使う `zero(T)`・`one(T)`（組み込みの数値型）で、[`algebra.nim`](../../nim/src/competition/algebra.nim) に実装した。
-
 共通の変更（`usize` → `int`、拡張トレイトの廃止、構築の名前など）は[規約](conventions.md)に従う。契約・計算量・同値な答えの選び方は、リンク先の Rust 版の文書に従う。
 
 `values` は `iter` を呼べる値、`m` はモノイドを表す。
 
 ## 提出例の比較
 
-Rust 版の提出例と、同じ問題の Nim の `solve` を示す（未実装の API なので、コンパイルは確かめていない）。
+Rust 版の提出例と、同じ問題の Nim の `solve` を示す。
 
 一点加算・区間和（[Rust 版](../../examples/library_checker_point_add_range_sum.rs)）:
 
