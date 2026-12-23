@@ -15,6 +15,7 @@ import competition/trial_division
 import competition/rational
 import competition/prefix_sums
 import competition/segment_tree
+import competition/fenwick_tree
 import competition/union_find
 export algebra
 export lambda
@@ -33,4 +34,5 @@ export trial_division
 export rational
 export prefix_sums
 export segment_tree
+export fenwick_tree
 export union_find
