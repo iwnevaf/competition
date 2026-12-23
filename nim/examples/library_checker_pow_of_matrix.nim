@@ -1,7 +1,7 @@
 import competition
 import std/strutils
 
-const modulus = 998244353'u64
+const matrixModulus = 998244353'u64
 
 type MatMul = object
   size: int
@@ -15,7 +15,7 @@ proc dot(row, column: ViewIter[uint64]): uint64 =
   for (x, y) in row.zip(column):
     low += x * y and 0xffff_ffff'u64
     high += x * y shr 32
-  ((high mod modulus shl 32) + low) mod modulus
+  ((high mod matrixModulus shl 32) + low) mod matrixModulus
 
 proc op(m: MatMul; a, b: seq[uint64]): seq[uint64] =
   var transposed = newSeq[uint64](a.len)

@@ -1,6 +1,6 @@
 # 解答用プロジェクトのコマンド（cpt）
 
-> `cpt new`・`cpt bundle` は #140、`cpt test` は #141、`cpt add` は #142 で実装した。
+> `cpt new`・`cpt bundle` は #140、`cpt test` は #141、`cpt add` は #142、Nim への対応は #150 で実装した。
 
 解答用プロジェクト（`contest/`）で使う操作を `cpt` コマンドにまとめる。テンプレートの適用・テストケースの追加・テストケースでの検証・提出用の展開を、問題名だけで呼べるようにする。
 
@@ -13,6 +13,8 @@ cpt test a             # テストケースで検証する
 cpt test a --bundled   # 展開後のコードで検証する
 cpt bundle a -o submit.rs
 ```
+
+Nim の解答は、`cpt new --lang nim a` で作る。言語の選び方と Nim だけの規則は [Nim の解答と提出](nim/submission.md)に書き、この文書では Rust の解答を扱う。テストケースと判定の規則は共通である。
 
 - コマンド名は、短くて既存のコマンドと衝突しない `cpt` とする。`cp` は標準のファイルコピーと衝突するので使わない。
 - oj（online-judge-tools）などからテストケースを自動で取得する機能は、この仕様の範囲外とする。必要になったら、別の仕様 Issue で `cpt download` などとして扱う。`cpt test` は oj が作るファイル（`sample-1.in`・`sample-1.out`）もそのまま読める。
@@ -29,7 +31,9 @@ competition/            このリポジトリ
 contest/                解答用プロジェクト
   Cargo.toml
   rust-toolchain.toml
-  src/bin/a.rs          解答
+  src/bin/a.rs          Rust の解答
+  nim/a.nim             Nim の解答
+  nim/nim.cfg           ライブラリの場所（Nim）
   cases/a/1.in          テストケースの入力
   cases/a/1.out         テストケースの期待出力
 ```
@@ -41,7 +45,7 @@ contest/                解答用プロジェクト
 ### 名前
 
 - `<NAME>`（問題名）と `<CASE>`（ケース名）に使えるのは、英数字・`_`・`-` とする。先頭に `-` は使えない（旧 `scripts/new-contest` と同じ）。
-- `<NAME>` は `src/bin/<NAME>.rs` と `cases/<NAME>/` を指す。
+- `<NAME>` は `src/bin/<NAME>.rs`（Nim では `nim/<NAME>.nim`）と `cases/<NAME>/` を指す。Nim の解答に使える名前は[さらに限る](nim/submission.md#構成)。
 
 ### 出力と終了コード
 
@@ -58,7 +62,7 @@ contest/                解答用プロジェクト
 ## cpt new
 
 ```text
-cpt new [-f] <NAME>...
+cpt new [-f] [--lang <rust|nim>] <NAME>...
 ```
 
 `scripts/new-contest` を置き換え、契約は変えない（[テンプレートの適用](bundle.md#テンプレートの適用)）。
@@ -72,7 +76,7 @@ cpt new [-f] <NAME>...
 ## cpt add
 
 ```text
-cpt add [-f] <NAME> [<CASE>]
+cpt add [-f] [--lang <rust|nim>] <NAME> [<CASE>]
 ```
 
 問題ページからコピーした入力と期待出力を、標準入力から受け取って `cases/<NAME>/<CASE>.in`・`.out` に保存する。
@@ -92,7 +96,7 @@ $ cpt add a
 |---|---|
 | ケース名 | `<CASE>` を省略すると、`cases/<NAME>/` にまだない最小の正の整数（`1`, `2`, …）にする。`<CASE>.in` と `<CASE>.out` のどちらかがあれば、その名前は使用済みとする |
 | 既存のケース | 指定した名前の `.in` か `.out` があれば、何も書かずに失敗する。`-f` を付けると上書きし、新しい期待出力が空なら古い `.out` を消す |
-| 解答の確認 | `src/bin/<NAME>.rs` がなければ失敗する |
+| 解答の確認 | `src/bin/<NAME>.rs` も `nim/<NAME>.nim` もなければ失敗する。`--lang` があれば、その言語の解答だけを確かめる |
 | 区切り（端末） | 標準入力が端末のときは、入力と期待出力をそれぞれ EOF（Ctrl-D）まで読む。空行を含む入力もそのまま貼れる |
 | 区切り（パイプ） | 標準入力が端末でないときは全体を読み、`---` だけからなる最初の行で入力と期待出力に分ける（この行はどちらにも含めない）。`---` の行がなければ、全体を入力とし、期待出力は空とする |
 | 正規化 | CRLF と単独の CR を LF に直し、空でないブロックの末尾に改行がなければ 1 つ足す。それ以外は貼られたまま保存する |
@@ -107,7 +111,7 @@ $ cpt add a
 ## cpt test
 
 ```text
-cpt test <NAME> [<CASE>...] [-t <SEC>] [-e <EPS>] [--debug | --bundled [--codeforces]] [--library <DIR>]
+cpt test <NAME> [<CASE>...] [--lang <rust|nim>] [-t <SEC>] [-e <EPS>] [--debug | --bundled [--codeforces]] [--library <DIR>]
 ```
 
 解答をビルドし、`cases/<NAME>/` のケースを順に実行して判定する。
@@ -194,12 +198,12 @@ TLE  big    2000 ms
 ## cpt bundle
 
 ```text
-cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-unpublished]
+cpt bundle <NAME | FILE> [--lang <rust|nim>] [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-unpublished]
 ```
 
 `competition-bundle` の名前を変え、引数に問題名も受け付ける。それ以外の契約は [コマンドの契約](bundle.md#コマンドの契約) と変えない。
 
-- 引数が `/` を含むか、`.rs` で終わる場合はファイルのパスとみなし、従来どおり扱う。そうでなければ `<NAME>` とみなし、解答用プロジェクトの `src/bin/<NAME>.rs` を展開する。
+- 引数が `/` を含むか、`.rs` か `.nim` で終わる場合はファイルのパスとみなし、従来どおり扱う。そうでなければ `<NAME>` とみなし、解答用プロジェクトの `src/bin/<NAME>.rs` を展開する。
 - 出力先の既定は、従来どおり標準出力とする。
 - 問題名とみなした引数の解答がなければ、ファイルを指すなら `./<NAME>` と書くよう案内して失敗する。
 - `competition-bundle` の名前は残していない（#140）。インストール済みのものは `cargo uninstall competition-bundle` で消す。
@@ -265,6 +269,10 @@ cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-un
   - 解答の標準エラー出力が流れ、判定には影響しない。
   - 50 行を超える出力の表示が省略される。
   - 大きな出力（数 MB）でも、詰まらずに判定できる。
+
+### Nim の解答（#150）
+
+[Nim の解答と提出](nim/submission.md#検証条件)に書く。
 
 ### cpt add（#142）
 

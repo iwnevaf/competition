@@ -48,5 +48,5 @@ proc compileCommand*(name, work, backend: string): string =
     " -o:" & quoteShell(work / name / backend & ".out") & " " & quoteShell(work / name / name & ".nim")
 
 proc runAll*(commands: openArray[string]): bool =
-  ## コマンドを並列に実行し、すべて成功したかを返す。
-  execProcesses(commands, {poStdErrToStdOut, poUsePath, poEvalCommand}, n = min(countProcessors(), jobs)) == 0
+  ## コマンドを並列に実行し、すべて成功したかを返す。出力はそのまま表示する。
+  execProcesses(commands, {poUsePath, poEvalCommand, poParentStreams}, n = min(countProcessors(), jobs)) == 0

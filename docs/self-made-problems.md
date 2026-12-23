@@ -61,6 +61,7 @@ Nim の提出例は `nim/examples/<問題 ID>.nim` に置き、サンプルは R
 ```bash
 nim r --hints:off nim/tests/submission.nim     # 展開・コンパイルし、サンプルで確かめる
 nim r --hints:off nim/tests/compare_rust.nim   # 同じ乱択入力で、Rust 版の提出例と出力を比べる
+nim r --hints:off nim/tests/compare_rust.nim large   # 大きな入力を 1 件ずつ与え、CPU 時間も比べる
 ```
 
 `compare_rust.nim` には、問題ごとに入力の生成器を書く。生成器のない提出例があれば失敗する。最短路や直径の経路のように、答えが一意でなく契約でも選び方を定めていない出力は、`mode = firstValue` で先頭の値だけを比べる。インタラクティブ問題 `scanner_guess_number` は対象にせず、`submission.nim` がジャッジを務めて確かめる。

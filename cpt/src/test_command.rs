@@ -1,8 +1,8 @@
 //! `cpt test`: テストケースで解答を検証する。
 
 use crate::judge::{self, Case, Mismatch, Outcome};
-use crate::project;
-use crate::{Options, bundle};
+use crate::project::{self, Language};
+use crate::{Options, bundle, bundle_nim, nim};
 use std::fs;
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
@@ -15,11 +15,11 @@ const SHOWN_LINES: usize = 50;
 /// ビルドの方式。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Build {
-    /// `cargo build --release`。
+    /// `cargo build --release`、または `nim cpp -d:release`。
     Release,
-    /// `cargo build`。
+    /// `cargo build`、または `-d:release` を外した `nim cpp`。
     Debug,
-    /// 展開したコードを `rustc -O` でコンパイルする。`codeforces` なら絞り込んで展開する。
+    /// 展開したコードを、`rustc -O` か `nim cpp -d:release` でコンパイルする。`codeforces` なら絞り込んで展開する。
     Bundled {
         /// モジュールを絞り込む。
         codeforces: bool,
@@ -35,6 +35,8 @@ pub struct TestOptions {
     pub library: PathBuf,
     /// 問題名。
     pub name: String,
+    /// 解答の言語。`None` なら、解答がある方を使う。
+    pub language: Option<Language>,
     /// 実行するケース名。空なら全ケース。
     pub cases: Vec<String>,
     /// 1 ケースの時間制限。
@@ -86,19 +88,15 @@ impl Verdict {
 ///
 /// ケースの指定・ビルドの誤りなど、判定まで進めない場合は `Err` を返す。
 pub fn test(options: &TestOptions) -> Result<bool, String> {
-    project::validate_name(&options.name)?;
-    let solution = project::solution_of(&options.contest, &options.name);
-    if !solution.is_file() {
-        return Err(format!("解答 {} がない", solution.display()));
+    let (language, solution) =
+        project::solution_in(&options.contest, &options.name, options.language)?;
+    if language == Language::Nim && options.build == (Build::Bundled { codeforces: true }) {
+        return Err("--codeforces は Nim の解答では使えない".to_owned());
     }
     let cases = select_cases(options)?;
-    let work = options
-        .contest
-        .join("target")
-        .join("cpt")
-        .join(&options.name);
+    let work = project::work_dir(&options.contest, &options.name);
     fs::create_dir_all(&work).map_err(|err| format!("{}: {err}", work.display()))?;
-    let executable = build(options, &solution, &work)?;
+    let executable = build(options, language, &solution, &work)?;
 
     let color = std::io::stdout().is_terminal()
         && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
@@ -225,7 +223,35 @@ fn select_cases(options: &TestOptions) -> Result<Vec<Case>, String> {
 }
 
 /// 実行ファイルを作り、そのパスを返す。
-fn build(options: &TestOptions, solution: &Path, work: &Path) -> Result<PathBuf, String> {
+fn build(
+    options: &TestOptions,
+    language: Language,
+    solution: &Path,
+    work: &Path,
+) -> Result<PathBuf, String> {
+    let bundle_options = |codeforces| Options {
+        file: solution.to_owned(),
+        language,
+        contest: options.contest.clone(),
+        library: options.library.clone(),
+        codeforces,
+        allow_unpublished: true,
+    };
+    if language == Language::Nim {
+        return match options.build {
+            Build::Release | Build::Debug => {
+                nim::build(solution, work, options.build == Build::Release)
+            }
+            Build::Bundled { codeforces } => {
+                let (bundled, executable) =
+                    bundle_nim(&bundle_options(codeforces), solution, work)?;
+                for warning in &bundled.warnings {
+                    eprintln!("warning: {warning}");
+                }
+                Ok(executable)
+            }
+        };
+    }
     match options.build {
         Build::Release | Build::Debug => {
             let mut command = Command::new("cargo");
@@ -247,12 +273,7 @@ fn build(options: &TestOptions, solution: &Path, work: &Path) -> Result<PathBuf,
                 .ok_or_else(|| "ビルドした実行ファイルが見つからない".to_owned())
         }
         Build::Bundled { codeforces } => {
-            let bundled = bundle(&Options {
-                file: solution.to_owned(),
-                library: options.library.clone(),
-                codeforces,
-                allow_unpublished: true,
-            })?;
+            let bundled = bundle(&bundle_options(codeforces))?;
             for warning in &bundled.warnings {
                 eprintln!("warning: {warning}");
             }
@@ -291,8 +312,13 @@ fn executable_of(messages: &str, name: &str) -> Option<PathBuf> {
 /// 1 行の JSON から、キー `key` の文字列の値を取り出す。
 fn json_string(line: &str, key: &str) -> Option<String> {
     let start = line.find(&format!("\"{key}\":\""))? + key.len() + 4;
+    decode_json(&line[start..])
+}
+
+/// 開く引用符の直後から始まる JSON の文字列を、閉じる引用符まで読む。
+pub(crate) fn decode_json(text: &str) -> Option<String> {
     let mut value = String::new();
-    let mut chars = line[start..].chars();
+    let mut chars = text.chars();
     while let Some(c) = chars.next() {
         match c {
             '"' => return Some(value),
