@@ -29,9 +29,21 @@ solve(initScanner(stdin.readAll))
 
 `cpt new --lang nim a` は、`nim/a.nim` を作り、`nim/nim.cfg` と `.gitignore` をない場合だけ置く。`Cargo.toml` と `rust-toolchain.toml` は置かない。
 
-Nim はファイル名をモジュール名とみなすので、Nim の解答に使える問題名は、英字で始まり、英数字と `_` だけからなり、`_` が連続しないものに限る。それ以外の名前（`1`、`a-b` など）は、何も作らずに終了コード 2 で失敗する。
+`nim.cfg` には、ライブラリの場所と、`-d:release` 以外のコンパイル設定を書く。ライブラリは、解答用プロジェクトの隣の `competition/` にあれば `$config/../../competition/nim/src`（`$config` は `nim.cfg` のあるディレクトリ）、それ以外の場所なら `cpt` のインストール元の絶対パスで指す。ライブラリを動かしたときは `path` の行を直す。`nim cpp -d:release -r nim/a.nim` のように直接コンパイルした場合の実行ファイルは、`outdir` の設定により `target/nim/` にできる。
 
-実行ファイルと `nimcache` は `target/cpt/<NAME>/` に置き、解答の隣には何も作らない。
+Nim はファイル名をモジュール名とみなすので、Nim の解答に使える問題名は、英字で始まり、英数字と `_` だけからなり、`_` が連続しないものに限る。`competition` もライブラリと重なるので使えない。それ以外の名前（`1`、`a-b` など）は、何も作らずに終了コード 2 で失敗する。
+
+実行ファイルと `nimcache` は `target/cpt/<NAME>/` に置き、解答の隣には何も作らない。中は次のように分ける。
+
+```text
+target/cpt/a/
+  nim-release/    cpt test
+  nim-debug/      cpt test --debug
+  nim-bundled/    cpt test --bundled と cpt bundle
+  submit.nim      展開したコード
+```
+
+解答用プロジェクトの外にある Nim のファイルを `cpt bundle` に渡した場合は、一時ディレクトリでコンパイルを確かめ、終わったら消す。
 
 ## 言語の選択
 
@@ -39,10 +51,10 @@ Nim はファイル名をモジュール名とみなすので、Nim の解答に
 
 - `cpt new` の既定は `rust` とする。
 - `test`・`add`・`bundle` で省略した場合は、解答がある方の言語を使う。両方にあれば、`add` はそのまま保存し、`test` と `bundle` は `--lang` を求めて失敗する（終了コード 2）。どちらにもなければ、いずれのサブコマンドも終了コード 2 で失敗する。
-- `cpt bundle` では、`/` を含むか、`.rs` か `.nim` で終わる引数をパスとみなす。言語は拡張子で決め、`--lang` と食い違えば失敗する。
+- `cpt bundle` では、`/` を含むか、`.rs` か `.nim` で終わる引数をパスとみなす。言語は拡張子で決め（`.nim` なら Nim、それ以外は Rust）、`--lang` と食い違えば失敗する。
 - Nim のファイルを直接指定した場合は、そのファイルがあるディレクトリの `nim.cfg` を使ってコンパイルを確認する。`Cargo.toml` は探さない。
 
-`cpt test` は[規約のコマンド](conventions.md#コンパイル条件)でコンパイルする。`--debug` では `-d:release` を外す。`--codeforces` は Nim の解答では失敗とする。
+`cpt test` は[規約のコマンド](conventions.md#コンパイル条件)でコンパイルする。`--debug` では `-d:release` を外す。`--codeforces` は、`cpt bundle` を含めて Nim の解答では失敗とする。
 
 ## 展開の規則
 
@@ -50,6 +62,12 @@ Nim はファイル名をモジュール名とみなすので、Nim の解答に
 2. 各モジュールから、行頭の空白を除いて `##` で始まる行と、ライブラリ内のモジュールを指す `import`・`export` を除く。
 3. 標準ライブラリの `import` は残す。
 4. 展開した結果を規約のコマンドでコンパイルできることを確かめる。
+
+順序は `nim/src/competition.nim` の `import` の順とし、`cpt` は並べ替えない。`import competition` の行がない解答には、ライブラリを入れない。
+
+コンパイルの確認では、展開したコードを標準入力から渡し、解答のあるディレクトリで `nim` を実行する。解答の隣にファイルを作らずに、そこの `nim.cfg` を使うためである。エラーに出る `stdinfile.nim` の行番号は、`submit.nim` の行番号と同じになる。このままでは解答の隣にある別のモジュールも `import` できてしまうので、`-d:nimBetterRun` で残る依存の記録を調べ、解答のディレクトリかライブラリのファイルを使っていれば失敗とする。Nim 本体と nimble のパッケージは対象にしない。
+
+参照 URL と未公開の変更の扱いは Rust 版と同じで、`nim/` を含むリポジトリ全体を調べる。
 
 Rust 版と同じく行単位のテキスト処理とする。展開すると全モジュールが 1 つのモジュールになるため、ライブラリ側は次を守る。
 
@@ -62,11 +80,19 @@ Rust 版と同じく行単位のテキスト処理とする。展開すると全
 
 次の書き方は展開できない。1 つ目は展開時に、残りはコンパイルの確認で失敗になる。
 
-- `import competition` を単独の行に書かない（`import competition, std/strutils`、`from competition import …`、`import competition except …`）。
+- `import competition` を、行頭から単独の行に書かない（`import competition/algebra`、同じ行の後ろにコメントや `;` を続けたもの、`import competition, std/strutils`、`from competition import …`、`import competition except …`）。
 - `competition.gcd` のように、モジュール名で修飾する。
-- ライブラリと同じ引数の手続きや、同じ名前の型を定義する。
+- ライブラリと同じ引数の手続きや、同じ名前の型を定義する。引数の名前まで同じ手続きは定義で、名前だけが違う手続きは呼び出しで失敗する。
+- 解答の隣に置いた別のファイルを `import`・`include` する。
 
 ## 検証条件
+
+テストは `cpt/tests/nim.rs` と `cpt/src/nim/tests.rs` にある。Nim が要らないものは通常の `cargo test` に含まれる。Nim が要るものは `#[ignore]` にしているので、`nim` 2.2.4 を PATH に入れて次のように実行する。
+
+```sh
+cargo test -p cpt --test nim -- --ignored
+```
+
 
 - 全提出例を展開してコンパイルし、サンプルの出力が期待出力と一致する。
 - 全モジュールを連結した状態でコンパイルできる（非公開の名前が重複していない）。
