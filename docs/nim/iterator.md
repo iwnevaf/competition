@@ -37,7 +37,7 @@ let ans = a.iter.enumerate.filter((i, x) => x > k).map((i, x) => i * x).sum
   template iter(b: Bag): untyped = iterFrom(b, view)  # view(b) が b を参照するイテレータを返す
   ```
 
-  `next` だけの型では `rev` を使えない。`rev` に対応させるには、両端から取り出す `iterPull`・`iterPullBack`・`iterEach` を持つカーソルを `CursorIter`（個数が分かるなら `SizedCursorIter`）に包む。例は [`sorted_table.nim`](../../nim/src/competition/sorted_table.nim) にある。
+  `next` だけの型では `rev` を使えない。`rev` に対応させるには、両端から取り出す `iterPull`・`iterPullBack`・`iterEach` を持つカーソルを `CursorIter`（個数が分かるなら `SizedCursorIter`）に包む。どちらも、元のコレクションにある要素を複製せずに貸し、次に進めた後も要素がそこに残ることを前提とする。その場で作った値を返すカーソルを包むと、解放済みの領域を読むか二重に解放するので、代わりに `next` を定義する。例は [`sorted_table.nim`](../../nim/src/competition/sorted_table.nim) にある。
 
   `iter` は `proc` ではなくテンプレートで定義する。`proc` では、引数が一時的な値かどうかを区別できず、`f(x).iter` の参照先が先に消える。`view` も、24 バイト以下の `object` が直接持つ配列を参照するならテンプレートにする。引数の写しを参照してしまうためである。
 

@@ -73,8 +73,9 @@ proc solve(sc: Scanner) =
 - 篩の `limit` と `n` は、負の値でも `Defect` になる。篩と試し割りの指数は `int` で返す。
 - `Rational`・`LazyRational` の四則は途中を 128 ビットで計算するので、結果（`LazyRational` は公式どおりの分子・分母）が型に収まれば正しい。収まらなければ `-d:danger` でも `Defect` になる。Rust 版が対象外とする「途中の値だけがあふれる入力」も使える。
 - 大小比較は、どちらの型も 128 ビットの交差積で `O(1)` とし、桁あふれしない。`LazyRational` の成分が `10^9` を超えても比較できる。
-- 有理数の分子・分母に型の最小値を渡すと `Defect` になる。`Natural` などの範囲型は `int` に変換してから渡す。
-- `rational_fraction_sum`・`lazy_rational_ratio_sort` のサンプルは `tests/problems/` に置いた。期待出力は Python の `fractions` で求めた。
+- 有理数の分子・分母に型の最小値を渡すと `Defect` になる。`Natural` などの範囲型はコンパイルエラーになるので、`int` に変換してから渡す。
+- Rust 版の `LazyRational` は途中も成分の型で計算し、release ビルドでは桁あふれを検出しない。Nim 版で通った解法を Rust 版に移すときは、途中の値が成分の型に収まるかを確かめる。
+- `rational_fraction_sum`・`lazy_rational_ratio_sort` のサンプルの期待出力は、Python の `fractions` で求めた。
 
 1 コアに固定した計測（Core Ultra 7 155H、`nim cpp -d:release`、rustc は `--release`、他の処理と並行）での、Rust 版に対する時間の比は次のとおり。
 
@@ -91,7 +92,7 @@ proc solve(sc: Scanner) =
 
 | Rust 版 | Nim |
 |---|---|
-| [`first_true`・`last_true`](../binary-search.md) | `firstTrue(l ..< r, x => …)`・`lastTrue(…)`（`Option`）。組み込みの整数型で使える。範囲の書き方の制限は[規約](conventions.md#範囲)に従う。`lastTrue(l .. high(T), …)` は正しく動く。`firstTrue(l .. high(T), …)` は、該当がないときに返す値を表せないので `Defect` とする |
+| [`first_true`・`last_true`](../binary-search.md) | `firstTrue(l ..< r, x => …)`・`lastTrue(…)`（`Option`）。組み込みの整数型で使える。範囲の書き方の制限は[規約](conventions.md#範囲)に従う。`lastTrue(l .. high(T), …)` は正しく動く。`firstTrue(l .. high(T), …)` は、該当する値があればそれを返す。該当がないときだけ、返す値 `high(T) + 1` を表せないので `Defect` とする |
 | [`chmin`・`chmax`](../chmin-chmax.md)（関数・メソッド・マクロ） | `chmin(a[i], x)` の 1 つ。`var` 引数で受け、更新したら `true`。戻り値は捨ててよい（`{.discardable.}`） |
 | [`min`・`max`](../min-max.md) | 標準のものを使う（モジュールは作らない）。同値のときは `max` も左の引数を返し、Rust 版と違うので、`Min`・`Max` の `op` では自前で選ぶ |
 | [`compress`・`CoordinateCompression`](../coordinate-compression.md) | `values.compress` は `(ranks, cc)`。`initCoordinateCompression(values)`、`len`・`value`・`values`・`rank`・`lowerBound`・`upperBound` は同名 |
@@ -143,10 +144,10 @@ proc popLast[K, V](t: var SortedTable[K, V]): Option[(K, V)]
 - `range` は `l ..< r` ではなく値 2 つで受ける。Nim の `..<` は、組・文字列・浮動小数のように前の値がない型では使えないためである。`l > r` は `Defect` とする。
 - `x` 以上の最小は `t.rangeFrom(x).first`、`x` 以下の最大は `t.rangeThrough(x).rev.first` と書く。
 - 検索・挿入・削除は `O(log n)`（償却や期待値でもよい）、走査は 1 要素あたり償却 `O(1)`。データ構造は計測して B+ 木にした（[SortedTable の実装](sorted-table.md)）。
-- `t[key]` は値をその場で読み書きする。キーがなければ `Defect` とする。`lookup` と `set` だけでは、`seq` などを値に持つ表を更新するたびに値の複製が起きるためである。登録は `set` に限り、`t[key] = x` は使えない。
+- `t[key]` は値をその場で読み書きする。キーがなければ `Defect` とする。`lookup` と `set` だけでは、`seq` などを値に持つ表を更新するたびに値の複製が起きるためである。登録は `set` に限り、`t[key] = x` は使えない。`t[key]` は登録済みのキーを前提とし、`set` は新しいキーも登録する、という違いを書き方に残すためである。`t[key] = x` を既存のキーへの代入にすると、標準の `Table` のつもりで書いた登録が `Defect` になり、登録も兼ねさせると、`t[key] += 1` だけが未登録で失敗する。
 - `hash`・`$` と、空の集合を作る `initSortedSet[K]()` も定義する。`var t: SortedTable[K, V]` と宣言しただけの値も空の表として使える。
 - `import competition` した後は、`range` と `set` を型クラスとして単独で書けない（`T is range` など）。`system.range` と書く。`range[0 .. 5]` と `set[char]` はそのまま使える。
-- Rust 版の `CountTable` の `extend` は移植しない。値の列は `addMany` で足す。
+- Rust 版の `CountTable` の `extend` は移植しない。値の列は `for x in values: t.add(x)` で足す（`addMany(key, times)` は 1 つのキーを `times` 回足す）。
 - `SortedCountTable` はこの上に作る。`HashMap` に当たるものは標準の `Table`、`BinaryHeap` に当たるものは標準の `HeapQueue`（最小が先頭）を使う。
 
 ### グラフ・グリッド
@@ -167,10 +168,10 @@ proc popLast[K, V](t: var SortedTable[K, V]): Option[(K, V)]
 
 - `Edge[Unit]` は重みのフィールドを持たず、Rust 版と同じ 16 バイトになる（Nim の空の組は 1 バイトを使い、フィールドにすると 24 バイトになる）。`e.weight` は読めるが、`Edge[Unit](…)` には `weight` を書けない。
 - 空の列は `newSeq[int]()` や `empty(int)` と書く。`g.bfs([])` や `Graph.directed(n, [])` は、要素の型が決まらないのでコンパイルエラーになる。
-- `checkedAdd` は組み込みの整数と浮動小数に定義する。Rust の `checked_add` と同じく、型の範囲に収まらなければ `none` を返す。浮動小数では、有限の値の和が無限大になるときに `none` とする。重みが NaN なら負の重みと同じく `Defect` とする。
+- `checkedAdd` は組み込みの整数と浮動小数に定義する。Rust の `checked_add` と同じく、型の範囲に収まらなければ `none` を返す。浮動小数では、有限の値の和が無限大になるときに `none` とする。重み `Inf` の辺は通れて、距離は `Inf` になる。このため、有限の辺だけの経路が上限を超えて捨てられ、`Inf` の辺を通る経路が残ることがある。通れない辺は `Inf` で表さず、グラフに入れない。重みが NaN なら負の重みと同じく `Defect` とする。
 - `rows` は `h × 0` でも空のビューを `h` 個返す。`chunks` は幅 0 を受け付けないので使わない。
 - BFS は両端キューではなく、距離 `d` の頂点と `d + 1` の頂点を 2 本の列に分けて持つ。訪問順は Rust 版の契約どおりである。
-- `toGraphBy` は、辺が始点の昇順に得られるので、並べ替えずに隣接リストを作る。
+- `toGraphBy` は、辺が始点の昇順に得られるので、並べ替えずに隣接リストを作る。辺の領域は、壁の数によらず 1 マスあたり 4 本（8 方向では 8 本）分を先に確保する。Rust 版のメモリは実際の辺数に比例する。1000 × 1000 の 8 方向では、重みなしで約 122 MiB、`int` の重みで約 183 MiB になる。
 
 Rust 版との比（`nim cpp`、1 回目の実行の最小値を 5 プロセスで比べた）は、グラフの構築 1.1、BFS・0-1 BFS 0.8〜1.7、DFS 1.3〜1.4、Dijkstra 法 1.4〜1.5、`toGraph` 0.6〜0.7、盤面の変換 1.2〜1.9 で、2 倍を超えるものはない。頂点と辺は 50 万（Dijkstra 法の一部は 20 万と 50 万）、盤面は 1000 × 1000。全マス通行可能な盤面の `toGraph` のピークメモリは、4 方向で約 73 MiB、8 方向で約 134 MiB。環境は Linux x86_64、Intel Core Ultra 7 155H、Nim 2.2.4、GCC 15 で、ほかの処理が動いていたため 2〜3 割は揺れる。
 
@@ -189,7 +190,7 @@ Rust 版との比（`nim cpp`、1 回目の実行の最小値を 5 プロセス�
 
 `echo` は 1 行ごとに書き出すため遅い（100 万行をファイルに出力して、`echo` は 254 ミリ秒、`stdout.writeLine` は 43 ミリ秒）。クエリが多い問題の提出例では `stdout.writeLine` か `collect` してからの出力を使う。
 
-- `sc.read(T)` は、トークンを `parse(T, s)` で変換する。組み込みの整数型・`float`・`float32`・`char`・`bool`・`string` に用意した。独自の型では、失敗時に `ValueError` を送出する `parse` を多重定義する。整数の書式と範囲外の扱いは Rust の `str::parse` に合わせ、`_` の区切りは受け付けない。`Natural`・`range[1 .. 6]` などの整数の範囲型も読め、範囲外の値は変換の失敗になる。浮動小数の範囲型は使えない。
+- `sc.read(T)` は、トークンを `parse(T, s)` で変換する。組み込みの整数型・`float`・`float32`・`char`・`bool`・`string` に用意した。独自の型では、失敗時に `ValueError` を送出する `parse` を多重定義する。浮動小数の書式も Rust に合わせ、`inf`・`infinity`・`nan`（大文字小文字は問わない）を読み、仮数部に数字のない `.e5` は受け付けない。整数の書式と範囲外の扱いは Rust の `str::parse` に合わせ、`_` の区切りは受け付けない。`Natural`・`range[1 .. 6]` などの整数の範囲型も読め、範囲外の値は変換の失敗になる。浮動小数の範囲型は使えない。
 - 入力が UTF-8 として正しいかは調べない。
 - `cnt[sc.nextInt1] += sc.nextInt` は、Rust と違って添字を先に読む。
 - インタラクティブ問題の出力には、1 行ごとに flush する `echo` を使う。`stdout.writeLine` は flush しない。
@@ -200,7 +201,7 @@ Rust 版との比（`nim cpp`、1 回目の実行の最小値を 5 プロセス�
 
 依存に沿って次の順に進める。各段の最後に、それまでの全モジュールを連結してコンパイルできることを確かめる。
 
-1. `algebra`・`monoid`・`binary_power`・`integer`・`min_max`・`chmin_chmax`・`binary_search`
+1. `algebra`・`monoid`・`binary_power`・`integer`・`chmin_chmax`・`binary_search`
 2. `sorted_table`・`collection`・`count_table`・`coordinate_compression`
 3. `prefix_sums`・`segment_tree`・`fenwick_tree`・`union_find`
 4. `prime_field`・`prime_sieve`・`trial_division`・`rational`
@@ -211,7 +212,7 @@ Rust 版との比（`nim cpp`、1 回目の実行の最小値を 5 プロセス�
 ## 検証条件
 
 - Rust 版の `tests/` の固定ケース・乱択・愚直解・性能テストを移植する。`usize` の境界のように Nim で意味を持たないケースは除き、除いたものを PR に書く。
-- Rust 版の `examples/` を Nim で書き、`tests/problems/` のサンプルを共用して出力を比べる。サンプルのファイルは複製しない。次は除くか、書き換える。
+- Rust 版の `examples/` を Nim で書き、`tests/problems/` のサンプルを共用して出力を比べる。サンプルのファイルは複製しない。Rust 版の文書に例はあるがサンプルのファイルがなかった 7 問（`algebra_additive_min_max`・`chmin_dp`・`graph_bfs`・`integer_gcd_ceil_div`・`lazy_rational_ratio_sort`・`min_max_range`・`rational_fraction_sum`）には、`tests/problems/` にサンプルを加えた。次は除くか、書き換える。
 
   | 提出例 | 扱い |
   |---|---|

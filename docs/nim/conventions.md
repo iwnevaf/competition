@@ -78,7 +78,7 @@ Nim のクロージャは `var` 引数を捕捉できないが、この仕組み
 ## エラー
 
 - Rust 版がパニックする条件では `doAssert` などで `Defect` を送出する。`-d:danger` でも消えない書き方にする。
-- 添字の範囲外と整数のオーバーフローは、`-d:release` で有効な Nim の実行時検査に任せる。Rust の release ビルドと違い、`-d:release` では整数のオーバーフローも `Defect` になる。符号なし整数は検査されず、2 の冪を法として回る。符号なし整数のゼロ除算も検査されず、`Defect` にならずにシグナルで落ちる。
+- 添字の範囲外と整数のオーバーフローは、`-d:release` で有効な Nim の実行時検査に任せる。Rust の release ビルドと違い、`-d:release` では整数のオーバーフローも `Defect` になる。符号なし整数は検査されず、2 の冪を法として回る。符号なし整数のゼロ除算も検査されず、`Defect` にならずにシグナルで落ちる。`floorDiv`・`ceilDiv` は、ゼロ除算と「最小値 / -1」を自前で検査し、`-d:danger` でも `Defect` にする。
 - Rust 版が `Option` を返す操作は `Option` を返す。例外は[対応表](modules.md)に書く。
 
 - Nim の `==` と `hash` は、定義しなくても `object` のフィールドごとに働く。内部表現が違っても等しい値を持つ型（`LazyRational`・`SortedTable`・`SortedSet`・`SortedCountTable`）では、値としての `==` を必ず定義する。`hash` は `==` と矛盾しないように定義するか、`{.error.}` で使えなくする。
