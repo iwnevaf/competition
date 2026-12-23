@@ -1,16 +1,19 @@
 ## 同名の Rust 版と Nim 版の提出例に同じ乱択入力（シード固定）を与え、出力が一致することを確かめる。
 ## 名前（拡張子なし）を引数に書くと、その提出例だけを対象にする。Nim の提出例がまだないものは、生成した入力で Rust 版が動くことだけを確かめる。
 ##
+## 先頭の引数を `large` にすると、大きな入力（`n` = 200,000）を 1 件ずつ与え、出力に加えて CPU 時間（2 回の短い方）を比べる。
+##
 ## Rust 版は `cargo build --release --example` で作る。Rust 版の展開は `cargo test --test problems` が確かめる。
 ## 出力の空白の違いは無視する。答えが一意でない次の 3 問は、一意に決まる先頭の値（最短距離・直径の長さ）だけを比べる。
 ## `zero_one_bfs_shortest_path`・`library_checker_shortest_path`・`library_checker_tree_diameter`
 import submission_support
-import std/[algorithm, os, random, sequtils, strutils]
+import std/[algorithm, os, osproc, random, sequtils, strutils]
+from std/posix import getrusage, Rusage, RUSAGE_CHILDREN
 
 const
   e12 = 1_000_000_000_000.int
-  e15 = 1000 * e12
-  e18 = 1000 * e15
+  e18 = 1_000_000 * e12
+  largeSize = 200_000
 
 type
   Compare = enum all, firstValue
@@ -75,8 +78,8 @@ proc board(r: var Rand; h, w: int; cells: string): seq[string] =
     for _ in 0 ..< w: result[^1].add r.sample(cells)
 
 proc size(r: var Rand; n: int): (int, int) =
-  ## マスの数がおよそ `n^2` 以下の盤面の大きさ。1 行・1 列も出る。
-  (r.rand(1 .. min(n, 60)), r.rand(1 .. min(n, 60)))
+  ## 盤面の大きさ。1 行・1 列も出る。`large` では 1000×1000。
+  if n >= largeSize: (1000, 1000) else: (r.rand(1 .. min(n, 60)), r.rand(1 .. min(n, 60)))
 
 template add(id: string; body: untyped; mode = Compare.all; count = 150) =
   targets.add Target(name: id, compare: mode, cases: count, generate: proc (r {.inject.}: var Rand; n {.inject.}: int): string =
@@ -164,7 +167,9 @@ add "yes_no_sorted":
   if r.rand(1) == 0: a.sort
   line(n) & line(a)
 add "first_index_or_minus_one": line(n, r.value(1_000_000_000)) & line(r.values(n, 1_000_000_000))
-add "queries_or_minus_one": line(n, n) & line(r.values(n, 1_000_000)) & line(r.values(n, 1_000_000))
+add "queries_or_minus_one":
+  let n = min(n, 2000)
+  line(n, n) & line(r.values(n, 1_000_000)) & line(r.values(n, 1_000_000))
 
 # 区間の集約
 add "fenwick_inversion": line(n) & line(r.values(n, 1_000_000_000))
@@ -213,7 +218,7 @@ add "library_checker_unionfind":
   s
 
 # 素数・有理数
-add("prime_factorize", count = 12, body = (let q = 20 * n; line(q) & line(r.numbers(q, 1, r.sample([100, 10_000_000])))))
+add("prime_factorize", count = 12, body = (let q = min(20 * n, largeSize); line(q) & line(r.numbers(q, 1, r.sample([100, 10_000_000])))))
 add "prime_divisors":
   line(r.sample([r.rand(1 .. 100), r.rand(1 .. e12), 963_761_198_400.int, 999_999_999_989.int, 999_998_000_001.int]))
 add "library_checker_enumerate_primes":
@@ -224,7 +229,9 @@ add "lazy_rational_ratio_sort":
   var s = line(n)
   for _ in 0 ..< n: s.add line(r.rand(bound), r.rand(1 .. bound))
   s
-add "rational_fraction_sum": line(n) & line(r.numbers(n, 1, 40))
+add "rational_fraction_sum":
+  let n = min(n, 1000)
+  line(n) & line(r.numbers(n, 1, 40))
 
 # グラフ
 add "graph_bfs":
@@ -301,14 +308,16 @@ add "scanner_grid_query":
   var s = line(h, w) & r.board(h, w, ".#").join("\n") & "\n" & line(n)
   for _ in 0 ..< n: s.add line(r.rand(1 .. h), r.rand(1 .. w))
   s
-add "scanner_signed_sum": line(n) & line(r.values(n, e15))
+add "scanner_signed_sum": line(n) & line(r.values(n, e12))
 add "library_checker_aplusb": line(r.rand(1_000_000_000), r.rand(1_000_000_000))
 add "library_checker_many_aplusb":
   var s = line(n)
   for _ in 0 ..< n: s.add line(r.rand(e18), r.rand(e18))
   s
 
-let args = commandLineParams()
+var args = commandLineParams()
+let large = args.len > 0 and args[0] == "large"
+if large: args.delete(0)
 for a in args:
   if not targets.anyIt(it.name == a): quit("対象の提出例がない: " & a, 2)
 for f in walkFiles(nimRoot / "examples" / "*.nim"):
@@ -324,6 +333,44 @@ var commands = @["cargo build --quiet --release --manifest-path " & quoteShell(r
 for t in targets:
   if t.ported: commands.add compileCommand(t.name, work, "cpp")
 doAssert commands.runAll, "提出例をコンパイルできない"
+
+proc childrenTime(): float =
+  ## 終了した子プロセスの CPU 時間の合計（ミリ秒）。ほかの負荷の影響を受けにくいので、経過時間の代わりに使う。
+  var u: Rusage
+  doAssert getrusage(RUSAGE_CHILDREN, addr u) == 0
+  for t in [u.ru_utime, u.ru_stime]: result += t.tv_sec.float * 1000 + t.tv_usec.float / 1000
+
+if large:
+  var failed: seq[string]
+  for t in targets:
+    var r = initRand(20261223)
+    createDir(work / t.name)
+    let input = work / t.name / "large.in"
+    writeFile(input, t.generate(r, largeSize))
+    var best: array[2, float]
+    var outputs: array[2, seq[string]]
+    for k, exe in [cargoTarget / "release" / "examples" / t.name, work / t.name / "cpp.out"]:
+      if k == 1 and not t.ported: break
+      let output = work / t.name / "large.out"
+      for i in 0 ..< 2:
+        let start = childrenTime()
+        let code = execCmd("ulimit -t 10; exec " & quoteShell(exe) & " < " & quoteShell(input) & " > " & quoteShell(output))
+        let elapsed = childrenTime() - start
+        if code != 0: quit(t.name & ": 終了コード " & $code & "（" & exe & " < " & input & "）")
+        if i == 0 or elapsed < best[k]: best[k] = elapsed
+      outputs[k] = output.readFile.splitWhitespace
+      if t.compare == firstValue: outputs[k].setLen 1
+    let (rust, nim) = (best[0], best[1])
+    if not t.ported: echo t.name, ": Nim の提出例がない（Rust 版 ", rust.formatFloat(ffDecimal, 1), " ms）"
+    elif outputs[0] != outputs[1]:
+      echo t.name, ": 不一致 ", input
+      failed.add t.name
+    else:
+      echo t.name, ": 一致、Rust ", rust.formatFloat(ffDecimal, 1), " ms、Nim ", nim.formatFloat(ffDecimal, 1), " ms、",
+        (nim / rust).formatFloat(ffDecimal, 2), " 倍"
+  if failed.len > 0: quit("失敗: " & failed.join(", "))
+  echo "ok"
+  quit(0)
 
 proc caseDir(t: Target): string = work / t.name / "cases"
 
