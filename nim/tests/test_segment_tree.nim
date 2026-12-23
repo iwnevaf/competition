@@ -144,7 +144,7 @@ proc typedUpdateCounts() =
       within(h + 1)
 
 proc largeInput() =
-  ## 長さ・操作とも 50 万。上限は、並行する処理の負荷を見込んで release で 5 秒、ASan 付きのデバッグビルドで 20 秒。
+  ## 長さ・操作とも 50 万。上限は、並行する処理の負荷を見込んで release で 5 秒、ASan 付きのデバッグビルドで 60 秒（22 スレッドを他の処理が使う状態で 26 秒）。
   const n = 500_000
   let start = getMonoTime()
   var a = (0 ..< n).segmentTree(Min[int]())
@@ -161,7 +161,7 @@ proc largeInput() =
     let (p, q) = c.fold(l ..< n)
     doAssert p == power and p * (l + 1) + q == power + n, "l=" & $l
   let elapsed = getMonoTime() - start
-  doAssert elapsed < initDuration(seconds = when defined(release): 5 else: 20), $elapsed
+  doAssert elapsed < initDuration(seconds = when defined(release): 5 else: 60), $elapsed
 
 randomUpdatesMatchSeq()
 emptyAndOutOfRange()
