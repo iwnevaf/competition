@@ -31,3 +31,4 @@
 - [解答用プロジェクトと提出用の展開](bundle.md)
 - [解答用プロジェクトのコマンド（cpt）](cpt.md)
 - [VS Code の開発環境](vscode.md)
+- [Nim 版ライブラリ](nim/README.md)
