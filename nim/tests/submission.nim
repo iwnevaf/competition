@@ -1,12 +1,14 @@
 ## 提出例を単一ファイルに展開してコンパイルし、`tests/problems/` のサンプルで確かめる。
 ## `library_checker_*` はサンプルがなくてもよい（公式ケースは `library_checker.nim` で確かめる）。
 ## 名前（拡張子なし）を引数に書くと、その提出例だけを対象にする。
+## `competition` で始まる最上位の名前がモジュール間で重複しないことも確かめる。
 import submission_support
 import std/[math, os, osproc, random, streams, strutils]
 
 # 総和が 64 ビットを超えるサンプルは対象外（docs/nim/modules.md の「検証条件」）。
 const excluded = ["scanner_signed_sum/over_i64", "scanner_signed_sum/under_i64"]
 
+checkUniqueNames()
 let work = workDir("submission")
 var names, commands: seq[string]
 for f in walkFiles(nimRoot / "examples" / "*.nim"):
