@@ -3,8 +3,10 @@ import competition/lambda
 import competition/lazy_iterator
 import competition/monoid
 import competition/binary_power
+import competition/scanner
 export algebra
 export lambda
 export lazy_iterator
 export monoid
 export binary_power
+export scanner

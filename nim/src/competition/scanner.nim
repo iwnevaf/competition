@@ -1,0 +1,132 @@
+import std/parseutils
+import competition/lambda
+
+type Scanner* = ref object
+  ## 空白（スペース・`\t`・`\n`・`\x0C`・`\r`）で区切られたトークンを先頭から順に読む。
+  buf: string
+  pos: int
+  file: File
+
+proc initScanner*(input: sink string): Scanner =
+  ## 入力全体を受け取る。提出コードでは `initScanner(stdin.readAll)` と書く。
+  Scanner(buf: input)
+
+proc initScanner*(file: File): Scanner =
+  ## `file` から、トークンが必要になったときだけ 1 行ずつ読み足す。
+  Scanner(file: file)
+
+proc interactiveScanner*(): Scanner =
+  ## 標準入力を 1 行ずつ読む。インタラクティブ問題で使う。
+  ## 出力には 1 行ごとに flush する `echo` を使う（`stdout.writeLine` は flush しない）。
+  initScanner(stdin)
+
+proc competitionAdvance(sc: Scanner): int =
+  const spaces = {' ', '\t', '\n', '\x0C', '\r'}
+  while true:
+    while sc.pos < sc.buf.len and sc.buf[sc.pos] in spaces: sc.pos.inc
+    if sc.pos < sc.buf.len: break
+    doAssert sc.file != nil, "Scanner: 入力にトークンが残っていない"
+    sc.pos = 0
+    var found = false
+    try: found = sc.file.readLine(sc.buf)
+    except IOError as e: raise newException(AssertionDefect, "Scanner: 行を読めない: " & e.msg)
+    doAssert found, "Scanner: トークンが残っていないまま EOF に達した"
+  result = sc.pos
+  while sc.pos < sc.buf.len and sc.buf[sc.pos] notin spaces: sc.pos.inc
+
+proc nextToken*(sc: Scanner): string =
+  ## 次のトークンを返し、読み取り位置を進める。残っていなければ `Defect`。
+  let start = sc.competitionAdvance
+  sc.buf[start ..< sc.pos]
+
+proc parse*[T: SomeInteger](t: typedesc[T]; s: openArray[char]): T =
+  ## 10 進の整数を読む。先頭に `+`、符号付きの型では `-` も書ける。書式の誤りと範囲外は `ValueError`。
+  let negative = T is SomeSignedInt and s.len > 0 and s[0] == '-'
+  let limit = uint64(high(T)) + uint64(negative)
+  let first = int(negative or s.len > 0 and s[0] == '+')
+  if first == s.len: raise newException(ValueError, "数字がない")
+  var r = 0'u64
+  for i in first ..< s.len:
+    if s[i] notin {'0' .. '9'}: raise newException(ValueError, "数字でない文字がある")
+    let d = uint64(ord(s[i]) - ord('0'))
+    if i >= 18 and r > (limit - d) div 10: raise newException(ValueError, "範囲外の値")
+    r = r * 10 + d
+  if r > limit: raise newException(ValueError, "範囲外の値")
+  cast[T](if negative: 0'u64 - r else: r)
+
+proc parse*[T: SomeFloat](t: typedesc[T]; s: openArray[char]): T =
+  ## 浮動小数を読む。書式の誤りは `ValueError`。
+  var x: BiggestFloat
+  let valid = s.len > 0 and '_' notin s and parseBiggestFloat(s, x) == s.len and
+    (s[^1] in {'0' .. '9'} or s[^1] == '.' and s.len > 1 and s[^2] in {'0' .. '9'} or s[^1] in {'n', 'N', 'f', 'F'})
+  if not valid: raise newException(ValueError, "浮動小数でない")
+  T(x)
+
+proc parse*(t: typedesc[char]; s: openArray[char]): char =
+  ## 1 バイトの文字を読む。長さが 1 でなければ `ValueError`。
+  if s.len != 1: raise newException(ValueError, "1 文字でない")
+  s[0]
+
+proc parse*(t: typedesc[bool]; s: openArray[char]): bool =
+  ## `true` か `false` を読む。それ以外は `ValueError`。
+  if s == "true": return true
+  if s != "false": raise newException(ValueError, "true でも false でもない")
+
+proc parse*(t: typedesc[string]; s: openArray[char]): string =
+  ## 文字列をそのまま返す。
+  result = newString(s.len)
+  for i, c in s: result[i] = c
+
+proc read*[T](sc: Scanner; t: typedesc[T]): T =
+  ## 次のトークンを `parse(T, s)` で変換する。独自の型では、`string` か `openArray[char]` を受け取り、失敗で `ValueError` を送出する `parse` を多重定義する。
+  ## 変換に失敗したら、トークンと型名を含むメッセージの `Defect`。
+  mixin parse
+  let start = sc.competitionAdvance
+  template token: untyped = sc.buf.toOpenArray(start, sc.pos - 1)
+  try:
+    when compiles(parse(T, token)): result = parse(T, token)
+    else: result = parse(T, sc.buf[start ..< sc.pos])
+  except ValueError as e:
+    raise newException(AssertionDefect,
+      "Scanner: \"" & sc.buf[start ..< sc.pos] & "\" を " & $T & " として読めない: " & e.msg)
+
+proc competitionReadSeq[F](sc: Scanner; n: int; f: F; T: typedesc): seq[T] =
+  doAssert n >= 0, "Scanner: 個数が負"
+  result = newSeqOfCap[T](n)
+  for _ in 0 ..< n: result.add f.call(sc)
+
+template readSeq*(sc: Scanner; n: int; f: untyped): untyped =
+  ## `f(sc)` を `n` 回呼んだ結果を、呼んだ順に並べる。`sc.readSeq(h, s => s.nextString)` のように使う。
+  block:
+    let g = lam(f, Scanner)
+    competitionReadSeq(sc, n, g, typeof(g.call(sc)))
+
+proc nextInt*(sc: Scanner): int =
+  ## `int` を読む。
+  sc.read(int)
+
+proc nextInt1*(sc: Scanner): int =
+  ## 1 始まりの値を読んで 0 始まりにする。1 未満の値なら `Defect`。
+  result = sc.nextInt
+  if result < 1: raise newException(AssertionDefect, "Scanner: nextInt1 で読んだ値が 1 未満: " & $result)
+  result.dec
+
+proc nextFloat*(sc: Scanner): float =
+  ## `float` を読む。
+  sc.read(float)
+
+proc nextChar*(sc: Scanner): char =
+  ## 1 文字（1 バイト）のトークンを読む。2 文字以上なら `Defect`。
+  sc.read(char)
+
+proc nextString*(sc: Scanner): string =
+  ## トークンを文字列として読む。
+  sc.nextToken
+
+proc ints*(sc: Scanner; n: int): seq[int] =
+  ## `int` を `n` 個読む。
+  sc.readSeq(n, s => s.nextInt)
+
+proc chars*(sc: Scanner): seq[char] =
+  ## 次のトークンを文字（1 バイトずつ）の列にする。
+  @(sc.nextToken)
