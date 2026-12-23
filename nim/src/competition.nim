@@ -9,6 +9,7 @@ import competition/binary_search
 import competition/sorted_table
 import competition/collection
 import competition/count_table
+import competition/coordinate_compression
 import competition/scanner
 import competition/yes_no
 import competition/index_or_minus_one
@@ -23,6 +24,7 @@ export binary_search
 export sorted_table
 export collection
 export count_table
+export coordinate_compression
 export scanner
 export yes_no
 export index_or_minus_one
