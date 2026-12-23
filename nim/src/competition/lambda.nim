@@ -1,0 +1,423 @@
+import std/macros
+import std/macrocache
+import std/strutils
+import std/typetraits
+from std/sugar import `=>`
+export sugar.`=>`
+
+const competitionFns = CacheSeq"competition.fns"
+const competitionCount = CacheCounter"competition.count"
+const competitionLocals = {nskVar, nskLet, nskParam, nskForVar, nskResult, nskTemp}
+
+type
+  Fn*[E, U; ID: static int] = object
+    ## `lam` が作る関数。`E` は捕捉した値、`U` は返り値の型、`ID` は手続きの番号。
+    env*: E
+  ByVal*[T] = object
+    ## 所有せずに持つ値。`seq` などは中身を元の変数と共有する。
+    v* {.cursor.}: T
+  ByOwn*[T] = object
+    ## 所有する小さな値（`ref`・クロージャ）。
+    v*: T
+  ByBox*[T] = object
+    ## 所有する値。複製しても中身は共有する。
+    r*: ref T
+  ByRef*[T] = object
+    ## 変数への参照。
+    p*: ptr T
+  ByView*[T] = object
+    ## `openArray` への参照。
+    p*: ptr UncheckedArray[T]
+    n*: int
+
+template isSmall*(T: typedesc): bool =
+  ## 参照ではなく値のまま受け渡す大きさか。
+  sizeof(T) <= 24
+
+template isPlain*(T: typedesc): bool =
+  ## ヒープを使わない小さな型か。
+  supportsCopyMem(T) and sizeof(T) <= 24
+
+template isOpenArray*(x: typed): bool =
+  ## `openArray` か（`seq`・`string`・`array` は除く）。
+  x is openArray and x isnot (seq | string | array)
+
+macro competitionCallFn(id: static int; e: typed; args: varargs[typed]): untyped =
+  if id < 0: result = newCall(newDotExpr(e, ident"v"))
+  else: result = newCall(competitionFns[id], e)
+  for a in args: result.add a
+
+template call*[E, U; ID: static int](f: Fn[E, U, ID]; args: varargs[untyped]): untyped =
+  ## 関数を呼ぶ。
+  competitionCallFn(ID, f.env, args)
+
+template callNoArg*[E, U; ID: static int](f: Fn[E, U, ID]): untyped =
+  ## 引数のない関数を呼ぶ。
+  competitionCallFn(ID, f.env)
+
+proc competitionNamed(n: NimNode; prefix: string): bool =
+  n.kind == nnkSym and n.strVal.len >= prefix.len and n.strVal[0 ..< prefix.len] == prefix
+
+proc competitionOwner(n: NimNode): NimNode =
+  {.push warning[Deprecated]: off.}
+  result = n.owner
+  {.pop.}
+
+proc competitionIsLocalProc(n: NimNode): bool =
+  if n.symKind notin {nskProc, nskFunc} or competitionNamed(n, "competitionFn"): return false
+  let impl = n.getImpl
+  let owner = n.competitionOwner
+  owner.kind == nnkSym and owner.symKind in {nskProc, nskFunc, nskIterator, nskMethod, nskConverter} and
+    impl.kind in RoutineNodes and impl[2].kind == nnkEmpty
+
+proc competitionIsType(n: NimNode): bool =
+  if n.typeKind == ntyTypeDesc: return true
+  let t = n.getTypeInst
+  t.kind == nnkBracketExpr and t[0].eqIdent("typedesc")
+
+proc competitionDefs(n: NimNode; inner: var seq[NimNode]) =
+  template addSym(c: NimNode) =
+    let d = if c.kind == nnkPragmaExpr: c[0] else: c
+    if d.kind == nnkSym: inner.add d
+  case n.kind
+  of nnkIdentDefs, nnkForStmt:
+    for i in 0 ..< n.len - 2: addSym n[i]
+  of nnkVarTuple:
+    for i in 0 ..< n.len - 1: addSym n[i]
+  of RoutineNodes:
+    addSym n[0]
+    if n.len > 7: addSym n[7]
+  of nnkExceptBranch:
+    for c in n:
+      if c.kind == nnkInfix: addSym c[2]
+  else: discard
+  for c in n: competitionDefs(c, inner)
+
+proc competitionUses(n: NimNode; inner: seq[NimNode]; caps: var seq[NimNode]) =
+  case n.kind
+  of nnkSym:
+    if (n.symKind in competitionLocals and not n.competitionIsType or n.competitionIsLocalProc) and
+        n notin inner and n notin caps:
+      caps.add n
+  of nnkDotExpr: competitionUses(n[0], inner, caps)
+  of nnkTypeSection, nnkTypeOfExpr: discard
+  of RoutineNodes:
+    var found: seq[NimNode]
+    competitionUses(n.body, inner, found)
+    for c in found:
+      var hidden = false
+      for i in 1 ..< n[3].len:
+        for j in 0 ..< n[3][i].len - 2:
+          let p = n[3][i][j]
+          if p.kind in {nnkSym, nnkIdent} and p.eqIdent(c.strVal): hidden = true
+      if not hidden and c notin caps: caps.add c
+  of nnkIdentDefs, nnkVarTuple: competitionUses(n[^1], inner, caps)
+  of nnkObjConstr:
+    for i in 1 ..< n.len: competitionUses(n[i], inner, caps)
+  of nnkExprColonExpr, nnkConv, nnkCast: competitionUses(n[1], inner, caps)
+  else:
+    for c in n: competitionUses(c, inner, caps)
+
+proc competitionHasRoutine(n: NimNode): bool =
+  if n.kind == nnkProcDef and competitionNamed(n[0], "competitionFn"): return false
+  if n.kind in {nnkProcDef, nnkFuncDef, nnkLambda, nnkDo, nnkIteratorDef}: return true
+  for c in n:
+    if competitionHasRoutine(c): return true
+
+proc competitionView[T](a: openArray[T]): ByView[T] {.inline.} =
+  ByView[T](p: cast[ptr UncheckedArray[T]](if a.len > 0: a[0].unsafeAddr else: nil), n: a.len)
+
+proc competitionClosure[T: proc](x: T): T {.inline.} = x
+
+proc competitionBox[T](x: T): ByBox[T] {.inline.} =
+  new result.r
+  result.r[] = x
+
+proc competitionValue[T](x: T): T {.inline.} = x
+
+template competitionCapVar*(x: typed): untyped =
+  when isOpenArray(x): competitionView(x)
+  else: ByRef[typeof(x)](p: addr x)
+
+template competitionCapProc*(x: typed): untyped =
+  block:
+    type P = typeof(competitionClosure(x))
+    ByOwn[P](v: x)
+
+template competitionCapLet*(x: typed): untyped =
+  when isOpenArray(x): competitionView(x)
+  elif x is array:
+    when isSmall(typeof(x)): ByVal[typeof(x)](v: x)
+    else: ByRef[typeof(x)](p: addr x)
+  else:
+    block:
+      type P = typeof(competitionValue(x))
+      when P is (ref | proc): ByOwn[P](v: x)
+      elif isSmall(P): ByVal[P](v: x)
+      else: ByRef[P](p: addr x)
+
+template competitionCapInner*(x: typed): untyped =
+  when typeof(x) is (ref | proc): ByOwn[typeof(x)](v: x)
+  elif isPlain(typeof(x)): ByVal[typeof(x)](v: x)
+  else: competitionBox(x)
+
+proc competitionBind(id, cap: NimNode; isProc, mutable: bool): NimNode =
+  if isProc and not mutable:
+    return quote do:
+      let `id` {.used, cursor.} = `cap`.v
+  if isProc:
+    let args = ident"competitionArgs"
+    return quote do:
+      template `id`(): untyped {.used, dirty.} =
+        mixin `cap`
+        when `cap` is ByRef: `cap`.p[]
+        else: `cap`.v
+      template `id`(`args`: varargs[untyped]): untyped {.used, dirty.} =
+        mixin `cap`
+        when `cap` is ByRef: `cap`.p[](`args`)
+        else: `cap`.v(`args`)
+  result = quote do:
+    template `id`: untyped {.used, dirty.} =
+      mixin `cap`
+      when `cap` is ByRef: `cap`.p[]
+      elif `cap` is ByView: toOpenArray(`cap`.p, 0, `cap`.n - 1)
+      elif `cap` is ByBox: `cap`.r[]
+      else: `cap`.v
+
+proc competitionDestructure(pat, src, outp: NimNode; probe, mutable: bool) =
+  for i, c in pat:
+    let e = nnkBracketExpr.newTree(src, newLit(i))
+    if c.kind in {nnkPar, nnkTupleConstr}: competitionDestructure(c, e, outp, probe, mutable)
+    elif not c.eqIdent("_"):
+      let name = nnkPragmaExpr.newTree(c, nnkPragma.newTree(ident"used"))
+      let decl = (if mutable: nnkVarSection else: nnkLetSection).newTree(newIdentDefs(name, newEmptyNode(), e))
+      if probe: outp.add decl
+      else:
+        let alias = quote do:
+          template `c`: untyped {.used, dirty.} = `e`
+        if mutable: outp.add alias
+        else:
+          outp.add quote do:
+            when isPlain(typeof(`e`)): `decl`
+            else: `alias`
+
+proc competitionReplaceSym(n: NimNode; syms, ids: seq[NimNode]; hit: var seq[bool]): NimNode =
+  if n.kind == nnkSym:
+    for i, s in syms:
+      if s == n:
+        hit[i] = true
+        return ids[i]
+    return n
+  result = n
+  for i in 0 ..< n.len: result[i] = competitionReplaceSym(n[i], syms, ids, hit)
+
+template competitionSink*(T: typedesc): typedesc =
+  ## 所有権ごと受け取る引数の型。
+  when supportsCopyMem(T): T
+  else: sink T
+
+proc competitionTypeOf(t: NimNode): NimNode =
+  if t.kind == nnkVarTy or t.kind in {nnkCommand, nnkCall} and t[0].eqIdent("sink"): t[^1] else: t
+
+proc competitionMentions(n: NimNode; name: string): bool =
+  if n.kind in {nnkSym, nnkIdent, nnkOpenSymChoice, nnkClosedSymChoice}: return n.eqIdent(name)
+  if n.kind in {nnkStrLit .. nnkTripleStrLit}: return name in n.strVal
+  for c in n:
+    if competitionMentions(c, name): return true
+
+proc competitionArgOf*[T](t: typedesc[T]): var T =
+  ## 型を調べるための仮の値。評価しない。
+  var p: ptr T
+  p[]
+
+macro competitionRegister*(f: typed): untyped =
+  result = newLit(competitionFns.len)
+  competitionFns.add f
+
+macro competitionBuild*(isVoid: static bool; types, pats, body: untyped; probe: typed): untyped =
+  var inner, caps: seq[NimNode]
+  competitionDefs(probe, inner)
+  competitionUses(probe, inner, caps)
+  var isClosure = competitionHasRoutine(probe)
+  block:
+    var kept: seq[NimNode]
+    for c in caps:
+      if competitionNamed(c, "competition") or competitionMentions(body, c.strVal): kept.add c
+      else: isClosure = true
+    caps = kept
+  let fn = genSym(nskProc, "competitionFn")
+  let env = genSym(nskLet, "env")
+  competitionCount.inc
+  let e = ident("competitionEnv" & $competitionCount.value)
+  let values = nnkTupleConstr.newTree()
+  let prelude = newStmtList()
+  var uniqs: seq[NimNode]
+  for c in caps:
+    if competitionNamed(c, "competitionCap"): uniqs.add ident(c.strVal)
+    else:
+      competitionCount.inc
+      uniqs.add ident("competitionCap" & $competitionCount.value)
+  var hit = newSeq[bool](caps.len)
+  var syms = caps
+  var aliases: seq[NimNode]
+  for u in uniqs: aliases.add ident(u.strVal & "Alias")
+  let body = competitionReplaceSym(body.copyNimTree, syms, aliases, hit)
+  for i, c in caps:
+    let fld = ident("c" & $i)
+    let cap = uniqs[i]
+    if competitionNamed(c, "competitionCap"):
+      values.add newColonExpr(fld, c)
+      aliases[i] = cap
+    else:
+      let mutable = c.symKind in {nskVar, nskResult} or c.getTypeInst.kind == nnkVarTy
+      let isLocalProc = c.symKind in {nskProc, nskFunc}
+      let isInner = c.symKind == nskLet and competitionNamed(c.competitionOwner, "competitionFn")
+      values.add newColonExpr(fld, newCall(
+        if isLocalProc: bindSym"competitionCapProc"
+        elif mutable: bindSym"competitionCapVar"
+        elif isInner: bindSym"competitionCapInner"
+        else: bindSym"competitionCapLet", if isLocalProc and not hit[i]: ident(c.strVal) else: c))
+      let isProc = isLocalProc or c.getTypeImpl.kind == nnkProcTy
+      var shadowed = false
+      for j, d in caps:
+        if j != i and not hit[j] and d.strVal == c.strVal: shadowed = true
+      if hit[i]: prelude.add competitionBind(aliases[i], cap, isProc, mutable)
+      if not (hit[i] and shadowed): prelude.add competitionBind(ident(c.strVal), cap, isProc, mutable)
+    prelude.insert 0, quote do:
+      let `cap` {.used, cursor.} = `e`.`fld`
+  if caps.len == 0: values.add newLit(0)
+
+  let params = nnkFormalParams.newTree(if isVoid: newEmptyNode() else: ident"auto")
+  let probeCall = newCall(fn, env)
+  let closureCall = newCall(fn)
+  for i, t in types:
+    let mutable = t.kind == nnkVarTy
+    var x = pats[i]
+    if x.kind notin {nnkIdent, nnkSym} or x.eqIdent("_"):
+      competitionCount.inc
+      x = ident("competitionArg" & $competitionCount.value)
+      if pats[i].kind in {nnkPar, nnkTupleConstr}:
+        competitionDestructure(pats[i], x, prelude, false, mutable)
+    let base = competitionTypeOf(t)
+    params.add newIdentDefs(x, if mutable or base == t: t else: newCall(bindSym"competitionSink", base))
+    let arg = newCall(bindSym"competitionArgOf", base)
+    probeCall.add arg
+    closureCall.add arg
+  let code = newStmtList(prelude, newBlockStmt(body))
+  let def = newProc(fn, body = code)
+  def[3] = params
+  let decl = newStmtList(newLetStmt(env, values))
+  let ret = proc (c: NimNode): NimNode =
+    if isVoid: ident"void" else: newCall(ident"typeof", c)
+  if isClosure:
+    code.insert 0, quote do:
+      let `e` {.cursor.} = `env`
+    def.pragma = nnkPragma.newTree(ident"closure")
+    let u = ret(closureCall)
+    decl.add def
+    decl.add quote do:
+      Fn[ByOwn[typeof(`fn`)], `u`, -1](env: ByOwn[typeof(`fn`)](v: `fn`))
+  else:
+    params.insert 1, newIdentDefs(e, newCall(ident"typeof", env))
+    def.pragma = nnkPragma.newTree(ident"nimcall", ident"inline")
+    let u = ret(probeCall)
+    decl.add def
+    let register = bindSym"competitionRegister"
+    decl.add quote do:
+      Fn[typeof(`env`), `u`, `register`(`fn`)](env: `env`)
+  result = newBlockStmt(decl)
+
+proc competitionPattern(n: NimNode): NimNode =
+  case n.kind
+  of nnkExprColonExpr: competitionPattern(n[0])
+  of nnkSym, nnkOpenSymChoice, nnkClosedSymChoice, nnkIdent, nnkAccQuoted: ident($n)
+  of nnkPar, nnkTupleConstr:
+    let t = nnkTupleConstr.newTree()
+    for c in n: t.add competitionPattern(c)
+    t
+  of nnkPragmaExpr: competitionPattern(n[0])
+  else:
+    error("ラムダの引数は名前か、名前の組で書く", n)
+
+proc competitionNames(n: NimNode; names: var seq[string]) =
+  if n.kind == nnkIdent: names.add n.strVal
+  else:
+    for c in n: competitionNames(c, names)
+
+proc competitionUnbind(n: NimNode; names: seq[string]): NimNode =
+  if n.kind in {nnkSym, nnkOpenSymChoice, nnkClosedSymChoice}:
+    for p in names:
+      if n.eqIdent(p): return ident(p)
+    return n
+  result = n
+  for i in 0 ..< n.len: result[i] = competitionUnbind(n[i], names)
+
+proc competitionNoReturn(n: NimNode; found: var bool): NimNode =
+  if n.kind in RoutineNodes: return n
+  if n.kind == nnkInfix and n[0].eqIdent("=>"): return n
+  if n.kind == nnkReturnStmt:
+    found = true
+    let stop = newCall(bindSym"quit", newLit(0))
+    return if n[0].kind == nnkEmpty: stop
+      else: newStmtList(nnkDiscardStmt.newTree(competitionNoReturn(n[0], found)), stop)
+  result = n
+  for i in 0 ..< n.len: result[i] = competitionNoReturn(n[i], found)
+
+proc competitionLam(isVoid: bool; f, types: NimNode): NimNode =
+  var f = f
+  while f.kind in {nnkStmtListExpr, nnkStmtList, nnkHiddenStdConv, nnkHiddenSubConv, nnkPar} and
+      f.len > 0 and f[^1].kind in {nnkLambda, nnkHiddenStdConv, nnkHiddenSubConv, nnkStmtListExpr, nnkInfix}:
+    if f.kind == nnkPar or f[^1].kind != nnkInfix: f = f[^1]
+    else: break
+  let pats = nnkTupleConstr.newTree()
+  var body: NimNode
+  if f.kind == nnkInfix and f[0].eqIdent("=>"):
+    let p = competitionPattern(f[1])
+    if types.len == 1 and not (p.kind == nnkTupleConstr and p.len == 1): pats.add p
+    elif p.kind == nnkTupleConstr:
+      for c in p: pats.add c
+    else: pats.add p
+    body = f[2]
+  elif f.kind == nnkLambda and f[3][0].kind in {nnkEmpty, nnkIdent, nnkSym} and
+      (f[3][0].kind == nnkEmpty or f[3][0].eqIdent("auto")):
+    for i in 1 ..< f[3].len:
+      for j in 0 ..< f[3][i].len - 2: pats.add competitionPattern(f[3][i][j])
+    if types.len == 1 and pats.len > 1:
+      let p = pats.copyNimTree
+      pats.del(0, pats.len)
+      pats.add p
+    body = f[6]
+  else:
+    body = newCall(f)
+    for _ in types:
+      competitionCount.inc
+      let x = ident("competitionArg" & $competitionCount.value)
+      pats.add x
+      body.add x
+  if pats.len != types.len: error("ラムダの引数は " & $types.len & " 個で書く", f)
+  var names: seq[string]
+  competitionNames(pats, names)
+  body = competitionUnbind(body.copyNimTree, names)
+  let decl = newStmtList()
+  for i, t in types:
+    let mutable = t.kind == nnkVarTy
+    let isName = pats[i].kind == nnkIdent and not pats[i].eqIdent("_")
+    let d = if isName: pats[i] else: genSym(nskVar, "d")
+    decl.add nnkVarSection.newTree(newIdentDefs(
+      nnkPragmaExpr.newTree(d, nnkPragma.newTree(ident"used")), competitionTypeOf(t)))
+    if pats[i].kind == nnkTupleConstr: competitionDestructure(pats[i], d, decl, true, mutable)
+  var found = false
+  decl.add competitionNoReturn(body.copyNimTree, found)
+  newCall(bindSym"competitionBuild", newLit(isVoid), types, pats, body, newBlockStmt(decl))
+
+macro lam*(f: untyped; types: varargs[untyped]): untyped =
+  ## `x => 式`・手続き・クロージャの変数を `Fn` にする。`types` は引数の型で、変更する引数は `var T`、所有権ごと渡す引数は `sink T` と書く。
+  let ts = nnkTupleConstr.newTree()
+  for t in types: ts.add t
+  competitionLam(false, f, ts)
+
+macro lamVoid*(f: untyped; types: varargs[untyped]): untyped =
+  ## 値を返さない関数を作る `lam`。
+  let ts = nnkTupleConstr.newTree()
+  for t in types: ts.add t
+  competitionLam(true, f, ts)

@@ -2,7 +2,7 @@
 
 Rust 版とほぼ同じ名前・インターフェースの Nim 版を `nim/` に作る。Rust 版も残す。この移植では Rust 版のライブラリを変更しない（`cpt` は Nim に対応させる）。
 
-> 段階 1（仕様）の文書である。ここに書いた API は未実装で、`nim/` には試作だけがある。
+> [遅延イテレータ](iterator.md)（段階 2）まで実装した。[モジュールの対応](modules.md)と[解答と提出](submission.md)の API は未実装で、段階 3 で実装する。
 
 - [規約](conventions.md): 命名、型の対応、呼び出し方、エラー、コンパイル条件
 - [遅延イテレータ](iterator.md): 仕様と、実装方式を選んだ計測
@@ -35,9 +35,8 @@ nim/
   src/
     competition.nim          全モジュールを再公開する入口
     competition/<module>.nim 各モジュール（Rust の src/<module>.rs に対応）
-  tests/                     テスト
+  tests/                     テスト（`run.nim` でまとめて実行する）
   examples/                  提出例
-  experiments/               方式を選ぶための試作と計測（ライブラリではない）
 ```
 
 解答は `import competition` だけで全モジュールを使える。
