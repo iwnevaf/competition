@@ -2,6 +2,8 @@
 
 ライブラリのリポジトリとは別のディレクトリで、ライブラリを依存に追加して解答を書き、提出時に単一ファイルへ展開する。
 
+Nim の解答の構成と展開の規則は [Nim の解答と提出](nim/submission.md)に書く。この文書では Rust の解答を扱う。
+
 展開は [`cpt`](cpt.md) の `cpt bundle` で行う。この文書は解答用プロジェクトの構成と展開の規則を扱い、`cpt` のほかのコマンドは [cpt.md](cpt.md) にまとめる。
 
 ## 使い方
@@ -81,13 +83,14 @@ cpt new -f a      # 既にある解答をテンプレートで置き換える
 ## コマンドの契約
 
 ```text
-cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-unpublished]
+cpt bundle <NAME | FILE> [--lang <rust|nim>] [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-unpublished]
 ```
 
 | 引数 | 内容 |
 |---|---|
 | `<NAME>` | 問題名。解答用プロジェクト（`CONTEST_DIR`、なければライブラリの隣の `contest/`）の `src/bin/<NAME>.rs` を展開する |
-| `<FILE>` | 解答のソース。`/` を含むか `.rs` で終わる引数はパスとみなす。親ディレクトリをたどって最初に見つかる `Cargo.toml` を解答用プロジェクトとする |
+| `<FILE>` | 解答のソース。`/` を含むか `.rs`・`.nim` で終わる引数はパスとみなす。`.rs` では、親ディレクトリをたどって最初に見つかる `Cargo.toml` を解答用プロジェクトとする |
+| `--lang <rust\|nim>` | 解答の言語。省略時は、解答がある方か、パスの拡張子で決める（[言語の選択](nim/submission.md#言語の選択)） |
 | `-o <OUT>` | 出力先。省略時は標準出力 |
 | `--codeforces` | 使うモジュールだけに絞る |
 | `--library <DIR>` | ライブラリの場所。省略時はツールのインストール元の親ディレクトリ |

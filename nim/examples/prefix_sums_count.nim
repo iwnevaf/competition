@@ -1,11 +1,10 @@
 import competition
-import std/strutils
 
-proc solve(input: string) =
-  let tokens = input.splitWhitespace
-  let s = tokens[2]
-  let sums = once(0).chain(s.iter.scan(0, (acc, c) => (acc += ord(c == 'a'); some(acc)))).collect
-  let queries = tokens.iter.skip(3).map(parseInt).collect
-  for q in queries.chunks(2): stdout.writeLine sums[q[1]] - sums[q[0]]
+proc solve(sc: Scanner) =
+  let (_, q) = (sc.nextInt, sc.nextInt)
+  let counts = initPrefixSums(sc.nextString.iter.map(c => ord(c == 'a')), Additive[int]())
+  for _ in 0 ..< q:
+    let (l, r) = (sc.nextInt, sc.nextInt)
+    stdout.writeLine counts.fold(l ..< r)
 
-solve(stdin.readAll)
+solve(initScanner(stdin.readAll))

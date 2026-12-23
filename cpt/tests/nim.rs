@@ -1,0 +1,512 @@
+//! Nim の解答に対する `cpt`。`nim` が要るテストは `#[ignore]` にしている。
+//!
+//! 実行方法: `cargo test -p cpt --test nim -- --ignored`（`nim` 2.2.4 を PATH に入れておく）。
+
+mod support;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use support::{Workspace, copy, parallel, root};
+
+/// 解答用プロジェクトの場所。中身は `cpt new` で作る。
+struct Contest {
+    workspace: Workspace,
+}
+
+impl Contest {
+    /// 解答用プロジェクトのディレクトリがない状態で始める。
+    fn new(name: &str) -> Self {
+        let workspace = Workspace::new(&format!("nim-{name}"));
+        fs::remove_dir_all(workspace.path("contest")).unwrap();
+        Self { workspace }
+    }
+
+    /// `cpt new --lang nim a` を済ませた状態で始める。
+    fn with_solution(name: &str, source: &str) -> Self {
+        let contest = Self::new(name);
+        contest.ok(&["new", "--lang", "nim", "a"]);
+        contest.write("nim/a.nim", source);
+        contest
+    }
+
+    fn path(&self, file: &str) -> PathBuf {
+        self.workspace.path("contest").join(file)
+    }
+
+    fn write(&self, file: &str, content: &str) {
+        let path = self.path(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+    }
+
+    fn read(&self, file: &str) -> String {
+        fs::read_to_string(self.path(file)).unwrap()
+    }
+
+    /// `test` と `bundle` では、テスト用に写したライブラリを使う。
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_cpt"));
+        command
+            .args(args)
+            .env("CONTEST_DIR", self.workspace.path("contest"))
+            .env("NO_COLOR", "1")
+            .current_dir(&self.workspace.0)
+            .stdin(Stdio::null());
+        if ["test", "bundle"].contains(&args[0]) {
+            command
+                .arg("--library")
+                .arg(self.workspace.path("competition"));
+        }
+        command
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.command(args).output().unwrap()
+    }
+
+    /// 成功することを確かめて、標準出力を返す。
+    fn ok(&self, args: &[&str]) -> String {
+        let output = self.run(args);
+        assert!(output.status.success(), "{args:?}: {}", stderr(&output));
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    /// 終了コード 2 で失敗することを確かめて、標準エラー出力を返す。
+    fn error(&self, args: &[&str]) -> String {
+        let output = self.run(args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
+        assert!(output.stdout.is_empty(), "{args:?}: {output:?}");
+        stderr(&output)
+    }
+
+    /// `nim/` にあるファイルの名前を返す。
+    fn solutions(&self) -> Vec<String> {
+        names(&self.path("nim"))
+    }
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+fn template(file: &str) -> String {
+    fs::read_to_string(root().join("cpt/template").join(file)).unwrap()
+}
+
+#[test]
+fn applies_nim_template_without_overwriting() {
+    let contest = Contest::new("new");
+    let output = contest.ok(&["new", "--lang", "nim", "a", "ex_1"]);
+    assert!(output.contains("a.nim") && output.contains("ex_1.nim"));
+    assert_eq!(names(&contest.path("")), [".gitignore", "nim"]);
+    assert_eq!(contest.solutions(), ["a.nim", "ex_1.nim", "nim.cfg"]);
+    assert_eq!(contest.read("nim/a.nim"), template("nim/a.nim"));
+    assert_eq!(contest.read(".gitignore"), template(".gitignore"));
+    // インストール元のライブラリは隣にないので、絶対パスになる。
+    assert_eq!(
+        contest.read("nim/nim.cfg"),
+        template("nim/nim.cfg").replace("$config/../../competition", root().to_str().unwrap())
+    );
+
+    for file in ["nim/a.nim", "nim/nim.cfg", ".gitignore"] {
+        contest.write(file, "edited");
+    }
+    let output = contest.run(&["new", "a", "b", "--lang", "nim"]);
+    assert!(output.status.success());
+    assert!(stderr(&output).contains("スキップ"));
+    assert_eq!(contest.read("nim/a.nim"), "edited");
+    assert_eq!(contest.read("nim/b.nim"), template("nim/a.nim"));
+    contest.ok(&["new", "-f", "--lang", "nim", "a"]);
+    assert_eq!(contest.read("nim/a.nim"), template("nim/a.nim"));
+    for file in ["nim/nim.cfg", ".gitignore"] {
+        assert_eq!(contest.read(file), "edited", "{file}");
+    }
+
+    // 既定は Rust で、同じ問題に両方の解答を置ける。
+    contest.ok(&["new", "a"]);
+    contest.ok(&["new", "--lang", "rust", "c"]);
+    assert_eq!(names(&contest.path("src/bin")), ["a.rs", "c.rs"]);
+}
+
+#[test]
+fn rejects_invalid_names_before_creating_anything() {
+    let contest = Contest::new("names");
+    for name in ["1", "a-b", "_a", "a__b", "competition", "", "a.nim", "../a"] {
+        contest.error(&["new", "--lang", "nim", name]);
+        contest.error(&["new", "a", name, "--lang", "nim"]);
+        assert!(!contest.path("").exists(), "{name}");
+    }
+    for args in [
+        &["new", "--lang"][..],
+        &["new", "a", "--lang", "python"],
+        &["new", "--lang", "nim"],
+        &["add", "--lang", "python", "a"],
+        &["add", "a", "--lang"],
+        &["test", "a", "--lang", "python"],
+        &["bundle", "a", "--lang", "python"],
+    ] {
+        assert!(contest.error(args).contains("usage: cpt"), "{args:?}");
+    }
+    assert!(!contest.path("").exists());
+}
+
+#[test]
+fn selects_language_for_add() {
+    let contest = Contest::new("add");
+    fs::write(contest.workspace.path("paste"), "1\n---\n2\n").unwrap();
+    let add = |args: &[&str]| {
+        let paste = fs::File::open(contest.workspace.path("paste")).unwrap();
+        contest
+            .command(args)
+            .stdin(paste)
+            .output()
+            .unwrap()
+            .status
+            .code()
+    };
+    let count = || names(&contest.path("cases/a")).len();
+    assert_eq!(add(&["add", "a"]), Some(2));
+    assert!(!contest.path("").exists());
+
+    contest.write("nim/a.nim", "");
+    assert_eq!(add(&["add", "a"]), Some(0));
+    assert_eq!(add(&["add", "--lang", "nim", "a"]), Some(0));
+    assert_eq!(add(&["add", "a", "--lang", "rust"]), Some(2));
+    assert_eq!(count(), 4);
+    contest.write("src/bin/a.rs", "");
+    assert_eq!(add(&["add", "a"]), Some(0));
+    assert_eq!(add(&["add", "a", "--lang", "rust"]), Some(0));
+    assert_eq!(count(), 8);
+
+    // 使えない名前の Nim の解答は、手で置いたものも扱わない。
+    contest.write("nim/a-b.nim", "");
+    assert_eq!(add(&["add", "a-b"]), Some(2));
+    contest.write("src/bin/a-b.rs", "");
+    assert_eq!(add(&["add", "a-b"]), Some(0));
+}
+
+#[test]
+fn rejects_ambiguous_or_missing_solution() {
+    let contest = Contest::new("select");
+    for command in ["test", "bundle"] {
+        assert!(contest.error(&[command, "a"]).contains("がない"));
+    }
+    assert!(!contest.path("").exists());
+    contest.write("cases/a/1.in", "1\n");
+    contest.write("nim/a.nim", "echo 1\n");
+    for command in ["test", "bundle"] {
+        let message = contest.error(&[command, "a", "--lang", "rust"]);
+        assert!(message.contains("a.rs がない"), "{message}");
+    }
+    contest.write("src/bin/a.rs", "fn main() {}\n");
+    for command in ["test", "bundle"] {
+        let message = contest.error(&[command, "a"]);
+        assert!(message.contains("--lang nim"), "{message}");
+        let args = [command, "b", "--lang", "nim"];
+        assert!(contest.error(&args).contains("b.nim がない"));
+    }
+
+    // パスで指定したときは拡張子で決める。
+    for (path, language) in [
+        ("contest/nim/a.nim", "rust"),
+        ("contest/src/bin/a.rs", "nim"),
+    ] {
+        let message = contest.error(&["bundle", path, "--lang", language]);
+        assert!(message.contains("食い違う"), "{message}");
+    }
+    let message = contest.error(&["bundle", "a.nim"]);
+    assert!(message.contains("a.nim: "), "{message}");
+
+    for args in [
+        &["bundle", "a", "--lang", "nim", "--codeforces"][..],
+        &["bundle", "contest/nim/a.nim", "--codeforces"],
+        &["test", "a", "--lang", "nim", "--bundled", "--codeforces"],
+        &["test", "a", "--lang", "nim", "--codeforces"],
+    ] {
+        assert!(contest.error(args).contains("--codeforces は"), "{args:?}");
+    }
+    assert!(!contest.path("target").exists());
+}
+
+#[test]
+fn rejects_unsupported_import_before_compiling() {
+    let contest = Contest::new("import");
+    for source in [
+        "import competition, std/strutils\n",
+        "from competition import gcd\n",
+        "import competition except gcd\n",
+    ] {
+        contest.write("nim/a.nim", source);
+        contest.write("submit.nim", "old");
+        let message = contest.error(&["bundle", "a", "-o", "contest/submit.nim"]);
+        assert!(message.contains("単独の行"), "{message}");
+        assert_eq!(contest.read("submit.nim"), "old");
+    }
+}
+
+#[test]
+fn detects_unpublished_nim_library() {
+    let contest = Contest::new("publish");
+    contest.write("nim/a.nim", "import competition\n");
+    let library = contest.workspace.path("competition/nim/src/competition");
+    fs::write(library.join("extra.nim"), "").unwrap();
+    assert!(contest.error(&["bundle", "a"]).contains("未コミット"));
+    contest.workspace.git(&["add", "."]);
+    contest.workspace.git(&["commit", "--quiet", "-m", "next"]);
+    assert!(contest.error(&["bundle", "a"]).contains("origin/main"));
+}
+
+#[test]
+fn reports_missing_nim() {
+    let contest = Contest::new("missing");
+    contest.write("nim/a.nim", "echo 1\n");
+    contest.write("cases/a/1.in", "1\n");
+    let output = contest
+        .command(&["test", "a"])
+        .env("PATH", contest.workspace.path("empty"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(stderr(&output).contains("nim を実行できない"));
+}
+
+#[test]
+#[ignore = "Nim 2.2.4 が PATH に必要"]
+fn new_solution_tests_and_bundles() {
+    let contest = Contest::new("fresh");
+    contest.ok(&["new", "--lang", "nim", "a"]);
+    // テンプレートの解答は何も出力しないので、期待出力が空のケースが通る。
+    contest.write("cases/a/1.in", "1\n");
+    contest.write("cases/a/1.out", "");
+    for args in [
+        &["test", "a"][..],
+        &["test", "a", "--lang", "nim"],
+        &["test", "a", "--debug"],
+        &["test", "a", "--bundled"],
+    ] {
+        assert!(contest.ok(args).contains("1/1 AC"), "{args:?}");
+    }
+
+    let source = contest.ok(&["bundle", "a"]);
+    assert!(source.starts_with("# competition: https://github.com/iwnevaf/competition/tree/"));
+    assert!(!source.contains("import competition"));
+    let submit = contest.path("submit.nim");
+    contest.ok(&["bundle", "a", "-o", submit.to_str().unwrap()]);
+    assert_eq!(contest.read("submit.nim"), source);
+    // パスで指定しても同じ出力になる。`a.nim` もパスとみなす。
+    assert_eq!(contest.ok(&["bundle", "contest/nim/a.nim"]), source);
+    let output = contest
+        .command(&["bundle", "a.nim", "--lang", "nim"])
+        .current_dir(contest.path("nim"))
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), source);
+
+    assert_eq!(contest.solutions(), ["a.nim", "nim.cfg"]);
+    assert_eq!(names(&contest.path("target")), ["cpt"]);
+    assert_eq!(names(&contest.path("target/cpt")), ["a"]);
+
+    // 雛形のままの nim.cfg は、隣の competition を指す。
+    contest.write("nim/nim.cfg", &template("nim/nim.cfg"));
+    assert!(contest.ok(&["test", "a"]).contains("1/1 AC"));
+
+    // 両方にあれば選べる。
+    contest.write("src/bin/a.rs", "fn main() { missing(); }\n");
+    assert!(contest.ok(&["test", "a", "--lang", "nim"]).contains("AC"));
+    assert_eq!(contest.ok(&["bundle", "--lang", "nim", "a"]), source);
+
+    // 出力先が解答と同じなら書かない。
+    contest.error(&["bundle", "contest/nim/a.nim", "-o", "contest/nim/a.nim"]);
+    assert_eq!(contest.read("nim/a.nim"), template("nim/a.nim"));
+}
+
+#[test]
+#[ignore = "Nim 2.2.4 が PATH に必要"]
+fn judges_nim_solution() {
+    let contest = Contest::with_solution(
+        "judge",
+        r#"import std/[os, strutils]
+let word = stdin.readAll.strip
+case word
+of "mode": echo defined(release)
+of "exit": quit(3)
+of "overflow":
+  var x = int.high - paramCount()
+  inc x
+  echo x
+of "loop":
+  while true: sleep(10)
+else:
+  stderr.writeLine "debug-marker"
+  echo word
+"#,
+    );
+    for (case, input, expected) in [
+        ("ac", "ok", Some("ok")),
+        ("exit", "exit", Some("x")),
+        ("loop", "loop", None),
+        ("over", "overflow", None),
+        ("run", "ok", None),
+        ("wa", "ok", Some("ng")),
+    ] {
+        contest.write(&format!("cases/a/{case}.in"), input);
+        if let Some(expected) = expected {
+            contest.write(&format!("cases/a/{case}.out"), expected);
+        }
+    }
+    let output = contest.run(&["test", "a", "-t", "0.5"]);
+    assert_eq!(output.status.code(), Some(1));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let verdicts: Vec<_> = stdout
+        .lines()
+        .filter(|line| !line.starts_with(' ') && !line.contains('/'))
+        .map(|line| {
+            let mut words = line.split_whitespace();
+            (words.next().unwrap(), words.next().unwrap())
+        })
+        .collect();
+    assert_eq!(
+        verdicts,
+        [
+            ("AC", "ac"),
+            ("RE", "exit"),
+            ("TLE", "loop"),
+            ("RE", "over"),
+            ("--", "run"),
+            ("WA", "wa")
+        ]
+    );
+    assert!(stderr(&output).contains("debug-marker"));
+
+    // ビルドの方式によって `-d:release` の有無が変わる。
+    contest.write("cases/a/mode.in", "mode");
+    for (args, release) in [
+        (&["test", "a", "mode"][..], "true"),
+        (&["test", "a", "mode", "--debug"], "false"),
+        (&["test", "a", "mode", "--bundled"], "true"),
+    ] {
+        contest.write("cases/a/mode.out", release);
+        assert!(contest.ok(args).contains("1/1 AC"), "{args:?}");
+    }
+
+    contest.write("nim/a.nim", "echo missing\n");
+    for args in [&["test", "a"][..], &["test", "a", "--bundled"]] {
+        let message = contest.error(args);
+        assert!(message.contains("undeclared identifier"), "{message}");
+    }
+    assert_eq!(contest.solutions(), ["a.nim", "nim.cfg"]);
+}
+
+#[test]
+#[ignore = "Nim 2.2.4 が PATH に必要"]
+fn rejects_unsupported_solutions() {
+    let contest = Contest::with_solution("limit", "");
+    contest.write("nim/helper.nim", "proc help*(): int = 1\n");
+    contest.write("submit.nim", "old");
+    let expanded = "import competition\n";
+    for source in [
+        // モジュール名での修飾。
+        "echo competition.zero(int)\n",
+        "echo algebra.zero(int)\n",
+        // 同じ引数の手続きと、同じ名前の型。
+        "proc nextInt(sc: Scanner): int = 1\n",
+        "proc yesNo(cond: bool): string = \"\"\necho yesNo(true)\n",
+        "type Scanner = object\n",
+        // 提出先にないファイル。
+        "import helper\necho help()\n",
+        "include helper\necho help()\n",
+        "import \"competition\"\n",
+    ] {
+        contest.write("nim/a.nim", &format!("{expanded}{source}"));
+        contest.error(&["bundle", "a", "-o", "contest/submit.nim"]);
+        assert_eq!(contest.read("submit.nim"), "old", "{source}");
+    }
+    contest.write("nim/a.nim", &format!("{expanded}echo zero(int)\n"));
+    contest.ok(&["bundle", "a", "-o", "contest/submit.nim"]);
+}
+
+#[test]
+#[ignore = "Nim 2.2.4 が PATH に必要"]
+fn bundles_file_with_config_in_its_directory() {
+    let contest = Contest::new("path");
+    let dir = contest.workspace.path("elsewhere");
+    fs::create_dir_all(&dir).unwrap();
+    // Nim の問題名に使えない名前でも、パスで指定すれば展開できる。
+    fs::write(
+        dir.join("a-b.nim"),
+        "import competition\nwhen not defined(marker): {.error: \"no config\".}\necho zero(int)\n",
+    )
+    .unwrap();
+    let message = contest.error(&["bundle", "elsewhere/a-b.nim"]);
+    assert!(message.contains("no config"), "{message}");
+    fs::write(dir.join("nim.cfg"), "define:marker\n").unwrap();
+    let source = contest.ok(&["bundle", "elsewhere/a-b.nim"]);
+    assert!(source.contains("ViewIter"));
+    assert_eq!(names(&dir), ["a-b.nim", "nim.cfg"]);
+    assert!(!contest.path("").exists());
+}
+
+/// 総和が 64 ビットを超えるので対象外のサンプル（`docs/nim/modules.md` の「検証条件」）。
+const EXCLUDED: [&str; 2] = [
+    "scanner_signed_sum/over_i64",
+    "scanner_signed_sum/under_i64",
+];
+
+/// すべての提出例を展開してコンパイルし、`tests/problems/` のサンプルを流す。
+#[test]
+#[ignore = "Nim 2.2.4 が PATH に必要で時間がかかる"]
+fn bundles_all_examples() {
+    let contest = Contest::with_solution("examples", "");
+    let examples: Vec<String> = names(&root().join("nim/examples"))
+        .iter()
+        .filter_map(|file| Some(file.strip_suffix(".nim")?.to_owned()))
+        .collect();
+    assert!(!examples.is_empty());
+    parallel(&examples, |name| {
+        let file = format!("nim/{name}.nim");
+        fs::copy(
+            root().join("nim/examples").join(format!("{name}.nim")),
+            contest.path(&file),
+        )
+        .unwrap();
+        let problem = root().join("tests/problems").join(name);
+        if problem.is_dir() {
+            copy(&problem, &contest.path("cases").join(name));
+            let samples: Vec<String> = names(&problem)
+                .iter()
+                .filter_map(|file| Some(file.strip_suffix(".in")?.to_owned()))
+                .filter(|case| !EXCLUDED.contains(&format!("{name}/{case}").as_str()))
+                .collect();
+            let mut args = vec!["test", name, "--bundled", "-t", "10"];
+            args.extend(samples.iter().map(String::as_str));
+            let output = contest.ok(&args);
+            let samples = samples.len();
+            assert!(
+                output.contains(&format!("{samples}/{samples} AC")),
+                "{name}: {output}"
+            );
+            println!("{name}: {samples} サンプル");
+        } else {
+            // サンプルのない例は、展開とコンパイルだけを確かめる。
+            contest.ok(&["bundle", name]);
+            println!("{name}: サンプルなし");
+        }
+        let source = contest.read(&format!("target/cpt/{name}/submit.nim"));
+        for line in source.lines().map(str::trim_start) {
+            assert!(
+                !line.starts_with("##") && !line.starts_with("import competition"),
+                "{name}: {line}"
+            );
+        }
+    });
+}
