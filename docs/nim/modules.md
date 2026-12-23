@@ -106,6 +106,10 @@ proc solve(sc: Scanner) =
 
 `tree.fold(l ..< r)` とイテレータの `it.fold(init, f)` は引数の数で区別される。
 
+- `prefixSums` に `zero` を渡すときは `values.prefixSums(zero)` と書く。
+- `PrefixSums`・`SegmentTree`・`FenwickTree` の `fold` は、`l .. ^1` や `^k .. ^1` のように末尾から数えた範囲も受ける。範囲が不正なら、`-d:danger` でも `Defect` になる。
+- `PrefixSums` の構築と、`FenwickTree` の `set`・`swap`・`fold` は、`inv` のないモノイドではコンパイルエラーになる。
+
 ### コレクションの共通操作
 
 [Rust 版の操作別トレイト](../collection.md)は、同名の手続きの多重定義にする。対象の型と操作の組は Rust 版の対応表に従う。

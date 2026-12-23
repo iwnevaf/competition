@@ -13,6 +13,7 @@ import competition/prime_field
 import competition/prime_sieve
 import competition/trial_division
 import competition/rational
+import competition/prefix_sums
 import competition/union_find
 export algebra
 export lambda
@@ -29,4 +30,5 @@ export prime_field
 export prime_sieve
 export trial_division
 export rational
+export prefix_sums
 export union_find
