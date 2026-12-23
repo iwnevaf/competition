@@ -13,6 +13,7 @@ import competition/prime_field
 import competition/prime_sieve
 import competition/trial_division
 import competition/rational
+import competition/union_find
 export algebra
 export lambda
 export lazy_iterator
@@ -28,3 +29,4 @@ export prime_field
 export prime_sieve
 export trial_division
 export rational
+export union_find
