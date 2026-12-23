@@ -5,6 +5,7 @@ import competition/monoid
 import competition/binary_power
 import competition/integer
 import competition/chmin_chmax
+import competition/binary_search
 import competition/scanner
 import competition/yes_no
 import competition/index_or_minus_one
@@ -15,6 +16,7 @@ export monoid
 export binary_power
 export integer
 export chmin_chmax
+export binary_search
 export scanner
 export yes_no
 export index_or_minus_one
