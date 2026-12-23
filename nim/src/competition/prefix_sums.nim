@@ -89,8 +89,8 @@ proc lookup*[M](a: PrefixSums[M]; i: int): Option[Value(M)] {.inline.} =
   ## 元の値の複製を返す。範囲外なら `none`。
   if a.hasKey(i): result = some(a.data[i])
 
-proc competitionEntriesOf[M](a: PrefixSums[M]): auto {.inline.} = a.data.iter.enumerate
+proc competitionPrefixSumsEntries[M](a: PrefixSums[M]): auto {.inline.} = a.data.iter.enumerate
 
 template entries*[M](a: PrefixSums[M]): untyped =
   ## `(添字, 元の値)` を添字の昇順に返す遅延イテレータ。
-  iterFrom(a, competitionEntriesOf)
+  iterFrom(a, competitionPrefixSumsEntries)

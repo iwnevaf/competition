@@ -127,11 +127,11 @@ proc lookup*[M](a: SegmentTree[M]; i: int): Option[Value(M)] {.inline.} =
   ## 現在の値の複製を返す。範囲外なら `none`。
   if a.hasKey(i): result = some(a.data[i])
 
-proc competitionEntriesOf[M](a: SegmentTree[M]): auto {.inline.} = a.data.iter.enumerate
+proc competitionSegmentTreeEntries[M](a: SegmentTree[M]): auto {.inline.} = a.data.iter.enumerate
 
 template entries*[M](a: SegmentTree[M]): untyped =
   ## `(添字, 現在の値)` を添字の昇順に返す遅延イテレータ。
-  iterFrom(a, competitionEntriesOf)
+  iterFrom(a, competitionSegmentTreeEntries)
 
 proc addAt*[T](a: var SegmentTree[Additive[T]]; i: int; delta: T) =
   ## 位置 `i` の値に `delta` を加える。`O(log n)`。範囲外なら変更せずに `Defect`。
