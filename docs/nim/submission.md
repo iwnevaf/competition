@@ -65,6 +65,7 @@ Rust 版と同じく行単位のテキスト処理とする。展開すると全
 - `import competition` を単独の行に書かない（`import competition, std/strutils`、`from competition import …`、`import competition except …`）。
 - `competition.gcd` のように、モジュール名で修飾する。
 - ライブラリと同じ引数の手続きや、同じ名前の型を定義する。
+- ライブラリの公開名と同じ名前の定数・変数を最上位に置く（`const modulus` は `Mint.modulus` と衝突する）。`solve` の中のローカル変数は衝突しない。
 
 ## 検証条件
 

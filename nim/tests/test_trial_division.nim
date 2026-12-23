@@ -1,4 +1,4 @@
-## 性能の制限時間は、release ビルドで 5 秒、デバッグビルド（ASan）で 60 秒。
+## 性能の制限時間は 5 秒で、release ビルドだけで確かめる。
 import competition
 import std/[monotimes, strutils, times]
 
@@ -14,7 +14,7 @@ template defects(body: untyped): bool =
     false
   except Defect: true
 
-const timeLimit = initDuration(seconds = when defined(release): 5 else: 60)
+const timeLimit = initDuration(seconds = 5)
 
 proc allValues(T: typedesc; upper: int) =
   for v in 0 .. upper:
@@ -61,7 +61,7 @@ proc largeInput() =
   check n.isPrime and n.factorize == @[(n, 1)] and n.divisors == @[1, n]
   let t = getMonoTime() - start
   echo t
-  check t < timeLimit, t
+  when defined(release): check t < timeLimit, t
 
 allValues(uint32, 2_000)
 allValues(int, 2_000)

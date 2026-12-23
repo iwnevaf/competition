@@ -1,4 +1,4 @@
-## 性能の制限時間は、release ビルドで 1 秒、デバッグビルド（ASan）で 10 秒。
+## 性能の制限時間は 1 秒で、release ビルドだけで確かめる。
 ## 最後に自分自身を `-d:danger` でも実行し、桁あふれの検出が消えないことを確かめる。
 import competition
 import std/[algorithm, hashes, math, monotimes, os, osproc, sets, strutils, tables, times]
@@ -10,7 +10,7 @@ type
 
 const
   M = high(int)
-  timeLimit = initDuration(seconds = when defined(release): 1 else: 10)
+  timeLimit = initDuration(seconds = 1)
   pairStep = when defined(release): 1 else: 7
 
 template check(cond: bool; context: untyped) =
@@ -420,7 +420,7 @@ proc sorting() =
     values.sort
     let t = getMonoTime() - start
     echo typeof(values[0]), " ", t
-    check t < timeLimit, t
+    when defined(release): check t < timeLimit, t
     for i in 1 ..< n:
       let (x, y) = (parts(values[i - 1]), parts(values[i]))
       check compare(mul(x[0], y[1]), mul(y[0], x[1])) <= 0, (x, y)
