@@ -70,6 +70,25 @@ proc solve(sc: Scanner) =
 
 `std/rationals` にも `Rational` と `toRational` がある。提出用に展開すると `competition.Rational` のような修飾は使えないので、`std/rationals` は同時に `import` しない。
 
+- `Fp` の `value`・`modulus` は `int` を返す。`parse` は、書式の誤りに `ValueError` を送出する。
+- `Fp` の法は型を使った時点で検査するので、`nim check` でも、`var x: Fp[4]` のような宣言だけでもエラーになる。整数リテラルとの演算は `x * 2` と書ける。
+- 篩の `limit` と `n` は、負の値でも `Defect` になる。篩と試し割りの指数は `int` で返す。
+- `Rational`・`LazyRational` の四則は途中を 128 ビットで計算するので、結果（`LazyRational` は公式どおりの分子・分母）が型に収まれば正しい。収まらなければ `-d:danger` でも `Defect` になる。Rust 版が対象外とする「途中の値だけがあふれる入力」も使える。
+- 大小比較は、どちらの型も 128 ビットの交差積で `O(1)` とし、桁あふれしない。`LazyRational` の成分が `10^9` を超えても比較できる。
+- 有理数の分子・分母に型の最小値を渡すと `Defect` になる。`Natural` などの範囲型は `int` に変換してから渡す。
+- `rational_fraction_sum`・`lazy_rational_ratio_sort` のサンプルは `tests/problems/` に置いた。期待出力は Python の `fractions` で求めた。
+
+1 コアに固定した計測（Core Ultra 7 155H、`nim cpp -d:release`、rustc は `--release`、他の処理と並行）での、Rust 版に対する時間の比は次のとおり。
+
+| 処理 | 比 | 補足 |
+|---|---|---|
+| `5×10^7` までの列挙・`10^7` の篩の構築 | 1.3〜1.4 | |
+| `10^7` 付近の `2×10^5` 個の分解 | `BitSieve` 1.5、`SpfSieve` 2.0 | 差は主に結果の `seq` の確保とみられる |
+| 行列積（`Fp`、200 次）・`inv`・`invFermat` | 1.1・1.3・0.5 | |
+| `Rational` の和・積・生成（分母 40 以下） | 2.4・1.8・2.0 | 標準の `gcd` は 2 進法で、小さい値や偏った値では互除法に負ける。60 ビットの乱数の生成では、互除法に替えると 2 倍遅くなったので、標準のものを使う |
+| `LazyRational` の和 | 4.4 | 1 回 4 ナノ秒。Rust 版は桁あふれを検査しない |
+| `2×10^5` 個のソート | `Rational` 0.4、`LazyRational` 6 | 標準の `sort` が遅い。`int` の列でも 9 倍（6 ミリ秒と 56 ミリ秒）で、比較の追加分は小さい |
+
 ### 探索・列
 
 | Rust 版 | Nim |
@@ -86,6 +105,11 @@ proc solve(sc: Scanner) =
 | `set`・`op_at`・`fold`・`fold_all`・`prefix_fold`・`as_slice` | `set`・`opAt`・`fold(l ..< r)`・`foldAll`・`prefixFold`・`values`（`lent seq[…]` を返す）。全体の `fold(..)` は引数なしの `fold` |
 
 `tree.fold(l ..< r)` とイテレータの `it.fold(init, f)` は引数の数で区別される。
+
+- `prefixSums` に `zero` を渡すときは `values.prefixSums(zero)` と書く。
+- `PrefixSums`・`SegmentTree`・`FenwickTree` の `fold` は、`l .. ^1` や `^k .. ^1` のように末尾から数えた範囲も受ける。範囲が不正なら、`-d:danger` でも `Defect` になる。
+- `PrefixSums` の構築と、`FenwickTree` の `set`・`swap`・`fold` は、`inv` のないモノイドではコンパイルエラーになる。
+- 長さと照会数が 50 万の一次関数の合成では、`PrefixSums` は構築 7 ミリ秒・照会 150 ミリ秒前後（Rust 版は 8・130）、`SegmentTree` は 10・190（Rust 版は 9・170）だった（2026-12-23、Linux、GCC 15、`-d:release`、他の処理と並行）。提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力である。
 
 ### コレクションの共通操作
 
