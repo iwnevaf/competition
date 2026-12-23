@@ -59,7 +59,7 @@ proc competitionParseInteger[T](t: typedesc[T]; s: openArray[char]): T =
 proc parse*[T: SomeInteger](t: typedesc[T]; s: openArray[char]): T =
   ## 10 進の整数を読む。先頭に `+`、符号付きの型では `-` も書ける。書式の誤りと範囲外は `ValueError`。
   ## `Natural` などの範囲型は元の整数型として読み、範囲を確かめる。
-  when T is range:
+  when T is system.range:
     let x = competitionParseInteger(rangeBase(T), s)
     if x < rangeBase(T)(low(T)) or x > rangeBase(T)(high(T)): raise newException(ValueError, "範囲外の値")
     T(x)
@@ -67,7 +67,7 @@ proc parse*[T: SomeInteger](t: typedesc[T]; s: openArray[char]): T =
 
 proc parse*[T: SomeFloat](t: typedesc[T]; s: openArray[char]): T =
   ## 浮動小数を、`T` で表せる最も近い値として読む。書式の誤りは `ValueError`。浮動小数の範囲型は使えない。
-  when T is range: {.error: "浮動小数の範囲型は読めない".}
+  when T is system.range: {.error: "浮動小数の範囲型は読めない".}
   var x: BiggestFloat
   let valid = s.len > 0 and '_' notin s and parseBiggestFloat(s, x) == s.len and
     (s[^1] in {'0' .. '9'} or s[^1] == '.' and s.len > 1 and s[^2] in {'0' .. '9'} or s[^1] in {'n', 'N', 'f', 'F'})
@@ -107,7 +107,7 @@ proc competitionRead[T, R](sc: Scanner; t: typedesc[T]; r: typedesc[R]): R =
 proc read*[T](sc: Scanner; t: typedesc[T]): T =
   ## 次のトークンを `parse(T, s)` で変換する。独自の型では、`string` か `openArray[char]` を受け取り、失敗で `ValueError` を送出する `parse` を多重定義する。
   ## 変換に失敗したら、トークンと型名を含むメッセージの `Defect`。
-  when T is range:
+  when T is system.range:
     type R = rangeBase(T)
     T(competitionRead(sc, T, R))
   else: competitionRead(sc, T, T)

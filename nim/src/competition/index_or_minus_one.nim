@@ -9,10 +9,10 @@ template competitionSigned(T: typedesc[SomeInteger]): typedesc =
   elif T is uint: int
   else: T
 
-proc orMinusOne*[T: SomeInteger | range](value: Option[T]): auto =
+proc orMinusOne*[T: SomeInteger | system.range](value: Option[T]): auto =
   ## 値があればその値、なければ `-1` を返す。
   ## 符号なし整数は同じ幅の符号付き整数にして返し、収まらない値は `Defect`。`Natural` などの範囲型は元の整数型として扱う。
-  when T is range:
+  when T is system.range:
     type B = rangeBase(T)
     (if value.isSome: some(B(value.get)) else: none(B)).orMinusOne
   else:
