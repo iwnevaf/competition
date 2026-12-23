@@ -1,5 +1,5 @@
 import competition
-import std/[algorithm, hashes, monotimes, random, sequtils, strutils, times]
+import std/[algorithm, hashes, importutils, monotimes, random, sequtils, strutils, times]
 
 const
   slow = defined(useMalloc)
@@ -403,6 +403,20 @@ proc large() =
       for k in keys: doAssert t.erase(k * 2).isSome
     doAssert t.isEmpty
 
+proc reusesNodes() =
+  ## 挿入と削除を繰り返しても、空いた節を使い回して節の数が増え続けない。
+  privateAccess(SortedTable)
+  const n = 20_000
+  var t: SortedTable[int, int]
+  var leaves, inners: int
+  for round in 0 ..< 12:
+    for i in 0 ..< n: t.set(i, i)
+    if round == 1: (leaves, inners) = (t.leaves.len, t.inners.len)
+    for i in 100 ..< n: discard t.erase(i)
+    doAssert t.len == 100
+  doAssert leaves > 500 and inners > 20, $(leaves, inners)
+  doAssert t.leaves.len <= leaves + 2 and t.inners.len <= inners + 2, $(t.leaves.len, t.inners.len)
+
 emptyValues()
 usage()
 equivalentKeys()
@@ -417,5 +431,6 @@ for seed in 1 .. 20:
   randomSets(seed, 400, 2000)
 comparisons()
 copyCounts()
+reusesNodes()
 large()
 echo "ok"

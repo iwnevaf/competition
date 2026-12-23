@@ -175,6 +175,11 @@ proc everySlot() =
     t.addAt(i, 1)
     doAssert t.chminAt(i, i) and t.chmaxAt(i, i + 9) and not t.insertIfAbsent(i, 0), $i
     doAssert t.lookup(i) == some(i + 9) and t.erase(i) == some(i + 9) and t.lookup(i).isNone, $i
+  for n in 1 .. 400:
+    var u: Table[int, int]
+    for i in 0 ..< n: u[i * 7] = i
+    let fixed = u
+    for i in 0 ..< n: doAssert fixed.lookup(i * 7) == some(i), $(n, i)
   let s = (0 ..< 1000).iter.collect(HashSet)
   for i in 0 ..< 1000: doAssert s.lookup(i) == some(true), $i
 
