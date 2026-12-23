@@ -12,6 +12,7 @@ import competition/index_or_minus_one
 import competition/graph
 import competition/breadth_first_search
 import competition/depth_first_search
+import competition/dijkstra
 export algebra
 export lambda
 export lazy_iterator
@@ -26,3 +27,4 @@ export index_or_minus_one
 export graph
 export breadth_first_search
 export depth_first_search
+export dijkstra
