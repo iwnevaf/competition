@@ -27,6 +27,14 @@ template iter(b: Bag): untyped = b.data.iter
 
 proc bagOf(xs: varargs[int]): Bag = Bag(data: @xs)
 
+type Mod7 = object
+  v: int
+proc `+`(a, b: Mod7): Mod7 = Mod7(v: (a.v + b.v) mod 7)
+proc `*`(a, b: Mod7): Mod7 = Mod7(v: a.v * b.v mod 7)
+proc `==`(a, b: Mod7): bool = (a.v - b.v) mod 7 == 0
+proc zero(t: typedesc[Mod7]): Mod7 = Mod7(v: 0)
+proc one(t: typedesc[Mod7]): Mod7 = Mod7(v: 1)
+
 proc make(xs: varargs[int]): seq[int] = @xs
 
 proc sources() =
@@ -256,6 +264,10 @@ proc terminals() =
   check s == 15
   a.iter.forEach(x => (s -= x; x.unite))
   check s == 15
+  a.iter.forEach(x => (if x > 1: unite(x)))
+  a.iter.forEach(x => (unite(x); s -= x))
+  check s == 20
+  s = 15
   check a.iter.all(x => x > 0) and not a.iter.all(x => x > 1) and e.iter.all(x => false)
   check a.iter.any(x => x == 2) and not e.iter.any(x => true)
   check a.iter.find(x => x < 3) == some(1) and a.iter.find(x => x > 9).isNone
@@ -426,6 +438,102 @@ proc custom() =
   let b = bagOf(3, 4)
   check b.iter.rev.collect == @[4, 3] and bagOf(1, 2).iter.sum == 3
 
+proc longRanges() =
+  template defect(e: untyped) =
+    var raised = false
+    try: discard e
+    except AssertionDefect: raised = true
+    check raised
+  let all = 0'u64 .. high(uint64)
+  check (0 .. high(int)).iter.skip(5).take(3).rev.collect == @[7, 6, 5]
+  check all.iter.skip(5).take(3).rev.collect == @[7'u64, 6, 5]
+  check all.iter.take(0).rev.collect.len == 0
+  check (0 .. high(int)).iter.skip(high(int)).rev.collect == @[high(int)]
+  check (0 .. high(int)).iter.chain(@[1]).take(3).collect == @[0, 1, 2]
+  var p = (0 .. high(int)).iter.peekable
+  check p.peek == some(0) and p.take(3).collect == @[0, 1, 2]
+  check all.iter.stepBy(3).skip(4_000_000_000_000_000_000).first == some(12_000_000_000_000_000_000'u64)
+  check all.iter.map(x => x).skip(1).first == some(1'u64)
+  let three = @[1, 2, 3]
+  defect all.iter.map(x => x).take(2).rev.first
+  defect all.iter.zip(three).rev.first
+  defect all.iter.map(x => x).skip(5).take(3).rev.first
+  defect all.iter.map(x => x).skip(5).rev.first
+  defect all.iter.stepBy(2).rev.first
+  defect (low(int) .. high(int)).iter.enumerate.rev.first
+  defect all.iter.chain(all).take(3).rev.first
+
+proc ends() =
+  let a = @[1, 2, 3, 4, 5, 6, 7]
+  check a.iter.enumerate.skip(5).stepBy(high(int)).collect == @[(5, 6)]
+  check a.iter.enumerate.stepBy(3).skip(high(int)).collect.len == 0
+  check a.iter.enumerate.skip(5).nth(high(int)).isNone
+  check a.iter.enumerate.skip(1).skip(high(int)).collect.len == 0
+  check a.chunks(high(int)).map(c => c.len).collect == @[7] and a.chunks(high(int)).rev.count == 1
+  check make().chunks(3).count == 0 and a.chunks(3).collect.len == 3
+  check (0 ..< 1_000_000_000_000).iter.stepBy(2).take(3).rev.collect == @[4, 2, 0]
+  check (0 ..< 1_000_000_000_000).iter.stepBy(2).rev.skip(400_000_000_000).first == some(int(199_999_999_998'i64))
+  check (0 ..< 1_000_000_000_000).iter.stepBy(2).zip(@[1, 2]).rev.collect == @[(2, 2), (0, 1)]
+  for n in 0 .. 9:
+    for w in 1 .. 4:
+      for pulled in 0 .. 2:
+        for k in 0 .. 11:
+          var it = (0 ..< n).iter.stepBy(w)
+          var expected: seq[int]
+          for x in countup(0, n - 1, w): expected.add x
+          for _ in 0 ..< pulled:
+            discard it.next
+            if expected.len > 0: expected.delete 0
+          expected.setLen max(expected.len - k, 0)
+          check it.rev.skip(k).rev.collect == expected
+          check it.rev.skip(k).collect == expected.reversed
+  check countFrom(high(int)).take(1).collect == @[high(int)]
+  let (p, q) = (@[Mod7(v: 3), Mod7(v: 5)], @[Mod7(v: 10), Mod7(v: 5)])
+  check p.iter == q.iter and p.iter == q and p.iter.sum.v == 1 and p.iter.product.v == 1
+  check p.iter.take(0).sum.v == 0 and p.iter.take(0).product.v == 1
+  let none = make()
+  check none.iter.collect(HashSet).len == 0 and none.iter.collect(Deque).len == 0
+  check none.iter.enumerate.collect(Table).len == 0 and none.iter.map(x => $x).collect(string) == ""
+  var calls = 0
+  check a.iter.filter(x => (inc calls; false)).cycle.count == 0 and calls == 7
+  var c = a.iter.filter(x => (inc calls; false)).cycle
+  check c.next.isNone and c.next.isNone and calls == 14
+  var two = a.iter.take(2).cycle
+  check two.next == some(1) and two.next == some(2) and two.next == some(1) and two.take(3).collect == @[2, 1, 2]
+  var log = 0
+  var f = (0 ..< 9).iter.mapWhile(x => (log += 1; if x mod 3 == 1: none(seq[int]) else: some(@[x]))).flatten
+  check f.next == some(0) and f.next.isNone and f.next.isNone and f.collect.len == 0 and log == 2
+
+type Keyed = object
+  k, id: int
+proc `<`(a, b: Keyed): bool = a.k < b.k
+
+proc regressions() =
+  let a = @[10, 20, 30, 40, 50]
+  check a.iter.enumerate.skip(1).take(2).collect == @[(1, 20), (2, 30)]
+  check a.iter.enumerate.stepBy(2).collect == @[(0, 10), (2, 30), (4, 50)] and a.iter.enumerate.nth(2) == some((2, 30))
+  let ks = @[Keyed(k: 1, id: 0), Keyed(k: 0, id: 1), Keyed(k: 1, id: 2), Keyed(k: 0, id: 3)]
+  check ks.iter.min.get.id == 1 and ks.iter.max.get.id == 2
+  check ks.iter.map(x => x).min.get.id == 1 and ks.iter.map(x => x).max.get.id == 2
+  check a.iter.map(x => @["a long enough string " & $x]).flatten.max.get.endsWith("50")
+  check a.iter.map(x => @["a long enough string " & $x]).flatten.min.get.endsWith("10")
+  check a.iter.map(x => @["a long enough string " & $x]).flatten.last.get.endsWith("50")
+  check a.iter.flatMap(x => @["a long enough string " & $x, "b"]).maxByKey(s => s.len).get.endsWith("50")
+  var t = a.iter.takeWhile(x => x != 20)
+  check t.next == some(10) and t.next.isNone and t.next.isNone and t.collect.len == 0
+  check a.iter.takeWhile(x => x != 20).chain(@[1]).collect == @[10, 1]
+  for n in 0 .. 9:
+    for w in 1 .. 4:
+      for pulled in 0 .. 3:
+        var s = (0 ..< n).iter.stepBy(w)
+        var whole: seq[int]
+        for x in countup(0, n - 1, w): whole.add x
+        for _ in 0 ..< pulled: discard s.next
+        let left = whole[min(pulled, whole.len) .. ^1]
+        check s.collect == left and s.rev.collect == left.reversed
+  var small = [1, 2, 3].iter
+  check small.next == some(1) and small.collect == @[2, 3] and small.sum == 5 and small.rev.collect == @[3, 2]
+
 proc rejected() =
   let a = @[1, 2]
   check not compiles(a.iter.takeWhile(x => x > 0).rev)
@@ -443,5 +551,8 @@ terminals()
 laziness()
 partial()
 custom()
+longRanges()
+ends()
+regressions()
 rejected()
 echo "ok"

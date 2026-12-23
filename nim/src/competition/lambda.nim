@@ -1,6 +1,5 @@
 import std/macros
 import std/macrocache
-import std/strutils
 import std/typetraits
 from std/sugar import `=>`
 export sugar.`=>`
@@ -34,7 +33,7 @@ template competitionIsSmall*(T: typedesc): bool =
   ## 参照ではなく値のまま受け渡す大きさか。
   sizeof(T) <= 24
 
-template competitionIsPlain*(T: typedesc): bool =
+template competitionIsPlain(T: typedesc): bool =
   ## ヒープを使わない小さな型か。
   supportsCopyMem(T) and sizeof(T) <= 24
 
@@ -135,16 +134,16 @@ proc competitionBox[T](x: T): CompetitionByBox[T] {.inline.} =
 
 proc competitionValue[T](x: T): T {.inline.} = x
 
-template competitionCapVar*(x: typed): untyped =
+template competitionCapVar(x: typed): untyped =
   when competitionIsOpenArray(x): competitionView(x)
   else: CompetitionByRef[typeof(x)](p: addr x)
 
-template competitionCapProc*(x: typed): untyped =
+template competitionCapProc(x: typed): untyped =
   block:
     type P = typeof(competitionClosure(x))
     CompetitionByOwn[P](v: x)
 
-template competitionCapLet*(x: typed): untyped =
+template competitionCapLet(x: typed): untyped =
   when competitionIsOpenArray(x): competitionView(x)
   elif x is array:
     when competitionIsSmall(typeof(x)): CompetitionByVal[typeof(x)](v: x)
@@ -156,7 +155,7 @@ template competitionCapLet*(x: typed): untyped =
       elif competitionIsSmall(P): CompetitionByVal[P](v: x)
       else: CompetitionByRef[P](p: addr x)
 
-template competitionCapInner*(x: typed): untyped =
+template competitionCapInner(x: typed): untyped =
   when typeof(x) is (ref | proc): CompetitionByOwn[typeof(x)](v: x)
   elif competitionIsPlain(typeof(x)): CompetitionByVal[typeof(x)](v: x)
   else: competitionBox(x)
@@ -211,7 +210,7 @@ proc competitionReplaceSym(n: NimNode; syms, ids: seq[NimNode]; hit: var seq[boo
   result = n
   for i in 0 ..< n.len: result[i] = competitionReplaceSym(n[i], syms, ids, hit)
 
-template competitionSink*(T: typedesc): typedesc =
+template competitionSink(T: typedesc): typedesc =
   ## 所有権ごと受け取る引数の型。
   when supportsCopyMem(T): T
   else: sink T
@@ -219,11 +218,28 @@ template competitionSink*(T: typedesc): typedesc =
 proc competitionTypeOf(t: NimNode): NimNode =
   if t.kind == nnkVarTy or t.kind in {nnkCommand, nnkCall} and t[0].eqIdent("sink"): t[^1] else: t
 
-proc competitionMentions(n: NimNode; name: string): bool =
-  if n.kind in {nnkSym, nnkIdent, nnkOpenSymChoice, nnkClosedSymChoice}: return n.eqIdent(name)
-  if n.kind in {nnkStrLit .. nnkTripleStrLit}: return name in n.strVal
-  for c in n:
-    if competitionMentions(c, name): return true
+proc competitionInterpolates(s, name: string): bool =
+  var depth = 0
+  var word = ""
+  for c in s & " ":
+    if c in {'a' .. 'z', 'A' .. 'Z', '0' .. '9', '_', '\x80' .. '\xff'}: word.add c
+    else:
+      if depth > 0 and word.len > 0 and ident(word).eqIdent(name): return true
+      word = ""
+      if c == '{': depth.inc
+      elif c == '}' and depth > 0: depth.dec
+
+proc competitionMentions(n: NimNode; name: string; callable: bool): bool =
+  case n.kind
+  of nnkSym, nnkIdent, nnkOpenSymChoice, nnkClosedSymChoice: return n.eqIdent(name)
+  of nnkStrLit .. nnkTripleStrLit: return competitionInterpolates(n.strVal, name)
+  of nnkDotExpr:
+    return competitionMentions(n[0], name, callable) or
+      (callable or n[1].kind notin {nnkSym, nnkIdent}) and competitionMentions(n[1], name, callable)
+  of nnkExprColonExpr, nnkExprEqExpr: return competitionMentions(n[1], name, callable)
+  else:
+    for c in n:
+      if competitionMentions(c, name, callable): return true
 
 proc competitionArgOf*[T](t: typedesc[T]): var T =
   ## 型を調べるための仮の値。評価しない。
@@ -241,6 +257,10 @@ proc competitionNoReturn(n: NimNode; found: var bool): NimNode =
   result = n
   for i in 0 ..< n.len: result[i] = competitionNoReturn(n[i], found)
 
+proc competitionReturnTemp(n: NimNode): NimNode =
+  let t = genSym(nskLet, "t")
+  newStmtList(newLetStmt(t, n), nnkReturnStmt.newTree(t))
+
 proc competitionReturnLast(n: NimNode): NimNode =
   case n.kind
   of nnkPar, nnkStmtListExpr, nnkStmtList:
@@ -249,31 +269,36 @@ proc competitionReturnLast(n: NimNode): NimNode =
     result[^1] = competitionReturnLast(n[^1])
     if n.kind == nnkPar: result = result[0]
   of nnkBlockStmt, nnkBlockExpr:
-    if n[0].kind != nnkEmpty: return nnkReturnStmt.newTree(n)
+    if n[0].kind != nnkEmpty: return competitionReturnTemp(n)
     result = nnkBlockStmt.newTree(n[0], competitionReturnLast(n[1]))
   else:
     var found = false
     discard competitionNoReturn(n.copyNimTree, found)
-    result = if found: n else: nnkReturnStmt.newTree(n)
+    result =
+      if not found: nnkReturnStmt.newTree(n)
+      elif n.kind in nnkCallKinds + {nnkDotExpr, nnkBracketExpr, nnkDerefExpr, nnkTupleConstr, nnkBracket,
+          nnkObjConstr}: competitionReturnTemp(n)
+      else: n
 
-proc competitionDiscardLast(n: NimNode; names: seq[string]): NimNode =
-  result = n
-  case n.kind
-  of nnkPar, nnkStmtListExpr, nnkStmtList:
-    if n.len > 0: result[^1] = competitionDiscardLast(n[^1], names)
-    if n.kind == nnkPar and n.len == 1: result = result[0]
-  of nnkCall, nnkCommand, nnkDotExpr:
-    let f = if n.kind == nnkDotExpr: n else: n[0]
-    let callee = if f.kind == nnkDotExpr: f[1] else: f
-    for name in names:
-      if callee.eqIdent(name): return nnkDiscardStmt.newTree(n)
-  else: discard
+proc competitionOverloaded(n, sym: NimNode): bool =
+  if n.kind == nnkSym: return n != sym and n.eqIdent(sym.strVal) and n.symKind in {nskProc, nskFunc}
+  for c in n:
+    if competitionOverloaded(c, sym): return true
 
-macro competitionRegister*(f: typed): untyped =
+proc competitionNeedsClosure(c, probe: NimNode): bool =
+  if c.symKind notin {nskProc, nskFunc}: return false
+  let def = c.getImpl
+  if def.kind in RoutineNodes:
+    if def[3][0].kind in {nnkCommand, nnkCall} and def[3][0][0].eqIdent("lent"): return true
+    for x in def.pragma:
+      if x.eqIdent("discardable"): return true
+  competitionOverloaded(probe, c)
+
+macro competitionRegister(f: typed): untyped =
   result = newLit(competitionFns.len)
   competitionFns.add f
 
-macro competitionBuild*(voidFlag: static int; types, pats, body: untyped; probe: typed): untyped =
+macro competitionBuild(voidFlag: static int; types, pats, body: untyped; probe: typed): untyped =
   let isVoid = voidFlag == 1
   var inner, caps: seq[NimNode]
   competitionDefs(probe, inner)
@@ -282,7 +307,9 @@ macro competitionBuild*(voidFlag: static int; types, pats, body: untyped; probe:
   block:
     var kept: seq[NimNode]
     for c in caps:
-      if competitionNamed(c, "competition") or competitionMentions(body, c.strVal): kept.add c
+      if competitionNamed(c, "competition") or competitionMentions(body, c.strVal,
+          c.symKind in {nskProc, nskFunc} or c.getTypeImpl.kind == nnkProcTy) and
+          not competitionNeedsClosure(c, probe): kept.add c
       else: isClosure = true
     caps = kept
   let fn = genSym(nskProc, "competitionFn")
@@ -298,11 +325,6 @@ macro competitionBuild*(voidFlag: static int; types, pats, body: untyped; probe:
       competitionCount.inc
       uniqs.add ident("competitionCap" & $competitionCount.value)
   var hit = newSeq[bool](caps.len)
-  var results: seq[string]
-  for i, c in caps:
-    if c.symKind in {nskProc, nskFunc} and c.getTypeImpl[0][0].kind != nnkEmpty and not c.getTypeImpl[0][0].eqIdent("void"):
-      results.add c.strVal
-      results.add uniqs[i].strVal & "Alias"
   var syms = caps
   var aliases: seq[NimNode]
   for u in uniqs: aliases.add ident(u.strVal & "Alias")
@@ -325,7 +347,7 @@ macro competitionBuild*(voidFlag: static int; types, pats, body: untyped; probe:
       let isProc = isLocalProc or c.getTypeImpl.kind == nnkProcTy
       var shadowed = false
       for j, d in caps:
-        if j != i and not hit[j] and d.strVal == c.strVal: shadowed = true
+        if j != i and not hit[j] and d.eqIdent(c.strVal): shadowed = true
       if hit[i]: prelude.add competitionBind(aliases[i], cap, isProc, mutable)
       if not (hit[i] and shadowed): prelude.add competitionBind(ident(c.strVal), cap, isProc, mutable)
     prelude.insert 0, quote do:
@@ -348,25 +370,23 @@ macro competitionBuild*(voidFlag: static int; types, pats, body: untyped; probe:
     let arg = newCall(bindSym"competitionArgOf", base)
     probeCall.add arg
     closureCall.add arg
-  body = if isVoid: competitionDiscardLast(body, results) else: competitionReturnLast(body)
+  body = if isVoid: body else: competitionReturnLast(body)
   let code = newStmtList(prelude, newBlockStmt(body))
   let def = newProc(fn, body = code)
   def[3] = params
   let decl = newStmtList(newLetStmt(env, values))
-  let ret = proc (c: NimNode): NimNode =
-    if isVoid: ident"void" else: newCall(ident"typeof", c)
   if isClosure:
     code.insert 0, quote do:
       let `e` {.cursor.} = `env`
     def.pragma = nnkPragma.newTree(ident"closure")
-    let u = ret(closureCall)
+    let u = newCall(ident"typeof", closureCall)
     decl.add def
     decl.add quote do:
       Fn[CompetitionByOwn[typeof(`fn`)], `u`, -1](env: CompetitionByOwn[typeof(`fn`)](v: `fn`))
   else:
     params.insert 1, newIdentDefs(e, newCall(ident"typeof", env))
     def.pragma = nnkPragma.newTree(ident"nimcall", ident"inline")
-    let u = ret(probeCall)
+    let u = newCall(ident"typeof", probeCall)
     decl.add def
     let register = bindSym"competitionRegister"
     decl.add quote do:

@@ -245,8 +245,59 @@ proc lifetimes() =
   bothWays a.iter.map(x => some(@[x])).flatten.flatten, 6
   bothWays @[@[@[1, 2]], @[@[3], @[4]]].iter.flatten.flatten, 10
 
+proc sorting() =
+  var n = 0
+  let base = @[3]
+  let node = Node(v: 1)
+  let add2 = proc(x: int): int = x + 2
+  (0 .. 2).iter.forEach(x => (var a = base; a.add x; a.sort(proc(p, q: int): int = cmp(q, p)); n += a[1]))
+  check n == 3
+  (0 .. 2).iter.forEach(x => (var a = @[3, x]; a.sort(proc(p, q: int): int = cmp(q, p)); node.v += add2(a[1])))
+  check node.v == 10
+  let seen = (0 .. 2).iter.inspect(x => (var a = @[3, x]; a.sort(proc(p, q: int): int = cmp(q, p)); n += a[1])).sum
+  check seen == 3 and n == 6
+
+proc returns() =
+  let s = @["a long enough string one", "a long enough string two", "a long enough string three"]
+  check (0 .. 2).iter.map(x => (block L:
+    if x == 1: return 10
+    0)).collect == @[0, 10, 0]
+  check (0 .. 2).iter.map(x => (block L:
+    for i in 0 .. 5:
+      if i == x + 3: return i
+      if i == 4: break L
+    7)).collect.len == 3
+  check (0 .. 2).iter.map(x => some(if x == 0: return "zero" else: s[x] & "!").get).collect ==
+    @["zero", s[1] & "!", s[2] & "!"]
+  check (0 .. 2).iter.map(x => (if x == 0: return 9 else: x) + 1).collect == @[9, 2, 3]
+
+proc overloads() =
+  var a = @["a long enough string one", "b"]
+  proc at(i: int): lent string = a[i]
+  check (0 .. 1).iter.map(i => at(i)).collect == a
+  proc add(x, y: int): int = x + y
+  var st: seq[int]
+  (0 .. 2).iter.forEach(x => st.add(add(x, 1)))
+  check st == @[1, 2, 3]
+  proc f(x: int): int = x + st.len
+  proc f(x: string): int = x.len + st.len
+  check (0 .. 1).iter.map(x => f(x) + f($x)).collect == @[7, 8]
+
+proc hidden() =
+  let k = 2
+  let fooBar = 5
+  template bump(x: int): int = x + k
+  check (0 .. 1).iter.map(x => (let s = "ok k"; bump(x) + s.len)).collect == @[6, 7]
+  check (0 .. 1).iter.map(x => (let t = (k: x); bump(t.k))).collect == @[2, 3]
+  check (0 .. 1).iter.map(x => fmt"{foo_bar}{x}{k + 1}").collect == @["503", "513"]
+  check (0 .. 1).iter.map(x => fmt"{foobar:>2}").collect == @[" 5", " 5"]
+
 patterns()
 borrowed()
+hidden()
+sorting()
+returns()
+overloads()
 block:
   var b = @[1, 2, 3]
   var w = [0, 0, 0]

@@ -119,7 +119,7 @@ proc benchPeekable(k, n: int; a, b: seq[int]) {.noinline.} =
     s
 
 proc benchTakeSkipStepby(k, n: int; a, b: seq[int]) {.noinline.} =
-  compare "take.skip.stepBy", 0:
+  compare "skip.stepBy", 0:
     var s = 0
     for t in 0 ..< 60:
       for i in countup(t, a.high, 2): s += a[i]

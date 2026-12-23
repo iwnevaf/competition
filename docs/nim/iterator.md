@@ -27,6 +27,7 @@ let ans = a.iter.enumerate.filter((i, x) => x > k).map((i, x) => i * x).sum
 | `a.windows(k)`・`a.chunks(k)` | 連続する区間。要素は元の列を参照する読み取り専用のビュー |
 
 - `Table`・`HashSet`・`Deque` は順に `(キー, 値)`・要素・先頭からの要素を返す。前の 2 つの順序は不定である。
+- 範囲の両端の型は、`int` と `int64` の組み合わせだけ違ってよい（`int` になる）。`Natural` などの部分範囲型は、元の型として扱う。
 - `windows`・`chunks` の要素（ビュー）は、`len`・`w[i]`・`w[^1]`・`==`・`$`・`hash` を持ち、それ自身もイテレータとして使える（`w.sum`）。長さが 0 以下なら `Defect` とする。
 - イテレータ自身に `iter` を呼ぶと自分を返す。値の列を受け取るライブラリの手続きは、引数に `iter` を呼んで受け取る。そのため `@[1, 2]` もイテレータも同じように渡せる。受け取ったイテレータは 1 回だけ、先頭から順に回す。ラムダの中で入力を読んでいても、Rust と同じ順に 1 回ずつ読まれる。
 - 新しい型を対応させるには、`iter` を定義して既存のイテレータか、`proc next(it: var T): Option[Item]` を持つ型を返す。`next` があれば全操作を使える（`next` を持つことを表す `concept` で受け付ける）。既存のイテレータを返すときは `iterFrom` を使うと、変数は参照、一時的な値は所有になる。
@@ -45,7 +46,7 @@ let ans = a.iter.enumerate.filter((i, x) => x > k).map((i, x) => i * x).sum
 - 意味は Rust の同名メソッドに合わせる。`copied`・`cloned`・`iter_mut`・`into_iter` は不要なので作らない。
 - `flatMap`・`flatten` の内側と、`zip`・`chain` の引数は、`iter` を呼べる値なら何でもよい。`flatMap(x => [x - 1, x + 1])` のように、内側に一時的な値を返せる。
 - `scan` のラムダは `(st, x) => (st += x; some(st))` と書き、状態 `st` を直接書き換える。
-- 個数が `int` に収まらない範囲は、`take` で縮めてからでないと `rev` で長さを使う操作に渡せない（`Defect`）。
+- 個数が `high(int)` 以上の範囲では、後ろから取り出すときに長さを使う `enumerate`・`zip`・`stepBy` などの後の `rev` は `Defect` になる。範囲そのものと、`map`・`skip`・`take` を直接つなげたものは `rev` を使える。
 - `stepBy` の幅が 0 以下のとき、`take`・`skip`・`nth` に負の値を渡したときは `Defect` とする。
 - `chain` でつなげる列の要素は、同じ型でなければならない。
 - `rev` は、後ろから取り出せるもの（範囲、列、`Deque`、`Option`、`once`、`windows`・`chunks`、それらの `map`・`filter`・`filterMap`・`inspect`・`chain`・`rev`、長さが分かるものの `enumerate`・`zip`・`take`・`skip`・`stepBy`）で使える。それ以外はコンパイルエラーにする。
@@ -59,7 +60,11 @@ let ans = a.iter.enumerate.filter((i, x) => x > k).map((i, x) => i * x).sum
 - `nth` も複製に対して働き、`it` を進めない。
 - `collect` は `seq` を返す。`collect(HashSet)`・`collect(Table)`・`collect(Deque)`・`collect(string)` のように型を渡すと、その型で集める。長さが分かるときは先に領域を確保する。
 - `collect(HashSet)`・`collect(Table)`・`collect(Deque)` には、それぞれ `std/sets`・`std/tables`・`std/deques` の `import` が要る。
-- `min`・`max`・`reduce`・`find`・`last` などは `Option` を返す。元の列にある要素は、結果の 1 個だけを複製する（`flatMap`・`flatten` の後の `last`・`max` 系では、候補が変わるたびに複製する）。同値なら `min` 系は最初、`max` 系は最後の要素を選ぶ（Rust と同じ）。
+- `min`・`max`・`reduce`・`find`・`last` などは `Option` を返す。元の列にある要素は、結果の 1 個だけを複製する。次の場合は、複製が増える。
+  - `flatMap`・`flatten` の後の `last`・`max` 系は、候補が変わるたびに複製する。
+  - 元の列と、`map` などが作った値の列を `zip`・`chain` で混ぜると、要素ごとに複製しうる（`a.iter.zip(b.iter.map(…)).last` など）。
+  - `reduce`・`fold` は、ラムダが要素をそのまま返すたびに複製する。
+- 同値なら `min` 系は最初、`max` 系は最後の要素を選ぶ（Rust と同じ）。
 - `sum`・`product` の空の結果は `zero(T)`・`one(T)`（[代数構造](modules.md#対応表)）。
 - `tryFold` の関数は `Option` を返し、`none` で打ち切る。
 - `all`・`any`・`find`・`position` は答えが決まった時点で止まり、残りの要素を計算しない。
@@ -115,7 +120,7 @@ proc solve(input: string) =
   | それ以外の変更しない変数（24 バイトを超えるもの） | 参照 |
   | 外側のラムダの中で宣言した `let` | 所有する（`seq` などは捕捉のたびに 1 回複製する） |
 
-- 本体の中で別のクロージャを作るラムダ（`a.sort(proc …)` や、局所的な手続きの定義を含むもの）と、外側の局所変数を使うテンプレートを呼び、その変数の名前がラムダに現れないものは、通常のクロージャに変換する。1 回の割り当てと間接呼び出しが起きるが、書き方と結果は変わらない。
+- 本体の中で別のクロージャを作るラムダ（`a.sort(proc …)` や、局所的な手続きの定義を含むもの）と、外側の局所変数を使うテンプレートを呼び、その変数の名前がラムダに現れないものは、通常のクロージャに変換する。局所的な手続きのうち、同名の別の手続きと一緒に使うもの、`{.discardable.}` を付けたもの、`lent` を返すものを呼ぶラムダも同じである。1 回の割り当てと間接呼び出しが起きるが、書き方と結果は変わらない。
 
 次の書き方はできない。
 
@@ -125,6 +130,7 @@ proc solve(input: string) =
 - `for` の見出しで、範囲から引数のない操作だけをつなげる（`for i in (0 ..< n).iter.rev:`）。Nim が `..` を繰り返し用の `iterator` と解釈し、`undeclared field: 'iter'` になる。`for i in iter(0 ..< n).rev:` と書く。
 - 操作と同じ名前の変数がある場所で、その操作にラムダを渡す（`let map = …; map.iter.map(x => …)`）。`map`・`filter`・`fold`・`any`・`all`・`position`・`scan` などで起き、`A nested proc can have generic parameters only when …` というエラーになる。変数の名前を変える。
 - `import competition` した後に、`system` の `once:` ブロックを使う。同じ名前の `once(x)` と衝突する。
+- 2 重以上のラムダの内側で、上のクロージャへの変換が必要な書き方をする（`x => (0 .. x).iter.map(y => (…; a.sort(proc …); …))`）。`inconsistent environment type` というエラーになる。内側の処理を手続きに切り出して呼ぶ。
 - 2 重以上のラムダの内側で、外側の手続きの `result` を使う。変数に入れてから使う。
 - 局所的なテンプレートが使う外側の変数を、同じラムダの中で直接も使う。コンパイルエラー（`illegal capture`）になるので、テンプレートを手続きにする。
 
@@ -201,12 +207,13 @@ proc bad(): auto =
 
 ### 段階 2 で決めたこと
 
-- **内部の取り出し方:** すべてのイテレータに、`bool` を返して `var` 引数に要素を書く `iterPull` と、`iterator iterEach` の両方を用意した。公開する `next` は `iterPull` の結果を `Option` に包む。`for` と終端操作は `iterEach` を使う。
-- **専用の `iterEach` を書かないもの:** 計測で差が出にくいか、状態の都合で単純に書けない `rev`・`stepBy`・`peekable`・`fromFn`・`successors` と、利用者の型は、`iterPull` を繰り返すだけにした。`zip` は左を `iterEach`、右を `iterPull` で回す。`flatMap` は外側を `iterPull`、内側を `iterEach` で回す。`yield` を 1 か所にできるので、入れ子にしてもループの本体が複製されない。`chain` だけは `yield` が 2 か所ある。
+- **内部の取り出し方:** すべてのイテレータに、`bool` を返して `var` 引数に要素を書く `iterPull` と、`iterator iterEach` の両方を用意した。公開する `next` は `iterPull` の結果を `Option` に包む。`for` と終端操作は `iterEach` を使う。ただし、値を持ち出す `collect`・`max`・`find` などは、要素を貸せない列では `iterPull` で回して所有権ごと受け取る。
+- **専用の `iterEach` を書かないもの:** 計測で差が出にくいか、状態の都合で単純に書けない `rev`・`stepBy`・`peekable`・`fromFn`・`successors`・`Table` と、利用者の型は、`iterPull` を繰り返すだけにした。`zip` は左を `iterEach`、右を `iterPull` で回す。`flatMap` は外側を `iterPull`、内側を `iterEach` で回す。`yield` を 1 か所にできるので、入れ子にしてもループの本体が複製されない。`chain` だけは `yield` が 2 か所ある。
 - **終端操作のラムダをその場に展開しない:** `fold` は手続きのままで手書きのループと同じ速さだった（比 1.01）。展開すると `return` の意味が変わるため、すべて手続きにそろえた。
 - **貸し出し:** `iterPull` は、元の列にある要素を複製せず、所有しない変数にビット単位で写して貸す。`map` のように新しい値を作るものは所有権ごと渡す。どちらかは型で決まる（`iterLends`）。`enumerate`・`zip` が作る組も同じ方法で、`seq` などの成分を複製しない。貸した要素は、次に進めるまで有効である。
 - **`flatMap` を途中で止めたとき:** `next` で進めたイテレータは、内側がラムダの引数を参照したまま複製や移動をされる。引数が 24 バイトを超えるか、所有権を持つ値なら、`ref` に入れて共有する。`for` と終端操作ではこの割り当ては起きない。
 - **内側のラムダ:** 外側の環境は捕捉せず、捕捉済みの値を 1 つずつ写す。環境への参照は、イテレータを移動すると無効になるためである。
+- **標準ライブラリへの依存:** `Table`・`HashSet`・`Deque` は、`std/importutils` の `privateAccess` で内部の配列を直接読む。Nim の版を上げるときは、テストで確かめる。
 - **速い読み飛ばし:** 範囲と列に対する `skip`・`stepBy`・`nth` は、`rev`・`enumerate`・`take`・`skip` を挟んでも要素数によらず進む。`map`・`filter` などを挟むと、1 つずつ進める。
 
 ### 計測
@@ -217,24 +224,24 @@ proc bad(): auto =
 
 | 処理 | 手書き | 遅延 | 比 |
 |---|---:|---:|---:|
-| 範囲 `map`→`filter` | 24.6 | 33.1 | 1.35 |
-| 列 `map` | 35.1 | 37.6 | 1.07 |
-| 短い列 | 25.7 | 23.7 | 0.92 |
-| `flatMap` | 42.5 | 45.9 | 1.07 |
-| `zip` | 61.8 | 72.2 | 1.24 |
-| `rev` | 67.9 | 84.0 | 1.24 |
-| `enumerate` | 37.6 | 52.7 | 1.41 |
-| `peekable` | 66.4 | 167.8 | 2.52 |
-| `skip`→`stepBy` | 26.8 | 26.8 | 1.00 |
-| `chain` | 30.8 | 31.3 | 1.00 |
-| `fold` | 34.1 | 33.5 | 0.98 |
-| `max` | 38.0 | 38.1 | 1.00 |
-| `any` | 27.3 | 27.6 | 1.00 |
-| `collect` | 38.0 | 38.3 | 1.01 |
+| 範囲 `map`→`filter` | 20.5 | 25.8 | 1.27 |
+| 列 `map` | 22.1 | 24.2 | 1.08 |
+| 短い列 | 23.6 | 19.6 | 0.83 |
+| `flatMap` | 39.3 | 39.1 | 1.00 |
+| `zip` | 42.0 | 57.9 | 1.38 |
+| `rev` | 64.7 | 81.4 | 1.26 |
+| `enumerate` | 34.1 | 40.2 | 1.18 |
+| `peekable` | 54.6 | 187.1 | 3.43 |
+| `skip`→`stepBy` | 18.7 | 17.5 | 0.93 |
+| `chain` | 24.5 | 24.5 | 1.00 |
+| `fold` | 34.0 | 33.4 | 0.98 |
+| `max` | 33.8 | 33.4 | 0.99 |
+| `any` | 18.4 | 18.4 | 1.00 |
+| `collect` | 36.8 | 37.2 | 1.00 |
 
 - 上の 4 つは、比が 1.5 を超えるとテストが失敗する。ほかは記録だけである。
 - 範囲の `map`→`filter` の比は、関係のないコードを変えただけで 0.8〜1.35 の間で動く。手書きのループの側も 2 割ほど動く。`--passC:-falign-loops=64 --passC:-falign-jumps=32` でループの位置をそろえると、比は 0.96〜1.04 になる。`enumerate` は同じビルドでも 1.1〜1.5 の間で揺れる。
-- `peekable` は `next`・`nextIf` で 1 つずつ取り出す使い方で、`Option` に包む分だけ遅い。1 要素あたり約 3 ナノ秒である。
+- `peekable` は `next`・`nextIf` で 1 つずつ取り出す使い方で、`Option` に包む分だけ遅い（比は 2.4〜3.4 で揺れる）。1 要素あたり約 3 ナノ秒である。
 - 1 つの手続きに多くのチェーンを詰め込むと、GCC がインライン化を打ち切り、短い列や `flatMap` が 4〜7 倍遅くなることがある。計測は項目ごとに手続きを分けた。
 - 環境: Linux のコンテナ、Nim 2.2.4、GCC 13.3.0、Intel Xeon 2.30 GHz（4 コア）、[規約のコマンド](conventions.md#コンパイル条件)。共有環境なので 1〜3 割は揺れる。
 
@@ -247,12 +254,14 @@ proc bad(): auto =
 - 24 バイトを超える要素を分解して局所変数に入れると、`flatMap` がその局所変数を参照してしまい、誤った答えになった。大きい成分は、引数の中を直接指す名前として束縛する。
 - 手続きに `static inline` を指定すると、別のモジュールから実体化したときにリンクできない。
 - `filter` の `items` は `lent` で返す。値で返すと、`seq[seq[T]]` の中身が複製される。
-- 入れ子のラムダでは、外側の環境そのものを捕捉する。環境の名前を一意にし、`mixin` で展開時に解決する必要がある。
+- 入れ子のラムダで捕捉した値の名前は、展開した後に解決する。名前を一意にし、`mixin` を付ける必要がある。
 - `for (i, x) in it` のように組を分解する `for` は、`lent` で返す `iterator` ではコンパイラが異常終了する（Nim 2.2.4）。`items` は、組だけ値で返す。
 - 局所的な手続きの型を `ByOwn[typeof(f(x))]` のように型引数へ直接書くと、C のコンパイルエラーになる。先に `type P = typeof(f(x))` で名前を付ける。
 - `A | B` の型クラスは、`A` に合っても `B` の `concept` を調べる。`(not A) and B` と書くと、調べずに済む。3 段のチェーン 40 個の `nim check` が約 2 秒から 0.7 秒になった。
 - `result = f(move(result), x)` は、総称関数の実体化のしかたによって、移動済みの値を二重に解放するコードになる。結果をいったん別の変数に受ける。
-- `{.discardable.}` な局所の手続きも、環境から呼ぶと手続き型の値の呼び出しになり、戻り値を捨てられない。`forEach` では、マクロが最後の呼び出しに `discard` を付ける。
+- 局所的な手続きを環境から呼ぶと、手続き型の値の呼び出しになる。`{.discardable.}` と多重定義が効かず、`lent` を返すものは実行時に落ちるので、これらはクロージャに切り替える。
+- クロージャに切り替えた手続きの戻り値の型は、`void` でも `typeof(f(…))` と書く。`void` と直接書くと、環境の変数が宣言されない C のコードになる。
+- 本体の途中に `return` を含む式は、そのまま `return` に渡せない。いったん `let` に受けてから返す。
 - 手続きの本体を `block: 式` にすると、式が `lent` を返すとき（`some(x).get` など）、ブロックの一時変数が消えた後にその中身を読み、誤った答えになる。`block` の中で `return` する。
 - マクロの `static bool` 引数に `newLit(true)` を渡すと、中では偽になる。`static int` で渡す。
 - `var` の変数や、テンプレートが作る変数の宣言には、`PragmaExpr` に包まれた形がある。
@@ -262,6 +271,7 @@ proc bad(): auto =
 ```sh
 nim r nim/tests/run.nim          # nim c と nim cpp の release ビルド
 nim r nim/tests/run.nim asan     # ASan・UBSan 付き
+nim r nim/tests/run.nim check    # nim check で警告が出ないことを確かめる
 nim r nim/tests/submission.nim   # 提出例を展開し、サンプルで確かめる
 nim cpp -r -d:release --opt:speed --multimethods:on --path:nim/src -o:/tmp/iterator_bench nim/tests/iterator_bench.nim
 ```
@@ -272,7 +282,7 @@ nim cpp -r -d:release --opt:speed --multimethods:on --path:nim/src -o:/tmp/itera
 | `iterator_lambda.nim` | ラムダの書き方、捕捉、入れ子、別モジュールの総称関数、寿命 |
 | `iterator_copies.nim` | 要素を複製した回数 |
 | `iterator_random.nim`・`iterator_random_nested.nim` | 操作を無作為に組み合わせ、`seq` を使った愚直解と比べる（各 10,000 回、シード固定） |
-| `iterator_bench.nim` | 手書きのループとの比較 |
+| `iterator_bench.nim` | 手書きのループとの比較。1.5 倍以内の判定はここだけで行い、`run.nim` には含めない |
 | `submission.nim` | 4 つの[提出例](../../nim/examples)。サンプルは Rust 版の `tests/problems/` を共用する |
 
 ### 検証条件

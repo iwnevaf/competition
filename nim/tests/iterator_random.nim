@@ -61,7 +61,7 @@ template stage(r: var Rand; it0, model0, body: untyped; it, model: untyped) =
 
 template forward(r: var Rand; it0, model0, body: untyped; it, model: untyped) =
   let k = r.rand(5)
-  case r.rand(6)
+  case r.rand(7)
   of 0:
     let it = it0.takeWhile(x => x != k)
     var model: seq[int]
@@ -92,6 +92,13 @@ template forward(r: var Rand; it0, model0, body: untyped; it, model: untyped) =
   of 4:
     let it = it0.peekable
     let model = model0
+    body
+  of 6:
+    let it = it0.mapWhile(x => (if x == k: none(int) else: some(x * 3 - k)))
+    var model: seq[int]
+    for x in model0:
+      if x == k: break
+      model.add x * 3 - k
     body
   of 5:
     let it = it0.cycle.take(k * 3)

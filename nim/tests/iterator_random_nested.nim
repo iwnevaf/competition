@@ -45,35 +45,48 @@ proc sizedStage(r: var Rand) =
 proc mixedEnds(r: var Rand) =
   let a = r.seqOf(8, 9)
   let (k, l) = (r.rand(4), r.rand(1 .. 3))
-  template run(it: untyped) =
-    let whole = it.collect
-    var c = it.rev
-    var (lo, hi) = (0, whole.len)
-    while true:
-      let x = c.next
-      if lo == hi:
-        doAssert x.isNone
-        break
-      dec hi
-      doAssert x == some(whole[hi])
-      if r.rand(1) == 0:
-        let rest = c.rev
-        doAssert rest.collect == whole[lo ..< hi]
-        doAssert rest.count == hi - lo
-        var d = rest
-        if lo < hi:
-          doAssert d.next == some(whole[lo])
-          inc lo
-          c = d.rev.rev.rev
-      if r.rand(3) == 0: break
-  template runSame(it: untyped) =
-    let whole = it.collect
+  template run(it, want: untyped) =
+    block:
+      let whole = want
+      var (lo, hi) = (0, whole.len)
+      template front(c: untyped) =
+        for _ in 0 ..< r.rand(3):
+          doAssert c.next == (if lo < hi: some(whole[lo]) else: none(typeof(whole[0])))
+          if lo < hi: inc lo
+      template back(c: untyped) =
+        for _ in 0 ..< r.rand(3):
+          doAssert c.next == (if lo < hi: some(whole[hi - 1]) else: none(typeof(whole[0])))
+          if lo < hi: dec hi
+      var c = it
+      front c
+      var d = c.rev
+      back d
+      var e = d.rev
+      front e
+      var f = e.rev
+      back f
+      doAssert f.count == hi - lo and f.rev.collect == whole[lo ..< hi]
+  template runSame(it, want: untyped) =
+    let whole = want
     var c = it.rev.rev
     for x in whole: doAssert c.next == some(x)
     doAssert c.next.isNone
-  runSame a.iter.enumerate.skip(k)
-  runSame a.iter.stepBy(l).enumerate
-  runSame a.iter.chain(a).zip(0 ..< 9).take(k)
+  var skipped, stepped, taken, picked: seq[(int, int)]
+  var joined: seq[int]
+  for i, x in a: (if i >= k: skipped.add (i, x))
+  for i in countup(0, a.high, l): stepped.add (i div l, a[i])
+  for i, x in a & a: (if i < min(9, k): taken.add (x, i))
+  for i in countup(0, skipped.high, l): (if picked.len <= k: picked.add skipped[i])
+  for i in countup(0, a.high, 2 * l): joined.add a[i]
+  for x in a: (if x > k: joined.add x)
+  runSame a.iter.enumerate.skip(k), skipped
+  runSame a.iter.stepBy(l).enumerate, stepped
+  runSame a.iter.chain(a).zip(0 ..< 9).take(k), taken
+  run a.iter.enumerate.skip(k), skipped
+  run a.iter.stepBy(l).enumerate, stepped
+  run a.iter.chain(a).zip(0 ..< 9).take(k), taken
+  run a.iter.enumerate.skip(k).stepBy(l).take(k + 1), picked
+  run a.iter.stepBy(l).stepBy(2).chain(a.iter.filter(x => x > k)), joined
 
 proc nested(r: var Rand) =
   var g: seq[seq[int]]
