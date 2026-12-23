@@ -7,6 +7,7 @@ import competition/integer
 import competition/chmin_chmax
 import competition/binary_search
 import competition/sorted_table
+import competition/collection
 import competition/count_table
 import competition/scanner
 import competition/yes_no
@@ -20,6 +21,7 @@ export integer
 export chmin_chmax
 export binary_search
 export sorted_table
+export collection
 export count_table
 export scanner
 export yes_no
