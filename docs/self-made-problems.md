@@ -53,3 +53,14 @@ Library Checker に対応する問題がない場合や、代表的な使い方�
 4. `submission.samples(id, check)` はディレクトリ内の全 `.in` を実行し、対応する `.out` とトークン列を比較してから `check(input, output)` を呼ぶ。追加の検査が不要なら `|_, _| {}` を渡す。乱択と上限の入力には `submission.run(input, limit)` を使い、返された文字列を愚直解やチェッカーで検査する。時間制限の型は `Duration`。
 
 `cargo test --test problems` で全問、`cargo test --release --test problems bfs_shortest_path -- --nocapture` で指定した問題の実行時間を確認できる。展開したソースとバイナリは Cargo のテスト用一時ディレクトリ（`CARGO_TARGET_TMPDIR`）の問題 ID ごとのディレクトリに置く。提出形のコンパイルはどちらも `rustc --edition=2024 -O` で行う。
+
+## Nim 版の提出例を検証する
+
+Nim の提出例は `nim/examples/<問題 ID>.nim` に置き、サンプルは Rust 版と共用する。次のコマンドはどれも、末尾に問題 ID を並べると対象を絞れる。
+
+```bash
+nim r --hints:off nim/tests/submission.nim     # 展開・コンパイルし、サンプルで確かめる
+nim r --hints:off nim/tests/compare_rust.nim   # 同じ乱択入力で、Rust 版の提出例と出力を比べる
+```
+
+`compare_rust.nim` には、問題ごとに入力の生成器を書く。生成器のない提出例があれば失敗する。最短路や直径の経路のように、答えが一意でなく契約でも選び方を定めていない出力は、`mode = firstValue` で先頭の値だけを比べる。インタラクティブ問題 `scanner_guess_number` は対象にせず、`submission.nim` がジャッジを務めて確かめる。

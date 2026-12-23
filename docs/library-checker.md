@@ -126,3 +126,11 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test l
 python3 .library-checker/problems/generate.py -p many_aplusb many_aplusb_128bit
 LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --test library_checker -- --ignored --exact many_aplusb --nocapture
 ```
+
+## Nim 版を検証する
+
+[Nim の提出例](../nim/examples/)は、[`nim/tests/library_checker.nim`](../nim/tests/library_checker.nim) が展開して `nim cpp` でコンパイルし、Rust 版と同じ時間制限と公式チェッカーで確かめる。`unionfind` の制限は 5 秒とした。引数で問題 ID を絞れる。省略すると、提出例がある全問題を実行する。
+
+```bash
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/library_checker.nim aplusb many_aplusb
+```

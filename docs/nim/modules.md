@@ -154,6 +154,13 @@ proc popLast[K, V](t: var SortedTable[K, V]): Option[(K, V)]
 
 `echo` は 1 行ごとに書き出すため遅い（100 万行をファイルに出力して、`echo` は 254 ミリ秒、`stdout.writeLine` は 43 ミリ秒）。クエリが多い問題の提出例では `stdout.writeLine` か `collect` してからの出力を使う。
 
+- `sc.read(T)` は、トークンを `parse(T, s)` で変換する。組み込みの整数型・`float`・`float32`・`char`・`bool`・`string` に用意した。独自の型では、失敗時に `ValueError` を送出する `parse` を多重定義する。整数の書式と範囲外の扱いは Rust の `str::parse` に合わせ、`_` の区切りは受け付けない。
+- 入力が UTF-8 として正しいかは調べない。
+- `cnt[sc.nextInt1] += sc.nextInt` は、Rust と違って添字を先に読む。
+- インタラクティブ問題の出力には、1 行ごとに flush する `echo` を使う。`stdout.writeLine` は flush しない。
+- `orMinusOne` は、符号付き整数ではそのままの値を返す。符号なし整数は同じ幅の符号付き整数にし、収まらなければ `Defect` とする。
+- 19 桁の `int` を `2×10^6` 個読む時間は 0.12〜0.15 秒で、Rust 版と同程度だった（2026-12-23、Linux、GCC 15、`-d:release`）。
+
 ## 移植の順序
 
 依存に沿って次の順に進める。各段の最後に、それまでの全モジュールを連結してコンパイルできることを確かめる。
