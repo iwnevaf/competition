@@ -230,7 +230,7 @@ block pipes:
   var file: File
   doAssert file.open(FileHandle(fds[0]))
   let sc = initScanner(file)
-  # 書き込み側を開いたままにするので、必要な行より先を読もうとすると alarm で終わる。
+  ## 書き込み側を開いたままにするので、必要な行より先を読もうとすると alarm で終わる。
   discard alarm(10)
   send "1 2\n"
   doAssert (sc.nextInt, sc.nextInt) == (1, 2)
@@ -312,7 +312,7 @@ block largeInput:
   let actual = initScanner(input).ints(n)
   let elapsed = getMonoTime() - start
   doAssert actual == values
-  # release ビルドで 1 秒、サニタイザ付きのデバッグビルドで 10 秒。
+  ## release ビルドで 1 秒、サニタイザ付きのデバッグビルドで 10 秒。
   doAssert elapsed <= initDuration(seconds = when defined(release): 1 else: 10), $elapsed
   echo n, " 個の int: ", elapsed.inMilliseconds, " ms"
 

@@ -4,7 +4,7 @@
 import submission_support
 import std/[math, os, osproc, random, streams, strutils]
 
-# 総和が 64 ビットを超えるサンプルは対象外（docs/nim/modules.md の「検証条件」）。
+## 総和が 64 ビットを超えるサンプルは対象外（docs/nim/modules.md の「検証条件」）。
 const excluded = ["scanner_signed_sum/over_i64", "scanner_signed_sum/under_i64"]
 
 let work = workDir("submission")

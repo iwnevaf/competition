@@ -230,7 +230,7 @@ proc rows() =
   var words = @["a", "bb"]
   words.insertAt(1, "ccc")
   doAssert words.removeAt(0) == "a" and words == @["ccc", "bb"]
-  # 要素を値に使っても壊れない
+  ## 要素を値に使っても壊れない
   words.insertAt(0, words[1])
   words.set(1, words[2])
   doAssert words == @["bb", "bb", "bb"]
@@ -318,7 +318,6 @@ proc entrySources() =
   doAssert {"a": @[1, 2]}.toTable.entries.map((k, v) => v.len).sum == 2
   var none0: seq[int]
   doAssert none0.entries.first.isNone and none0.isEmpty
-  # 引数が一時的な値や式でも使える
   doAssert (0 ..< 3).iter.collect.lookup(2) == some(2)
 
 template unsupported(T: typedesc; name: untyped; args: varargs[untyped]) =
@@ -350,7 +349,7 @@ proc unsupportedOperations() =
   unsupported(seq[Opaque], chminAt, 0, Opaque())
   unsupported(Table[int, Opaque], addAt, 0, Opaque())
   unsupported(SortedTable[int, Opaque], chmaxAt, 0, Opaque())
-  # 同じ書き方で、対応する組はコンパイルできる
+  ## 同じ書き方で、対応する組はコンパイルできる
   var a: seq[int]
   var t: SortedTable[int, int]
   doAssert compiles(a.addAt(0, 1)) and compiles(a.chminAt(0, 1)) and compiles(a.swap(0, 1)) and compiles(a.clear)

@@ -85,7 +85,6 @@ template add(id: string; body: untyped; mode = Compare.all; count = 150) =
   targets.add Target(name: id, compare: mode, cases: count, generate: proc (r {.inject.}: var Rand; n {.inject.}: int): string =
     body)
 
-# 代数・整数・探索
 add "algebra_additive_min_max": line(n, r.rand(1000)) & line(r.values(n, 1_000_000))
 add "chmin_dp": line(n) & line(r.numbers(n, 0, r.sample([3, 1_000_000_000])))
 add "integer_gcd_ceil_div": line(r.value(high(int)), r.sample([r.rand(1 .. 12), r.rand(1 .. high(int))]))
@@ -111,7 +110,6 @@ add "library_checker_kth_root_integer":
     s.add line(a, k)
   s
 
-# 列・コレクション
 add "collection_updates":
   let q = 2 * n
   var s = line(n, q)
@@ -171,7 +169,6 @@ add "queries_or_minus_one":
   let n = min(n, 2000)
   line(n, n) & line(r.values(n, 1_000_000)) & line(r.values(n, 1_000_000))
 
-# 区間の集約
 add "fenwick_inversion": line(n) & line(r.values(n, 1_000_000_000))
 add "fenwick_max_increasing_sum":
   line(n) & line(r.values(n, 1_000_000_000)) & line(r.numbers(n, 1, 1_000_000_000))
@@ -217,7 +214,6 @@ add "library_checker_unionfind":
   for _ in 0 ..< 2 * n: s.add line(r.rand(1), r.rand(n - 1), r.rand(n - 1))
   s
 
-# 素数・有理数
 add("prime_factorize", count = 12, body = (let q = min(20 * n, largeSize); line(q) & line(r.numbers(q, 1, r.sample([100, 10_000_000])))))
 add "prime_divisors":
   line(r.sample([r.rand(1 .. 100), r.rand(1 .. e12), 963_761_198_400.int, 999_999_999_989.int, 999_998_000_001.int]))
@@ -233,7 +229,6 @@ add "rational_fraction_sum":
   let n = min(n, 1000)
   line(n) & line(r.numbers(n, 1, 40))
 
-# グラフ
 add "graph_bfs":
   let m = r.edgeCount(n)
   line(n, m) & r.edges(n, m, base = 1)
@@ -276,7 +271,6 @@ add "dijkstra_distances":
 add("library_checker_shortest_path", mode = firstValue, body = (let m = r.edgeCount(n); line(n, m, r.rand(n - 1), r.rand(n - 1)) & r.edges(n, m, r.sample([3, 1_000_000_000]))))
 add("library_checker_tree_diameter", mode = firstValue, body = (let n = n + 1; line(n) & r.tree(n, r.sample([3, 1_000_000_000]))))
 
-# グリッド
 proc plain(r: var Rand; n: int; cells: string): string =
   let (h, w) = r.size(n)
   line(h, w) & r.board(h, w, cells).join("\n") & "\n"
@@ -302,7 +296,6 @@ add "grid_wall_break":
   b[^1][^1] = '.'
   line(h, w) & b.join("\n") & "\n"
 
-# 入出力
 add "scanner_grid_query":
   let (h, w) = r.size(n)
   var s = line(h, w) & r.board(h, w, ".#").join("\n") & "\n" & line(n)
@@ -380,10 +373,9 @@ for t in targets:
   createDir(t.caseDir)
   var r = initRand(20261223)
   for i in 0 ..< t.cases:
-    # 小さな入力を多く試し、最後の数件だけ大きくする。
     let n = if i < t.cases - 5: r.rand(1 .. 1 + i mod 12) else: r.rand(200 .. 2000)
     writeFile(t.caseDir / $i & ".in", t.generate(r, n))
-  # 終了コードも出力に加えて比べる。暴走は CPU 時間の上限で止める。
+  ## 終了コードも出力に加えて比べる。暴走は CPU 時間の上限で止める。
   commands.add "cd " & quoteShell(t.caseDir) & " && ulimit -t 10 && for f in *.in; do " &
     quoteShell(cargoTarget / "release" / "examples" / t.name) & " < $f > ${f%.in}.rust; echo \" exit $?\" >> ${f%.in}.rust; " &
     (if t.ported: quoteShell(work / t.name / "cpp.out") & " < $f > ${f%.in}.nim; echo \" exit $?\" >> ${f%.in}.nim; " else: "") &

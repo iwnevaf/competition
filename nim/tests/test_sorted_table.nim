@@ -302,17 +302,15 @@ proc usage() =
   doAssert "banana".iter.collect(SortedSet).iter.collect(string) == "abn"
   doAssert (0 ..< 5).iter.map(i => (i, $i)).collect(SortedTable)[3] == "3"
   doAssert empty(int).collect(SortedSet).isEmpty
-  # 空の組を値に持つ表と、それを包む集合は別の型として働く
+  ## 空の組を値に持つ表と、それを包む集合は別の型として働く
   var units: SortedTable[int, tuple[]]
   units.set(4, ())
   doAssert units.iter.collect == @[(4, ())] and units.first == some((4, ()))
-  # 比較できない値
   var f: SortedTable[int, float]
   f.set(0, 1.0)
   doAssert not f.chminAt(0, NaN) and not f.chmaxAt(0, NaN) and f[0] == 1.0
   f.set(0, NaN)
   doAssert not f.chminAt(0, 1.0) and not f.chmaxAt(0, 1.0) and f[0] != f[0]
-  # 入れ子
   var nested: SortedTable[int, SortedSet[int]]
   for i in 0 ..< 200:
     nested.insertIfAbsent(i mod 50, initSortedSet[int]())
