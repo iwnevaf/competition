@@ -10,7 +10,7 @@ proc identity(m: MatMul): seq[uint64] =
   result = newSeq[uint64](m.size * m.size)
   for i in 0 ..< m.size: result[i * m.size + i] = 1
 
-proc dot(row, column: ViewIter[uint64]): uint64 =
+proc dot(row, column: auto): uint64 =
   var low, high = 0'u64
   for (x, y) in row.zip(column):
     low += x * y and 0xffff_ffff'u64

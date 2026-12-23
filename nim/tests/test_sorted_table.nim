@@ -296,6 +296,16 @@ proc usage() =
     lists.insertIfAbsent($(i mod 3), @[])
     lists[$(i mod 3)].add i
   doAssert $lists == """{"0": @[0, 3, 6, 9], "1": @[1, 4, 7], "2": @[2, 5, 8]}"""
+  ## 値も表・集合なら、挿入の順序によらず中身で比べる。
+  var x, y: SortedTable[int, SortedSet[int]]
+  for i in 0 ..< 100:
+    x.insertIfAbsent(i mod 3, initSortedSet[int]())
+    x[i mod 3].set(i, true)
+    y.insertIfAbsent((99 - i) mod 3, initSortedSet[int]())
+    y[(99 - i) mod 3].set(99 - i, true)
+  doAssert x == y and x.hash == y.hash
+  y[1].erase(1)
+  doAssert x != y and x[0] == y[0]
   let s = [3, 1, 2, 3, 1].iter.collect(SortedSet)
   doAssert $s == "{1, 2, 3}"
   doAssert [(2, 'a'), (1, 'b'), (2, 'c')].iter.collect(SortedTable).iter.collect == @[(1, 'b'), (2, 'c')]

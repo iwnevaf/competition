@@ -21,7 +21,11 @@ proc prefixSums*[C](values: C): auto =
 proc competitionRange*[A, B](range: HSlice[A, B]; len: int): (int, int) {.inline.} =
   ## 長さ `len` の列に対する範囲を、検査して半開区間の `(始点, 終点)` に直す。`^k` は末尾から数える。
   template position(x: untyped): int =
-    when x is BackwardsIndex: len - int(x) else: int(x)
+    when x is BackwardsIndex: len - int(x)
+    elif x isnot SomeInteger: {.error: "範囲は整数か ^k で指定する".}
+    else:
+      when x is SomeUnsignedInt: doAssert x <= typeof(x)(min(uint64(high(typeof(x))), uint64(high(int)))), "不正な区間です"
+      int(x)
   let (first, last) = (position(range.a), position(range.b))
   doAssert first >= 0 and last < len and first - 1 <= last, "不正な区間です"
   (first, last + 1)
@@ -39,7 +43,8 @@ type PrefixSums*[M] = object
   monoid: M
 
 proc competitionInitPrefixSums[M](m: sink M; data: sink seq[Value(M)]): PrefixSums[M] =
-  mixin identity, op
+  mixin identity, op, inv
+  when M isnot Group: {.error: "PrefixSums には逆元 inv を持つ群が要る".}
   result = PrefixSums[M](data: data, monoid: m)
   result.prefixes = newSeqOfCap[Value(M)](result.data.len + 1)
   result.prefixes.add identity(result.monoid)

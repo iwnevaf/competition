@@ -99,6 +99,19 @@ proc zero(t: typedesc[Toll]): Toll = Toll()
 proc `<`(a, b: Toll): bool = (a.yen, a.minutes) < (b.yen, b.minutes)
 proc checkedAdd(a, b: Toll): Option[Toll] = some(Toll(yen: a.yen + b.yen, minutes: a.minutes + b.minutes))
 
+proc unreachedOrSettled() =
+  ## NaN・負の重みは、走査した辺だけで検査する。
+  let g = Graph.directed(4, [(0, 1, 1.0), (1, 0, NaN), (2, 3, NaN), (2, 3, -1.0)])
+  check g.dijkstraDistance([0], 1) == some(1.0) and raises(g.dijkstra([0])) and raises(g.dijkstra([2]))
+  let h = Graph.directed(4, [(0, 1, 1.0), (2, 3, NaN)])
+  check h.dijkstraDistances([0]) == @[some(0.0), some(1.0), none(float), none(float)]
+  ## `Inf` の辺は通れる。有限の辺だけの経路が上限を超えて捨てられても、距離 `Inf` の経路は残る。
+  let far = Graph.directed(4, [(0, 1, 1e308), (1, 3, 1e308), (0, 2, Inf), (2, 3, 1e308)]).dijkstra([0])
+  check far.dist == @[some(0.0), some(1e308), some(Inf), some(Inf)] and far.pathTo(3) == some(@[0, 2, 3])
+  let empty = Graph.directed(0, newSeq[(int, int, int)]())
+  check empty.dijkstra(newSeq[int]()).order.len == 0 and empty.dijkstraDistances(newSeq[int]()).len == 0
+  check raises(empty.dijkstra([0])) and raises(empty.dijkstraDistance(newSeq[int](), 0))
+
 proc customWeight() =
   let g = Graph.undirected(3, [(0, 1, Toll(yen: 1, minutes: 5)), (1, 2, Toll(yen: 1, minutes: 5)),
     (0, 2, Toll(yen: 2, minutes: 9))])
@@ -163,6 +176,7 @@ proc limits() =
 fixed()
 integers()
 floats()
+unreachedOrSettled()
 customWeight()
 invalid()
 random()

@@ -99,7 +99,13 @@ proc signedBoundariesAndCopies() =
   doAssert copy[0] == 1
   doAssert not compiles(a[0] = 2)
   doAssert not compiles(a.set(0, 2))
-  doAssert not compiles(initPrefixSums([1], Max[int]()).fold(0 ..< 1))
+  doAssert compiles(initPrefixSums([1], Additive[int]()))
+  doAssert not compiles(initPrefixSums([1], Max[int]()))
+  doAssert not compiles(initPrefixSums([1'u], Additive[uint]()))
+  doAssert compiles(a.fold(0 .. 0)) and not compiles(a.fold('a' .. 'b')) and not compiles(a.fold(0.0 .. 1.0))
+  doAssert a.fold(0'u .. 0'u) == 5 and a.fold(Natural(0) .. Natural(0)) == 5
+  doAssertRaises(Defect): discard a.fold(0'u64 .. high(uint64))
+  doAssertRaises(Defect): discard a.fold(0'u64 .. 1'u64 shl 63)
   doAssert initPrefixSums([1, 2], Additive[int]()).entries.map((i, x) => i * x).sum == 2
 
 proc operationCountsWithoutCopies() =

@@ -50,6 +50,29 @@ proc otherTypes() =
   doAssert tr == @[1, 0, 1, 0] and tc.values.mapIt(it.memo) == @["b", "a"]
   doAssert tags.initCoordinateCompression.values.mapIt(it.memo) == @["b", "a"]
 
+type
+  Aligned = object
+    ## 16 バイト境界に置く必要がある型。
+    key {.align: 16.}: int
+    memo: string
+  Unique = object
+    key: int
+
+proc `=copy`(a: var Unique; b: Unique) {.error.}
+proc `<`(a, b: Aligned): bool = a.key < b.key
+proc `<`(a, b: Unique): bool = a.key < b.key
+
+proc unusualTypes() =
+  let aligned = (0 ..< 100).toSeq.mapIt(Aligned(key: it * 37 mod 50, memo: "memo " & $it))
+  let c = aligned.initCoordinateCompression
+  doAssert c.values.mapIt(it.key) == (0 ..< 50).toSeq and aligned.compress[1].values.mapIt(it.memo) == c.values.mapIt(it.memo)
+  ## `<` だけを持ち、複製できない型。
+  let u = [3, 1, 3, 2].iter.map(k => Unique(key: k)).initCoordinateCompression
+  doAssert u.len == 3 and u.value(0).key == 1 and u.rank(Unique(key: 3)) == some(2) and u.rank(Unique(key: 0)).isNone
+  doAssert u.lowerBound(Unique(key: 2)) == 1 and u.upperBound(Unique(key: 2)) == 2
+  let (ranks, v) = [3, 1, 3, 2].iter.map(k => Unique(key: k)).compress
+  doAssert ranks == @[2, 0, 2, 1] and v.len == 3
+
 proc sources() =
   ## 値の列は、変数・一時的な値・イテレータ・ラムダを含む式のどれでも渡せる。
   let a = @[4, -1, 4, 9, -1]
@@ -114,6 +137,7 @@ proc large() =
 fixedCases()
 bounds()
 otherTypes()
+unusualTypes()
 sources()
 for seed in 1 .. 500: randomInputs(seed)
 for seed in 1 .. 300: randomStable(seed)

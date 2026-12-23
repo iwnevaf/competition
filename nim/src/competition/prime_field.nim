@@ -160,14 +160,15 @@ proc `/=`*[P: static int](x: var Fp[P]; y: int) {.inline.} =
   ## `x = x / y`。`y` が `P` の倍数なら `Defect`。
   x = x / y
 
-proc parse*[P: static int](t: typedesc[Fp[P]]; s: string): Fp[P] =
+proc parse*[P: static int](t: typedesc[Fp[P]]; s: openArray[char]): Fp[P] =
   ## 符号を省略できる 10 進数を `P` で割った余りにする。桁数に上限はない。
   ## 空文字列・符号だけ・数字以外を含む場合は `ValueError`。`O(桁数)`。
+  template fail = raise newException(ValueError, "Fp に変換できない: " & s.substr)
   let start = ord(s.len > 0 and s[0] in {'+', '-'})
-  if s.len == start: raise newException(ValueError, "Fp に変換できない: " & s)
+  if s.len == start: fail
   var r = 0'u64
   for i in start ..< s.len:
-    if s[i] notin {'0' .. '9'}: raise newException(ValueError, "Fp に変換できない: " & s)
+    if s[i] notin {'0' .. '9'}: fail
     r = (r * 10 + uint64(ord(s[i]) - ord('0'))) mod uint64(P)
   result = Fp[P](v: uint32(r))
   if s[0] == '-': result = -result

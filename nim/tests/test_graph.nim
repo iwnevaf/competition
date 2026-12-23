@@ -52,6 +52,15 @@ proc edgeTypes() =
   check named.edges(0)[0].weight == 7
   let nested: Graph[(int, string)] = Graph.undirected(2, @[(0, 1, (3, "x"))])
   check nested.edges(1)[0].weight == (3, "x")
+  ## 重みなしの `weight` も、式を 1 回だけ評価する。
+  var calls = 0
+  check (inc calls; g.edges(0)[0]).weight == () and calls == 1
+  check raises(g.edges(0)[1].weight) and raises(g.edges(2)[0].weight)
+  let undefined = default(Graph[int])
+  check undefined.vertexCount == 0 and undefined.edgeCount == 0 and raises(undefined.degree(0))
+  check undefined.dijkstraDistances(newSeq[int]()).len == 0 and undefined.bfs(newSeq[int]()).dist.len == 0
+  check not compiles(Graph.directed(2, @[(0.0, 1.0)])) and not compiles(Graph.directed(2, @[('a', 'b')]))
+  check not compiles(Graph.directed(2, @[(0, 1.0, 1)])) and compiles(Graph.directed(2, @[(0'u8, 1'i32, 1.0)]))
   check not compiles(Graph.directed(2, @[1, 2]))
   check not compiles(Graph.directed(2, @[(1, 2, 3, 4)]))
   let one = some((1, 0))

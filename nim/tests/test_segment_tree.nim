@@ -85,6 +85,25 @@ proc constructorsAgree() =
   doAssert not compiles(least.chmaxAt(0, 1))
   doAssert not compiles(copy.chminAt(0, 1))
 
+proc runningTotals[A](a: var A; updates: seq[(int, int)]): seq[int] =
+  ## `seq` と `SegmentTree` のどちらでも同じに書ける更新。
+  for (i, x) in updates:
+    if x mod 2 == 0: a.addAt(i, x)
+    else: a.set(i, x)
+    a.swap(0, i)
+    result.add a[i]
+    result.add a.lookup(i + 1).get(-1)
+  for (_, x) in a.entries: result.add x
+
+proc replacesSeq() =
+  var rng = initRand(7)
+  for n in 1 .. 20:
+    var values = (0 ..< n).iter.collect
+    var tree = values.segmentTree(Additive[int]())
+    let updates = (0 ..< 30).iter.map(_ => (rng.rand(n - 1), rng.rand(-9 .. 9))).collect
+    doAssert values.runningTotals(updates) == tree.runningTotals(updates), $updates
+    tree.check(Additive[int](), values)
+
 proc tiesFollowTheMonoid() =
   let values = [Ordered(key: 1, tag: 0), Ordered(key: 1, tag: 1), Ordered(key: 2, tag: 2), Ordered(key: 2, tag: 3)]
   doAssert values.segmentTree(Min[Ordered]()).fold.tag == 0
@@ -166,6 +185,7 @@ proc largeInput() =
 randomUpdatesMatchSeq()
 emptyAndOutOfRange()
 constructorsAgree()
+replacesSeq()
 tiesFollowTheMonoid()
 operationCountsWithoutCopies()
 typedUpdateCounts()

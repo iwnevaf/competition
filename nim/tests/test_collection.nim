@@ -240,6 +240,28 @@ proc rows() =
   words.set(1, words[2])
   doAssert words == @["bb", "bb", "bb"]
 
+proc `+=`(a: var string; b: string) = a.add b
+
+proc heapValues() =
+  ## 別途確保する領域を持つキー・値。asan で漏れと二重解放も確かめる。
+  let yes = calls >= 0
+  for i in 0 ..< 3:
+    var (s, u) = (initHashSet[string](), initSortedSet[string]())
+    let k = "a key that needs the heap " & $i
+    doAssert not s.insertIfAbsent(k & "", not yes) and not u.insertIfAbsent(k & "", not yes) and s.len == 0 and u.len == 0
+    doAssert s.insertIfAbsent(k & "", yes) and not s.insertIfAbsent(k & "", yes) and k in s
+    doAssert u.insertIfAbsent(k & "", yes) and not u.insertIfAbsent(k & "", yes) and u.hasKey(k)
+  var words = @["first word on the heap", "second word on the heap"]
+  words.swap(1, 1)
+  doAssert words == @["first word on the heap", "second word on the heap"]
+  var t: Table[int, string]
+  t.addAt(1, "middle value on the heap")
+  t.addAt(1, ", appended")
+  doAssert t[1] == "middle value on the heap, appended"
+  doAssert not t.chminAt(1, "z" & t[1]) and t.chminAt(1, "a small value on the heap") and t[1] == "a small value on the heap"
+  doAssert not t.chmaxAt(1, "a" & "") and t.chmaxAt(1, "z large value on the heap") and t[1] == "z large value on the heap"
+  doAssert t.chminAt(2, "new") and t.chmaxAt(3, "new") and t.len == 3
+
 proc bounds() =
   template fails(body: untyped) =
     let before = a
@@ -373,6 +395,7 @@ for seed in 1 .. 10:
 everySlot()
 registration()
 rows()
+heapValues()
 bounds()
 keysAndValues()
 oneOperation()

@@ -23,13 +23,15 @@ type
     adj: seq[Edge[W]]
     count: int
 
-template weight*(e: Edge[Unit]): Unit =
+proc weight*(e: Edge[Unit]): Unit {.inline.} =
   ## 重みなしの辺の重み `()`。領域は使わない。
   ()
 
 template competitionWeightOf(E: typedesc): typedesc =
   ## 辺の組 `E` の重みの型。
   when E isnot tuple: {.error: "辺は (u, v) か (u, v, w) の組で渡す".}
+  elif typeof(competitionArgOf(E)[0]) isnot SomeInteger or typeof(competitionArgOf(E)[1]) isnot SomeInteger:
+    {.error: "辺の端点は整数で渡す".}
   elif tupleLen(E) == 2: Unit
   elif tupleLen(E) == 3: typeof(competitionArgOf(E)[2])
   else: {.error: "辺は (u, v) か (u, v, w) の組で渡す".}
@@ -113,8 +115,8 @@ proc undirected*[E](G: typedesc[Graph]; n: int; edges: E): auto =
   competitionBuildGraph(n, iter(edges), true)
 
 proc vertexCount*[W](g: Graph[W]): int {.inline.} =
-  ## 頂点数。時間計算量は `O(1)`。
-  g.start.len - 1
+  ## 頂点数。`var` で宣言しただけのグラフでは 0。時間計算量は `O(1)`。
+  max(g.start.len - 1, 0)
 
 proc edgeCount*[W](g: Graph[W]): int {.inline.} =
   ## 入力した辺の数。無向辺も 1 本と数える。時間計算量は `O(1)`。
@@ -123,7 +125,7 @@ proc edgeCount*[W](g: Graph[W]): int {.inline.} =
 {.push boundChecks: off, overflowChecks: off.}
 proc competitionEdges*[W](g: Graph[W]; u: int): ViewIter[Edge[W]] {.inline.} =
   ## `edges` の本体。`g` を参照する。
-  doAssert u >= 0 and u < g.vertexCount, "頂点が範囲外"
+  doAssert u >= 0 and u < g.start.len - 1, "頂点が範囲外"
   toOpenArray(g.adj, g.start[u], g.start[u + 1] - 1).iter
 {.pop.}
 

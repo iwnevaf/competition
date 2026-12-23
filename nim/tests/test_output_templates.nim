@@ -40,6 +40,7 @@ block orMinusOneSubranges:
   doAssert some(high(Natural)).orMinusOne == high(int) and none(Positive).orMinusOne == -1
   doAssert some(Byte(127)).orMinusOne == 127 and none(Byte).orMinusOne == -1
   doAssertRaises(AssertionDefect): discard some(Byte(128)).orMinusOne
+  doAssert not compiles(none(range[0.0 .. 1.0]).orMinusOne)
 
 block orMinusOneIndex:
   var r = initRand(94)

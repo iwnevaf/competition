@@ -21,7 +21,7 @@ type
   SortedTable*[K, V] = object
     ## キーの昇順に並ぶ連想配列。Rust の `BTreeMap` に当たる。
     ##
-    ## キーの順序は `<` で決め、`a < b` でも `b < a` でもないキーは同じとみなす。`var t: SortedTable[K, V]` と宣言しただけの値は空の表。代入すると、要素数に比例する時間をかけて複製される。
+    ## キーの順序は `<` で決め、`a < b` でも `b < a` でもないキーは同じとみなす。`var t: SortedTable[K, V]` と宣言しただけの値は空の表。代入すると複製され、確保済みの節の数（空にするまでの最大の要素数）に比例する時間がかかる。
     leaves: seq[CompetitionLeaf[K, V]]
     inners: seq[CompetitionInner[K]]
     count, height: int
@@ -255,7 +255,7 @@ proc competitionUnlink[K, V](t: var SortedTable[K, V]; path: CompetitionPath; le
     template b: untyped = competitionInnerAt(t, y)
     let (n, m) = (int(a.n), int(b.n))
     if n + m <= competitionSortedWidth:
-      a.keys[n - 1] = parent.keys[k]
+      a.keys[n - 1] = move(parent.keys[k])
       competitionCarry(b.keys, a.keys, 0, n, m - 1)
       competitionCarry(b.kids, a.kids, 0, n, m)
       a.n = int32(n + m)

@@ -129,7 +129,7 @@ proc insertIfAbsent*[K, V](t: var Table[K, V]; key: sink K; val: sink V): bool {
 proc insertIfAbsent*[K](s: var HashSet[K]; key: sink K; val: bool): bool {.inline, discardable.} =
   ## `val` が真で `key` がなければ加えて `true`。そうでなければ何もせず `false`。期待償却 `O(1)`。
   mixin hash, `==`
-  val and not s.containsOrIncl(key)
+  if val: result = not s.containsOrIncl(key)
 
 proc erase*[K, V](t: var Table[K, V]; key: K): Option[V] {.inline, discardable.} =
   ## `key` を消し、消す前の値を返す。なければ `none`。期待 `O(1)`。

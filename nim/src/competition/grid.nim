@@ -141,7 +141,8 @@ template toGraphBy*[T](g: Grid[T]; dirs: Dirs; edge: untyped): untyped =
   ## `positions` の順に `p` を、各 `p` について `neighbors(p, dirs)` の順に `q` を見て、
   ## `edge(p, q)` をこの順にちょうど 1 回ずつ呼ぶ。`some(w)` なら重み `w` の辺を加え、
   ## 辺の添字（`Edge.id`）を加えた順に 0 から振る。
-  ## `edge` が `O(1)` なら時間計算量は `O(n)`、追加のメモリは辺数 `m` に対して `O(n + m)`。
+  ## `edge` が `O(1)` なら時間計算量は `O(n)`、追加のメモリは `O(n)`。
+  ## 辺の領域は、張られる本数によらず 1 マスあたり 4 本（`Dirs.Eight` では 8 本）分を先に確保する。
   competitionToGraphBy(g, dirs, lam(edge, Pos, Pos))
 
 proc competitionToGraph[T, F](g: Grid[T]; dirs: Dirs; passable: F): Graph[Unit] =
@@ -152,7 +153,7 @@ template toGraph*[T](g: Grid[T]; dirs: Dirs; passable: untyped): untyped =
   ## 両端が通行可能な隣接にだけ重みなしの有向辺を張る。通行できないマスは孤立頂点になる。
   ##
   ## `passable` は同じマスに対して常に同じ結果を返すことを前提とする。
-  ## `passable` が `O(1)` なら時間計算量は `O(n)`、追加のメモリは辺数 `m` に対して `O(n + m)`。
+  ## `passable` が `O(1)` なら時間計算量は `O(n)`、追加のメモリは `O(n)`（`toGraphBy` と同じ）。
   competitionToGraph(g, dirs, lam(passable, T))
 
 proc transpose*[T](g: Grid[T]): Grid[T] =

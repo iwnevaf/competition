@@ -11,7 +11,7 @@ import std/[algorithm, hashes, os, osproc, sequtils, strutils]
 const
   here = currentSourcePath().parentDir
   iteratorTests = ["iterator_ops", "iterator_copies", "iterator_lambda", "iterator_random", "iterator_random_nested"]
-  release = "-d:release --opt:speed --multimethods:on"
+  release = "-d:release --opt:speed --multimethods:on --warning[SmallLshouldNotBeUsed]:off"
   asan = "-d:useMalloc --passC:-fsanitize=address,undefined --passL:-fsanitize=address,undefined " &
     "--passC:-fno-sanitize-recover=undefined"
 
@@ -29,14 +29,17 @@ if names.len > 0 and mode != "check":
   tests.keepItIf(it in names)
 var labels, commands: seq[string]
 if mode == "check":
+  var unused = names
   for dir in ["src", "tests", "examples"]:
     for path in walkDirRec(here.parentDir / dir):
       if path.endsWith(".nim") and (names.len == 0 or path.splitFile.name in names):
         labels.add path.relativePath(here.parentDir)
+        unused.keepItIf(it != path.splitFile.name)
         commands.add "out=$(nim check --hints:off --path:" & quoteShell(here.parentDir / "src") &
           " --nimcache:" & quoteShell(work / "check" / $labels.len) & " " & quoteShell(path) &
           " 2>&1); code=$?; [ -z \"$out\" ] || printf '%s\\n' \"$out\"; " &
           "case \"$out\" in *Warning:*|*Error:*) exit 1;; esac; exit $code"
+  if unused.len > 0: quit("ファイルがない: " & unused.join(", "), 2)
 else:
   for t in tests:
     for backend in (if sanitize: @["c"] else: @["c", "cpp"]):

@@ -19,9 +19,10 @@ template competitionStableSort(a: untyped; x, y, less: untyped) =
     const run = 8
     let n = a.len
     if n > 1:
-      var buffer = newSeqUninit[Raw](n)
+      const mask = uint(alignof(T) - 1)
+      var buffer = newSeqUninit[byte](n * sizeof(T) + alignof(T))
       var src = cast[Items](addr a[0])
-      var dst = cast[Items](addr buffer[0])
+      var dst = cast[Items]((cast[uint](addr buffer[0]) + mask) and not mask)
       for l in countup(0, n - 1, run):
         for i in l + 1 ..< min(l + run, n):
           var held {.cursor, noinit.}: T

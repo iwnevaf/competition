@@ -39,7 +39,7 @@ proc checkedAdd*[T: SomeInteger](a, b: T): Option[T] {.inline.} =
   if fits: result = some(T(a + b))
 
 proc checkedAdd*[T: SomeFloat](a, b: T): Option[T] {.inline.} =
-  ## 和を返す。有限の値同士の和が表せる上限を超えたら `none`。
+  ## 和を返す。有限の値同士の和が表せる上限を超えたら `none`。`Inf` を含む和は `some(Inf)`。
   let c = a + b
   if c - c == 0 or a - a != 0 or b - b != 0: result = some(c)
 
@@ -70,7 +70,7 @@ proc competitionDijkstraSearch[W, S](r: var Dijkstra[W]; g: Graph[W]; sources: S
     doAssert s >= 0 and s < n, "始点が範囲外"
     if r.dist[s].isNone:
       r.dist[s] = some(zeroWeight)
-      heap.push CompetitionReach[W](dist: zeroWeight, v: s)
+      heap.push CompetitionReach[W](dist: zeroWeight, v: int(s))
   result = heap.len
   while heap.len > 0:
     let (d, u) = block:

@@ -65,18 +65,43 @@ proc parse*[T: SomeInteger](t: typedesc[T]; s: openArray[char]): T =
     T(x)
   else: competitionParseInteger(T, s)
 
+proc competitionIsFloat(s: openArray[char]): bool =
+  ## 符号の後が `inf`・`infinity`・`nan`（大文字小文字は問わない）か、仮数部に数字のある 10 進表記か。
+  var i = int(s.len > 0 and s[0] in {'+', '-'})
+  for word in ["inf", "infinity", "nan"]:
+    if s.len - i == word.len:
+      var same = true
+      for k, c in word: same = same and s[i + k] in {c, chr(ord(c) - 32)}
+      if same: return true
+  template digits: int =
+    let first = i
+    while i < s.len and s[i] in {'0' .. '9'}: inc i
+    i - first
+  var count = digits
+  if i < s.len and s[i] == '.':
+    inc i
+    count += digits
+  if count == 0: return false
+  if i < s.len and s[i] in {'e', 'E'}:
+    inc i
+    if i < s.len and s[i] in {'+', '-'}: inc i
+    if digits == 0: return false
+  i == s.len
+
 proc parse*[T: SomeFloat](t: typedesc[T]; s: openArray[char]): T =
-  ## 浮動小数を、`T` で表せる最も近い値として読む。書式の誤りは `ValueError`。浮動小数の範囲型は使えない。
+  ## 浮動小数を、`T` で表せる最も近い値として読む。`inf`・`infinity`・`nan` も読める。書式の誤りは `ValueError`。浮動小数の範囲型は使えない。
   when T is system.range: {.error: "浮動小数の範囲型は読めない".}
-  var x: BiggestFloat
-  let valid = s.len > 0 and '_' notin s and parseBiggestFloat(s, x) == s.len and
-    (s[^1] in {'0' .. '9'} or s[^1] == '.' and s.len > 1 and s[^2] in {'0' .. '9'} or s[^1] in {'n', 'N', 'f', 'F'})
-  if not valid: raise newException(ValueError, "浮動小数でない")
+  if not competitionIsFloat(s): raise newException(ValueError, "浮動小数でない")
   when T is float32:
     var token = newString(s.len)
     for i, c in s: token[i] = c
     competitionStrtof(token.cstring, nil)
-  else: T(x)
+  else:
+    ## 標準の手続きは `infinity` を読めない。
+    if s[^1] in {'y', 'Y'}: return if s[0] == '-': -Inf else: Inf
+    var x: BiggestFloat
+    discard parseBiggestFloat(s, x)
+    T(x)
 
 proc parse*(t: typedesc[char]; s: openArray[char]): char =
   ## 1 バイトの文字を読む。長さが 1 でなければ `ValueError`。

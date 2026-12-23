@@ -19,7 +19,8 @@ proc competitionDotDiv(a, b, c, d, q: int64): int64 {.inline.} =
   var (a, b, c, d, q) = (a, b, c, d, q)
   var fits: bool
   {.emit: ["__int128 competitionT = ((__int128)", a, " * ", b, " + (__int128)", c, " * ", d, ") / ", q, "; ",
-    result, " = (NI64)competitionT; ", fits, " = ", result, " == competitionT;"].}
+    fits, " = competitionT >= -9223372036854775807LL && competitionT <= 9223372036854775807LL; ",
+    result, " = ", fits, " ? (NI64)competitionT : 0;"].}
   doAssert fits, "有理数の分子か分母が桁あふれした"
 
 proc competitionDotMod(a, b, c, d, q: int64): int64 {.inline.} =
@@ -39,12 +40,16 @@ proc competitionNarrow[T](R: typedesc; t: typedesc[T]; num, den: int64): R {.inl
     "有理数の分子か分母が桁あふれした"
   competitionRaw(R, T(num), T(den))
 
+template competitionNeedsInteger(T: typedesc) =
+  when T is system.range: {.error: "有理数の分子と分母は、範囲型から元の整数型に変換して渡す".}
+
 proc competitionWithSign[T](R: typedesc; num, den: T): R {.inline.} =
   doAssert num > low(T) and den > low(T), "有理数の分子と分母に型の最小値は使えない"
   if den < 0: competitionRaw(R, -num, -den) else: competitionRaw(R, num, den)
 
 proc checkedRational*[T: SomeSignedInt](num, den: T): Option[Rational[T]] =
-  ## `num / den` を既約にして作る。`den` が 0 なら `none`。`O(log max(|num|, |den|))` 時間。
+  ## `num / den` を既約にして作る。`den` が 0 なら、`num` によらず `none`。`O(log max(|num|, |den|))` 時間。
+  competitionNeedsInteger(T)
   if den != 0:
     let x = competitionWithSign(Rational[T], num, den)
     let g = gcd(x.num, x.denLess1 + 1)
@@ -52,25 +57,30 @@ proc checkedRational*[T: SomeSignedInt](num, den: T): Option[Rational[T]] =
 
 proc initRational*[T: SomeSignedInt](num, den: T): Rational[T] =
   ## `num / den` を既約にして作る。`den` が 0 なら `Defect`。`O(log max(|num|, |den|))` 時間。
+  competitionNeedsInteger(T)
   let x = checkedRational(num, den)
   doAssert x.isSome, "有理数の分母が 0"
   x.unsafeGet
 
 proc checkedLazyRational*[T: SomeSignedInt](num, den: T): Option[LazyRational[T]] {.inline.} =
-  ## `num / den` を、分母が正になるよう符号だけ直して作る。`den` が 0 なら `none`。`O(1)`。
+  ## `num / den` を、分母が正になるよう符号だけ直して作る。`den` が 0 なら、`num` によらず `none`。`O(1)`。
+  competitionNeedsInteger(T)
   if den != 0: result = some(competitionWithSign(LazyRational[T], num, den))
 
 proc initLazyRational*[T: SomeSignedInt](num, den: T): LazyRational[T] {.inline.} =
   ## `num / den` を、分母が正になるよう符号だけ直して作る。`den` が 0 なら `Defect`。`O(1)`。
+  competitionNeedsInteger(T)
   doAssert den != 0, "有理数の分母が 0"
   competitionWithSign(LazyRational[T], num, den)
 
 proc toRational*[T: SomeSignedInt](n: T): Rational[T] {.inline.} =
   ## `n / 1`。`O(1)`。
+  competitionNeedsInteger(T)
   competitionWithSign(Rational[T], n, T(1))
 
 proc toLazyRational*[T: SomeSignedInt](n: T): LazyRational[T] {.inline.} =
   ## `n / 1`。`O(1)`。
+  competitionNeedsInteger(T)
   competitionWithSign(LazyRational[T], n, T(1))
 
 proc numer*[T](x: Rational[T] | LazyRational[T]): T {.inline.} =

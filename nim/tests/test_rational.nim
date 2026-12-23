@@ -364,6 +364,13 @@ proc typeLimits() =
   both(initRational)
   both(initLazyRational)
   check defects(low(int).toRational) and defects(low(int).toLazyRational)
+  check defects(checkedRational(low(int), 1)) and defects(checkedLazyRational(1, low(int)))
+  check checkedRational(low(int), 0).isNone and checkedLazyRational(low(int), 0).isNone
+  check parts(1.toRational + low(int)) == (min, 1) and defects(0.toRational + low(int)) and defects(0.toLazyRational + low(int))
+  ## 範囲型はコンパイルできない。
+  check not compiles(initRational(Natural(1), Natural(2))) and not compiles(initLazyRational(Natural(1), Natural(2)))
+  check not compiles(checkedRational(Positive(1), Positive(2))) and not compiles(checkedLazyRational(Positive(1), Positive(2)))
+  check not compiles(Natural(1).toRational) and not compiles(Natural(1).toLazyRational)
   check parts(initLazyRational(M - 1, M).reduce) == (M - 1, M)
   check parts(initLazyRational(M - 1, 2).reduce) == ((M - 1) div 2, 1)
   let cases = [((M - 1, M), (M - 2, M - 1)), ((M, M - 1), (M - 1, M - 2)), ((M - 1, M), (M - 1, M - 2)),

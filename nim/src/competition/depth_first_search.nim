@@ -34,7 +34,7 @@ proc competitionTraverse[W, R](tree: var Dfs; g: Graph[W]; roots: R): int =
     doAssert root >= 0 and root < n, "根が範囲外"
     if tree.depth[root].isSome: continue
     tree.depth[root] = some(0)
-    tree.preorder.add root
+    tree.preorder.add int(root)
     stack.add (int(root), 0)
     while stack.len > 0:
       let (u, i) = stack[^1]

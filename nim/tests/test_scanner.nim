@@ -140,6 +140,24 @@ block floatsCharsStrings:
     doAssert sc.readSeq(5, s => s.nextFloat) == @[1e-3, 100.0, 0.0, Inf, -Inf]
     let x = sc.nextFloat
     doAssert x != x
+  both("infinity -Infinity +INF NaN -nan"):
+    doAssert (sc.nextFloat, sc.nextFloat, sc.nextFloat) == (Inf, -Inf, Inf)
+    for _ in 0 ..< 2:
+      let x = sc.nextFloat
+      doAssert x != x
+  both("infinity -INFINITY"): doAssert (sc.read(float32), sc.read(float32)) == (float32(Inf), float32(-Inf))
+  both("-0.0"): doAssert 1 / sc.nextFloat == -Inf
+  both("1.e5 .5e1 1.5E+2 007 0e0"): doAssert sc.readSeq(5, s => s.nextFloat) == @[1e5, 5.0, 150.0, 7.0, 0.0]
+  for token in [".e5", "+.e5", "-.E1", "e5", "1e5.", "1.5n", "infn", "infinit", "infinityx", "in", "nan1", "+", "1e5e5", "1 ", " 1"]:
+    doAssertRaises(ValueError): discard parse(float, token)
+    doAssertRaises(ValueError): discard parse(float32, token)
+  doAssert not compiles(parse(range[0.0 .. 1.0], "0.5"))
+  ## `Fp` のトークン。桁数に上限はない。
+  let digits = "9".repeat(100_000)
+  both("-1 " & digits & " 5"):
+    doAssert sc.read(Fp[998244353]).value == 998244352
+    doAssert sc.read(Fp[998244353]) == parse(Fp[998244353], digits) and sc.nextInt == 5
+  for token in ["-", "1x", "1.0"]: both(token): fails: discard sc.read(Fp[7])
   both("1.5"): doAssert sc.read(float32) == 1.5'f32
   # float64 を経由すると 1 + 2^-24 に丸まり、さらに 1 へ丸まる値。
   both("1.00000005960464477539062500001 -0.1 1e39 1e-46 inf nan"):

@@ -2,6 +2,8 @@ import competition
 import std/[deques, monotimes, random, sequtils, sets, times]
 import std/math
 
+{.warning[UnsafeSetLen]: off, warning[UnsafeDefault]: off.}
+
 proc bruteGcd(a, b: int): int =
   for d in countdown(max(abs(a), abs(b)), 1):
     if a mod d == 0 and b mod d == 0: return d
@@ -120,6 +122,16 @@ proc gcdAllCost() =
     whole = min(whole, (getMonoTime() - middle).inMicroseconds)
   when defined(release): doAssert whole * 4 < each, $(whole, each)
 
+proc subranges() =
+  ## 範囲型は元の整数型に広げて計算する。0 や 1 が範囲に入らなくてもよい。
+  type High = range[5 .. 10]
+  let none: seq[High] = @[]
+  doAssert none.gcdAll == 0 and none.lcmAll == 1
+  doAssert [High(6), High(9)].gcdAll == 3 and [High(6), High(9)].lcmAll == 18 and [High(6)].gcdAll is int
+  doAssert [Positive(4), Positive(6)].gcdAll == 2 and [Positive(4), Positive(6)].lcmAll == 12
+  type Small = range[2'u8 .. 200'u8]
+  doAssert [Small(4), Small(6)].iter.gcdAll == 2'u8 and [Small(4), Small(6)].iter.lcmAll is uint8
+
 proc gcdAllLowest() =
   for values in [@[low(int)], @[6, low(int)], @[low(int), 6], @[1, low(int)], @[0, low(int)]]:
     doAssert raises(OverflowDefect, values.gcdAll), $values
@@ -133,5 +145,6 @@ allTypes()
 overStandard()
 sequences()
 sources()
+subranges()
 gcdAllCost()
 gcdAllLowest()

@@ -10,7 +10,8 @@ proc initBinaryPower*[V; M: Monoid](base: sink V; m: M): BinaryPower[M] =
   ## 底 `base` とモノイド `m` を保持する。構築時に演算は行わない。
   ##
   ## 二乗した値を再利用するため、使っている間は単位元と演算の結果を決める文脈（法など）を変えてはならない。
-  BinaryPower[M](squares: @[Value(M)(base)], monoid: m)
+  var first: Value(M) = base
+  BinaryPower[M](squares: @[move(first)], monoid: m)
 
 proc initBinaryPowerMul*[T](base: sink T): BinaryPower[Multiplicative[T]] =
   ## 乗算 `*` と単位元 `one(T)` で `initBinaryPower(base, Multiplicative[T]())` を作る。

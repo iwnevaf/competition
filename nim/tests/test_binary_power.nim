@@ -55,6 +55,8 @@ proc edges() =
     doAssert p.pow(e) == expected and q.pow(e) == expected and p.pow(e) == expected
   doAssert binaryPowMul(2'u64, 63) == 1'u64 shl 63
   doAssert binaryPow(7, 5, Additive[int64]()) == 35'i64
+  doAssert not compiles(initBinaryPower(1.5, Additive[int]())) and not compiles(binaryPow(1.5, 2, Additive[int]()))
+  doAssert not compiles(initBinaryPower(5'i64, Additive[int8]())) and compiles(initBinaryPower(5'i8, Additive[int]()))
   doAssert raises(binaryPowMul(2, -1))
   doAssert raises(binaryPow(2, low(int), Additive[int]()))
   var p = initBinaryPowerMul(2)
