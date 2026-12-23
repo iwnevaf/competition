@@ -13,6 +13,7 @@ import competition/graph
 import competition/breadth_first_search
 import competition/depth_first_search
 import competition/dijkstra
+import competition/grid
 export algebra
 export lambda
 export lazy_iterator
@@ -28,3 +29,4 @@ export graph
 export breadth_first_search
 export depth_first_search
 export dijkstra
+export grid
