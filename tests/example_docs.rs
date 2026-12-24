@@ -1,6 +1,6 @@
 //! `docs/examples/` に載せたファイルが正本と一致することを確かめる。
 //!
-//! 書き方は `docs/self-made-problems.md` の「例題の文書」に従う。
+//! 書き方は `docs/tools/self-made-problems.md` の「例題の文書」に従う。
 //! 環境変数 `UPDATE_DOCS=1` を付けて実行すると、文書を正本に合わせて書き換える。
 
 use std::fs;

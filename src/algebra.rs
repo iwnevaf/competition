@@ -3,36 +3,30 @@ use crate::prime_field::Fp;
 use std::marker::PhantomData;
 use std::ops::{Add, Neg};
 
-/// 演算 `op` が可換であることを表す目印。メソッドはない。
+/// 演算が可換なモノイドの目印。メソッドはなく、自作の演算では `impl Commutative for 型 {}` と書く。
 ///
-/// モノイドの値 `m` と有効な値 `a`・`b` について、`m.op(a, b) == m.op(b, a)` を満たさなければならない。
+/// すべての値 `a`・`b` で `m.op(a, b) == m.op(b, a)` でなければならない。`FenwickTree` に渡す演算に必要。
 pub trait Commutative: Monoid {}
 
-/// 各値が逆元を持つモノイド。
+/// すべての値に逆元があるモノイド。`PrefixSums` や、`FenwickTree` の区間の集約に渡す演算に必要。
 ///
-/// モノイドの値 `m` と有効な値 `a` について、
-/// `m.op(a, &m.inv(a)) == m.identity() == m.op(&m.inv(a), a)` を満たさなければならない。
-/// `inv` の結果も有効な値になる。
+/// 自作の演算では、[`Monoid`] に加えて逆元 `inv` を実装する。
 pub trait Group: Monoid {
-    /// `a` の逆元を返す。
+    /// `a` の逆元 `b` を返す。`a · b == e == b · a`（`·` は演算、`e` は単位元）。
     fn inv(&self, a: &Self::Value) -> Self::Value;
 }
 
-/// 加法単位元を返す。
-///
-/// `Add` が結合的な型に対して実装する。すべての値 `a` について `zero() + a == a == a + zero()`。
+/// 加法の単位元を持つ型。組み込みの整数型・`Fp`・有理数に実装している。
 pub trait Zero {
-    /// 加法単位元。
+    /// 加法の単位元 `0` を返す。すべての値 `a` で `0 + a == a == a + 0`。
     fn zero() -> Self;
 }
 
-/// 型の最小値と最大値。
-///
-/// `Ord` を持つ型では、すべての値 `a` について `MIN <= a <= MAX`。
+/// 最小値と最大値のある型。組み込みの整数型に実装している。[`Min`]・[`Max`] の単位元に使う。
 pub trait Bounded {
-    /// 最小値。
+    /// 型の最小値。すべての値 `a` で `MIN <= a`。
     const MIN: Self;
-    /// 最大値。
+    /// 型の最大値。すべての値 `a` で `a <= MAX`。
     const MAX: Self;
 }
 
@@ -69,7 +63,7 @@ macro_rules! define_operation {
         pub struct $name<T>(PhantomData<fn() -> T>);
 
         impl<T> $name<T> {
-            /// モノイドを作る。
+            /// この演算を表す値を作る。データ構造の構築時に渡す。
             pub const fn new() -> Self {
                 Self(PhantomData)
             }
@@ -98,25 +92,42 @@ macro_rules! define_operation {
 }
 
 define_operation!(
-    /// `T` の加算 `Add` を演算、[`Zero::zero`] を単位元とするモノイド。サイズは 0。
+    /// 和のモノイド。演算は `a + b`、単位元は `0`、逆元は `-a`。`Additive::<i64>::new()` と書いて作る。
     ///
-    /// `Neg` を持つ `T` では逆元を `-a` とする [`Group`] にもなる。
-    /// オーバーフロー時の挙動は `T` の演算に従う。符号付き整数の最小値の逆元は `Neg` と同じくオーバーフローし、契約の範囲外とする。
-    /// 浮動小数点数は対象外。
+    /// 組み込みの整数型・`Fp`・有理数で使える。符号なし整数には逆元がない。浮動小数点数は対象外。
+    /// あふれたときの挙動は `T` の加算に従う。
+    ///
+    /// ```
+    /// use competition::{Additive, SegmentTree};
+    /// let a = SegmentTree::new([3_i64, 1, 4], Additive::new());
+    /// assert_eq!(a.fold(0..2), 4);
+    /// ```
     Additive
 );
 
 define_operation!(
-    /// 最小値を取る演算と、単位元 [`Bounded::MAX`] のモノイド。サイズは 0。
+    /// 最小値のモノイド。演算は `min(a, b)`、単位元は型の最大値。`Min::<i64>::new()` と書いて作る。
     ///
-    /// 同値で区別できる値を比べたときは `std::cmp::min` と同じく左の引数を返す。
+    /// 大小が等しくても区別できる値では、左の値を返す。
+    ///
+    /// ```
+    /// use competition::{Min, SegmentTree};
+    /// let a = SegmentTree::new([3_i64, 1, 4], Min::new());
+    /// assert_eq!(a.fold(0..2), 1);
+    /// ```
     Min
 );
 
 define_operation!(
-    /// 最大値を取る演算と、単位元 [`Bounded::MIN`] のモノイド。サイズは 0。
+    /// 最大値のモノイド。演算は `max(a, b)`、単位元は型の最小値。`Max::<i64>::new()` と書いて作る。
     ///
-    /// 同値で区別できる値を比べたときは `std::cmp::max` と同じく右の引数を返す。
+    /// 大小が等しくても区別できる値では、右の値を返す。
+    ///
+    /// ```
+    /// use competition::{Max, SegmentTree};
+    /// let a = SegmentTree::new([3_i64, 1, 4], Max::new());
+    /// assert_eq!(a.fold(0..2), 3);
+    /// ```
     Max
 );
 

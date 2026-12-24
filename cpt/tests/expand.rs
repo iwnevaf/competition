@@ -163,7 +163,7 @@ fn judge_versions() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn library_checker() {
     let problems = std::env::var_os("LIBRARY_CHECKER_PROBLEMS")
         .expect("LIBRARY_CHECKER_PROBLEMS に library-checker-problems の場所を指定する");

@@ -47,23 +47,23 @@ proc solve(sc: Scanner) =
 
 | Rust 版 | Nim |
 |---|---|
-| [`Monoid`・`Group`](../monoid.md) | `identity(m)`・`op(m, a, b)`・`inv(m, a)` を定義した型。値の型は `Value(M)`（`identity(m)` の返り値の型）で得る。`Monoid`・`Group` は `concept`。[`Commutative`](../algebra.md) は `isCommutative(M)` で、既定は `false` |
+| [`Monoid`・`Group`](../modules/monoid/README.md) | `identity(m)`・`op(m, a, b)`・`inv(m, a)` を定義した型。値の型は `Value(M)`（`identity(m)` の返り値の型）で得る。`Monoid`・`Group` は `concept`。[`Commutative`](../modules/algebra/README.md) は `isCommutative(M)` で、既定は `false` |
 | `Zero::zero`・`One::one` | `zero(T)`・`one(T)` |
 | `Bounded::MIN`・`MAX` | `low(T)`・`high(T)`（標準）。独自の型では多重定義する |
 | `Additive`・`Multiplicative`・`Min`・`Max` | 同名の `object`。`Additive[int]()` と書く |
-| [`BinaryPower::new`・`new_mul`・`pow`](../binary-power.md) | `initBinaryPower(base, m)`・`initBinaryPowerMul(base)`・`pow(e)` |
+| [`BinaryPower::new`・`new_mul`・`pow`](../modules/binary-power/README.md) | `initBinaryPower(base, m)`・`initBinaryPowerMul(base)`・`pow(e)` |
 | `binary_pow`・`binary_pow_mul` | `binaryPow(base, e, m)`・`binaryPowMul(base, e)`。負の指数は `Defect` |
 
 ### 数
 
 | Rust 版 | Nim |
 |---|---|
-| [`gcd`](../integer.md) | `math.gcd` を再公開する。符号なし整数には、`gcd(x, 2)` のように整数リテラルも渡せる版を足す（標準のものはコンパイルできない） |
+| [`gcd`](../modules/integer/README.md) | `math.gcd` を再公開する。符号なし整数には、`gcd(x, 2)` のように整数リテラルも渡せる版を足す（標準のものはコンパイルできない） |
 | `lcm`・`floor_div`・`ceil_div` | 組み込みの整数型すべてに `lcm`・`floorDiv`・`ceilDiv` を定義する。標準の `lcm` は `lcm(0, 0)` がゼロ除算になり、負の値で負を返す。標準の `ceilDiv` は負の値を扱えない。標準の `floorDiv` は実行時検査が切られていて、ゼロ除算とオーバーフローが `Defect` にならない |
 | `gcd_all`・`lcm_all` | `values.gcdAll`・`values.lcmAll` |
-| [`Fp<P>`](../prime-field.md) | `Fp[P: static int]`。`type Mint = Fp[998244353]`、`Mint.init(x)`、`value`・`inv`・`checkedInv`・`invFermat`・四則・`$`。`MODULUS`・`ZERO`・`ONE` は `Mint.modulus`・`zero(Mint)`・`one(Mint)`。`P` が素数で `2^31` 未満であることは、Rust 版と同じくコンパイル時に検査する。整数との混合演算は Rust 版と同じ範囲で `int` に対して用意する。`FromStr` は `parse(T, s)` |
-| [`Rational`・`LazyRational`](../rational.md) | `initRational(a, b)`・`initLazyRational(a, b)`。`checked_new` は `checkedRational`・`checkedLazyRational`、`from_integer` は `toRational`・`toLazyRational`、`numer`・`denom` などは同名。成分の型は 64 ビット以下の符号付き整数。`var` で宣言しただけの値も 0/1 になるように、分母は 1 を引いて持つ。`LazyRational` の `hash` は `{.error.}` で使えなくする |
-| [`primes_up_to`・`BitSieve`・`SpfSieve`](../prime-factorization.md) | `primesUpTo(n)`・`initBitSieve(n)`・`initSpfSieve(n)`。`isPrime`・`smallestPrimeFactor`・`factorize`・`divisors` は同名 |
+| [`Fp<P>`](../modules/prime-field/README.md) | `Fp[P: static int]`。`type Mint = Fp[998244353]`、`Mint.init(x)`、`value`・`inv`・`checkedInv`・`invFermat`・四則・`$`。`MODULUS`・`ZERO`・`ONE` は `Mint.modulus`・`zero(Mint)`・`one(Mint)`。`P` が素数で `2^31` 未満であることは、Rust 版と同じくコンパイル時に検査する。整数との混合演算は Rust 版と同じ範囲で `int` に対して用意する。`FromStr` は `parse(T, s)` |
+| [`Rational`・`LazyRational`](../modules/rational/README.md) | `initRational(a, b)`・`initLazyRational(a, b)`。`checked_new` は `checkedRational`・`checkedLazyRational`、`from_integer` は `toRational`・`toLazyRational`、`numer`・`denom` などは同名。成分の型は 64 ビット以下の符号付き整数。`var` で宣言しただけの値も 0/1 になるように、分母は 1 を引いて持つ。`LazyRational` の `hash` は `{.error.}` で使えなくする |
+| [`primes_up_to`・`BitSieve`・`SpfSieve`](../modules/prime-factorization/README.md) | `primesUpTo(n)`・`initBitSieve(n)`・`initSpfSieve(n)`。`isPrime`・`smallestPrimeFactor`・`factorize`・`divisors` は同名 |
 | `is_prime`・`factorize`・`divisors` | 同名。`factorize` は `seq[(T, int)]` |
 
 `std/rationals` にも `Rational` と `toRational` がある。提出用に展開すると `competition.Rational` のような修飾は使えないので、`std/rationals` は同時に `import` しない。
@@ -92,15 +92,15 @@ proc solve(sc: Scanner) =
 
 | Rust 版 | Nim |
 |---|---|
-| [`first_true`・`last_true`](../binary-search.md) | `firstTrue(l ..< r, x => …)`・`lastTrue(…)`（`Option`）。組み込みの整数型で使える。範囲の書き方の制限は[規約](conventions.md#範囲)に従う。`lastTrue(l .. high(T), …)` は正しく動く。`firstTrue(l .. high(T), …)` は、該当する値があればそれを返す。該当がないときだけ、返す値 `high(T) + 1` を表せないので `Defect` とする |
-| [`chmin`・`chmax`](../chmin-chmax.md)（関数・メソッド・マクロ） | `chmin(a[i], x)` の 1 つ。`var` 引数で受け、更新したら `true`。戻り値は捨ててよい（`{.discardable.}`） |
-| [`min`・`max`](../min-max.md) | 標準のものを使う（モジュールは作らない）。同値のときは `max` も左の引数を返し、Rust 版と違うので、`Min`・`Max` の `op` では自前で選ぶ |
-| [`compress`・`CoordinateCompression`](../coordinate-compression.md) | `values.compress` は `(ranks, cc)`。`initCoordinateCompression(values)`、`len`・`value`・`values`・`rank`・`lowerBound`・`upperBound` は同名 |
-| [`count_table`・`count_table_dense`](../count-table.md) | `values.countTable`・`values.countTableDense(size)`。型は `SortedCountTable[K]`。`add`・`addMany`・`remove`・`count`・`total`・`distinct`・`mode` は同名。空の表は `initSortedCountTable[K]()`。回数に負の値を渡すと `Defect` |
-| [`prefix_sums(values, zero)`](../prefix-sums.md) | `values.prefixSums`（`seq` を返す）。`zero` は `zero(T)` を既定値とする |
+| [`first_true`・`last_true`](../modules/binary-search/README.md) | `firstTrue(l ..< r, x => …)`・`lastTrue(…)`（`Option`）。組み込みの整数型で使える。範囲の書き方の制限は[規約](conventions.md#範囲)に従う。`lastTrue(l .. high(T), …)` は正しく動く。`firstTrue(l .. high(T), …)` は、該当する値があればそれを返す。該当がないときだけ、返す値 `high(T) + 1` を表せないので `Defect` とする |
+| [`chmin`・`chmax`](../modules/chmin-chmax/README.md)（関数・メソッド・マクロ） | `chmin(a[i], x)` の 1 つ。`var` 引数で受け、更新したら `true`。戻り値は捨ててよい（`{.discardable.}`） |
+| [`min`・`max`](../modules/min-max/README.md) | 標準のものを使う（モジュールは作らない）。同値のときは `max` も左の引数を返し、Rust 版と違うので、`Min`・`Max` の `op` では自前で選ぶ |
+| [`compress`・`CoordinateCompression`](../modules/coordinate-compression/README.md) | `values.compress` は `(ranks, cc)`。`initCoordinateCompression(values)`、`len`・`value`・`values`・`rank`・`lowerBound`・`upperBound` は同名 |
+| [`count_table`・`count_table_dense`](../modules/count-table/README.md) | `values.countTable`・`values.countTableDense(size)`。型は `SortedCountTable[K]`。`add`・`addMany`・`remove`・`count`・`total`・`distinct`・`mode` は同名。空の表は `initSortedCountTable[K]()`。回数に負の値を渡すと `Defect` |
+| [`prefix_sums(values, zero)`](../modules/prefix-sums/README.md) | `values.prefixSums`（`seq` を返す）。`zero` は `zero(T)` を既定値とする |
 | `PrefixSums::new(values, m)` | `initPrefixSums(values, m)` |
 | [`segment_tree`](../modules/segment-tree/README.md)・`with_len` | `values.segmentTree(m)`・`initSegmentTree(n, m)` |
-| [`fenwick_tree`](../fenwick-tree.md)・`with_len` | `values.fenwickTree(m)`・`initFenwickTree(n, m)` |
+| [`fenwick_tree`](../modules/fenwick-tree/README.md)・`with_len` | `values.fenwickTree(m)`・`initFenwickTree(n, m)` |
 | `set`・`op_at`・`fold`・`fold_all`・`prefix_fold`・`as_slice` | `set`・`opAt`・`fold(l ..< r)`・`foldAll`・`prefixFold`・`values`（`lent seq[…]` を返す）。全体の `fold(..)` は引数なしの `fold` |
 
 `tree.fold(l ..< r)` とイテレータの `it.fold(init, f)` は引数の数で区別される。
@@ -112,7 +112,7 @@ proc solve(sc: Scanner) =
 
 ### コレクションの共通操作
 
-[Rust 版の操作別トレイト](../collection.md)は、同名の手続きの多重定義にする。対象の型と操作の組は Rust 版の対応表に従う。
+[Rust 版の操作別トレイト](../modules/collection/README.md)は、同名の手続きの多重定義にする。対象の型と操作の組は Rust 版の対応表に従う。
 
 | Rust 版 | Nim |
 |---|---|
@@ -143,7 +143,7 @@ proc popLast[K, V](t: var SortedTable[K, V]): Option[(K, V)]
 - イテレータの `collect(SortedTable)`・`collect(SortedSet)` でも作れる。
 - `range` は `l ..< r` ではなく値 2 つで受ける。Nim の `..<` は、組・文字列・浮動小数のように前の値がない型では使えないためである。`l > r` は `Defect` とする。
 - `x` 以上の最小は `t.rangeFrom(x).first`、`x` 以下の最大は `t.rangeThrough(x).rev.first` と書く。
-- 検索・挿入・削除は `O(log n)`（償却や期待値でもよい）、走査は 1 要素あたり償却 `O(1)`。データ構造は計測して B+ 木にした（[SortedTable の実装](sorted-table.md)）。
+- 検索・挿入・削除は `O(log n)`（償却や期待値でもよい）、走査は 1 要素あたり償却 `O(1)`。データ構造は計測して B+ 木にした（[SortedTable の実装](../modules/sorted-table/README.md)）。
 - `t[key]` は値をその場で読み書きする。キーがなければ `Defect` とする。`lookup` と `set` だけでは、`seq` などを値に持つ表を更新するたびに値の複製が起きるためである。登録は `set` に限り、`t[key] = x` は使えない。`t[key]` は登録済みのキーを前提とし、`set` は新しいキーも登録する、という違いを書き方に残すためである。`t[key] = x` を既存のキーへの代入にすると、標準の `Table` のつもりで書いた登録が `Defect` になり、登録も兼ねさせると、`t[key] += 1` だけが未登録で失敗する。
 - `hash`・`$` と、空の集合を作る `initSortedSet[K]()` も定義する。`var t: SortedTable[K, V]` と宣言しただけの値も空の表として使える。
 - `import competition` した後は、`range` と `set` を型クラスとして単独で書けない（`T is range` など）。`system.range` と書く。`range[0 .. 5]` と `set[char]` はそのまま使える。
@@ -154,14 +154,14 @@ proc popLast[K, V](t: var SortedTable[K, V]): Option[(K, V)]
 
 | Rust 版 | Nim |
 |---|---|
-| [`Graph::directed`・`undirected`](../graph.md) | `Graph.directed(n, edges)`・`Graph.undirected(n, edges)`。辺は `(u, v)` か `(u, v, w)`。重みなしは `Graph[Unit]`（`Unit = tuple[]`） |
+| [`Graph::directed`・`undirected`](../modules/graph/README.md) | `Graph.directed(n, edges)`・`Graph.undirected(n, edges)`。辺は `(u, v)` か `(u, v, w)`。重みなしは `Graph[Unit]`（`Unit = tuple[]`） |
 | `vertex_count`・`edge_count`・`edges`・`neighbors`・`degree` | 同名。`edges`・`neighbors` は遅延イテレータ。辺の列は 1 回だけ回す |
-| [`bfs`・`bfs_to`・`bfs_distance`・`bfs_distances`](../bfs.md)、`zero_one_bfs` 系 | 同名（`zeroOneBfs` など）。`g.bfs([s])` のように、始点は列で渡す |
-| [`dfs`](../dfs.md) | `g.dfs(roots)`。再帰しない |
-| [`dijkstra`・`dijkstra_to`・`dijkstra_distance`・`dijkstra_distances`](../dijkstra.md) | 同名。重みは `zero(W)`・`<`・`checkedAdd` を持つ型 |
+| [`bfs`・`bfs_to`・`bfs_distance`・`bfs_distances`](../modules/bfs/README.md)、`zero_one_bfs` 系 | 同名（`zeroOneBfs` など）。`g.bfs([s])` のように、始点は列で渡す |
+| [`dfs`](../modules/dfs/README.md) | `g.dfs(roots)`。再帰しない |
+| [`dijkstra`・`dijkstra_to`・`dijkstra_distance`・`dijkstra_distances`](../modules/dijkstra/README.md) | 同名。重みは `zero(W)`・`<`・`checkedAdd` を持つ型 |
 | 結果の型 `Bfs`・`BfsGoal`・`Dfs`・`Dijkstra`・`DijkstraGoal` | フィールドと `pathTo`・`path` は同名 |
-| [`UnionFind`](../union-find.md) | `initUnionFind(n)`・`unite`・`same` |
-| [`Grid`](../grid.md) | `initGrid(h, w, cells)`（`from_vec`）・`toGrid(rows)`（`from_rows`、`seq[string]` も可）。添字は `g[(r, c)]`。`rows` は `chunks` と同じ読み取り専用のビューを返す。残りは同名 |
+| [`UnionFind`](../modules/union-find/README.md) | `initUnionFind(n)`・`unite`・`same` |
+| [`Grid`](../modules/grid/README.md) | `initGrid(h, w, cells)`（`from_vec`）・`toGrid(rows)`（`from_rows`、`seq[string]` も可）。添字は `g[(r, c)]`。`rows` は `chunks` と同じ読み取り専用のビューを返す。残りは同名 |
 | `Dirs::Four`・`Dirs::Eight` | `Dirs.Four`・`Dirs.Eight` |
 
 頂点が到達できるかを表す `Option` は Rust 版のまま使う。
@@ -179,12 +179,12 @@ Rust 版との比（`nim cpp`、1 回目の実行の最小値を 5 プロセス�
 
 | Rust 版 | Nim |
 |---|---|
-| [`Scanner::new`・`from_reader`・`interactive`](../scanner.md) | `initScanner(s)`・`initScanner(file)`・`interactiveScanner()` |
+| [`Scanner::new`・`from_reader`・`interactive`](../modules/scanner/README.md) | `initScanner(s)`・`initScanner(file)`・`interactiveScanner()` |
 | `next_token`・`read::<T>()` | `nextToken`・`read(T)` |
 | `usize`・`i64`、`usize1`、`f64`・`char`・`string` | `nextInt`・`nextInt1`・`nextFloat`・`nextChar`・`nextString`。`sc.int` と書くと型変換と区別できないため、`next` を付ける |
 | `usizes(n)`・`i64s(n)`、`vec(n, f)` | `ints(n)`・`readSeq(n, s => …)` |
 | `chars`・`bytes` | `chars`（`seq[char]`） |
-| [`yes_no`](../output-templates.md) | `yesNo(b)` |
+| [`yes_no`](../modules/output-templates/README.md) | `yesNo(b)` |
 | `to_signed_or_minus_one`・`to_string_or_minus_one` | `orMinusOne(opt)`。文字列は `echo` が作る |
 | `println_display`・`write_line`・`DisplayLine` | 移植しない。`echo`・`stdout.writeLine` で足りる |
 
@@ -207,7 +207,7 @@ Rust 版との比（`nim cpp`、1 回目の実行の最小値を 5 プロセス�
 4. `prime_field`・`prime_sieve`・`trial_division`・`rational`
 5. `scanner`・出力
 6. `graph`・`breadth_first_search`・`depth_first_search`・`dijkstra`・`grid`
-7. `cpt` の Nim 対応（[解答と提出](submission.md)）
+7. `cpt` の Nim 対応（[解答と提出](../tools/nim-submission.md)）
 
 ## 検証条件
 

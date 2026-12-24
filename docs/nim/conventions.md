@@ -27,7 +27,7 @@ Rust 版が `collection::` や `grid::` の下に置いた名前も、Nim では
 | `String`・`Vec<char>`・`Vec<u8>` | `string`・`seq[char]` | Nim の `char` は 1 バイト |
 | `l..r`（半開） | `l ..< r` | どちらも `HSlice` で受け、`l .. r` は両端を含む |
 | `..`・`l..`・`..r` | 引数なし・`l .. ^1`・`0 ..< r` | |
-| `impl IntoIterator` | `iter` を呼べる値 | [遅延イテレータ](iterator.md) |
+| `impl IntoIterator` | `iter` を呼べる値 | [遅延イテレータ](../modules/lazy-iterator/README.md) |
 | `BTreeMap`・`BTreeSet` | `SortedTable`・`SortedSet` | 標準にないので自作する（[対応表](modules.md#標準にないコレクション)） |
 
 `usize` と符号付き整数を相互に変換するためだけの機能（`UnsignedToSigned`、`PrefixSums::from_unsigned`）は移植しない。
@@ -65,7 +65,7 @@ Rust 版が `collection::` や `grid::` の下に置いた名前も、Nim では
 
 ## ラムダ
 
-述語や変換を受け取る API は、すべて `x => 式` の形で受け取る。イテレータと同じ仕組み（[ラムダの扱い](iterator.md#ラムダ)）を使うので、`std/sugar` の `import` は要らない。クロージャの割り当ても、本体で別のクロージャを作る場合を除いて起きない。
+述語や変換を受け取る API は、すべて `x => 式` の形で受け取る。イテレータと同じ仕組み（[ラムダの扱い](../modules/lazy-iterator/internals.md#ラムダ)）を使うので、`std/sugar` の `import` は要らない。クロージャの割り当ても、本体で別のクロージャを作る場合を除いて起きない。
 
 ```nim
 let r = firstTrue(0 ..< n, x => a[x] >= k)

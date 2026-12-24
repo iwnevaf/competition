@@ -28,7 +28,7 @@ fn compare<T: PartialEq + std::fmt::Debug>(name: &str, dist: impl Fn() -> T, ful
 }
 
 #[test]
-#[ignore = "比較計測。docs/dijkstra.md を参照"]
+#[ignore = "比較計測。docs/modules/dijkstra/internals.md を参照"]
 fn compare_distances() {
     let n = 20_000;
     let line: Vec<_> = (1..n).map(|v| (v - 1, v, 1u64)).collect();

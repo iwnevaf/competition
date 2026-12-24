@@ -2,7 +2,7 @@
 
 列の要素を更新しながら、連続する区間の値を演算で左から順にまとめた結果（以下、区間の集約）を $O(\log n)$ で求める。演算は、和・最小値・最大値・一次関数の合成など、結合則を満たし単位元があるもの（モノイド）なら何でもよい。可換でなくてもよい。
 
-**使い分け:** 更新がなく、演算に逆元があるなら、区間の集約が $O(1)$ の [`PrefixSums`](../../prefix-sums.md#静的な累積和-prefixsums) を使える。演算が可換なら、接頭辞の集約には [`FenwickTree`](../../fenwick-tree.md) も使え、逆元もあれば任意の区間を集約できる。
+**使い分け:** 更新がなく、演算に逆元があるなら、区間の集約が $O(1)$ の [`PrefixSums`](../prefix-sums/internals.md#静的な累積和-prefixsums) を使える。演算が可換なら、接頭辞の集約には [`FenwickTree`](../fenwick-tree/README.md) も使え、逆元もあれば任意の区間を集約できる。
 
 - ソース: [Rust](../../../src/segment_tree.rs) · [Nim](../../../nim/src/competition/segment_tree.nim)
 - 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
@@ -49,7 +49,7 @@ $$
 
 ## 演算
 
-次の演算が[用意されている](../../algebra.md)。`i64`・`int` は例で、他の整数型などでも使える。
+次の演算が[用意されている](../algebra/README.md)。`i64`・`int` は例で、他の整数型などでも使える。
 
 | Rust | Nim | $x \cdot y$ | $e$ |
 |---|---|---|---|
@@ -57,7 +57,7 @@ $$
 | `Min::<i64>::new()` | `Min[int]()` | $\min(x, y)$ | 型の最大値 |
 | `Max::<i64>::new()` | `Max[int]()` | $\max(x, y)$ | 型の最小値 |
 
-他の演算は、自作の型で表す。たとえば、文字列の連結（ $x \cdot y$ は $x$ の後ろに $y$ をつないだもの、 $e$ は空文字列）は次のように書く。Rust では [`Monoid`](../../monoid.md) を実装する。Nim では `identity` と `op` を定義する。Nim の型と手続きは、`solve` などの手続きの中ではなく、最上位に置く。
+他の演算は、自作の型で表す。たとえば、文字列の連結（ $x \cdot y$ は $x$ の後ろに $y$ をつないだもの、 $e$ は空文字列）は次のように書く。Rust では [`Monoid`](../monoid/README.md) を実装する。Nim では `identity` と `op` を定義する。Nim の型と手続きは、`solve` などの手続きの中ではなく、最上位に置く。
 
 ```rust
 use competition::{Monoid, SegmentTree};
@@ -179,7 +179,7 @@ proc chmaxAt*[T](a: var SegmentTree[Max[T]]; i: int; x: T): bool {.discardable.}
 | 区間 | `a.fold(l..r)` | `a.fold(l ..< r)` | $a_l \cdot a_{l+1} \cdots a_{r-1}$ | $O(\log n)$ |
 | 全体 | `a.fold_all()` | `a.foldAll` | $a_0 \cdot a_1 \cdots a_{n-1}$ | $O(1)$ |
 
-- **前提:** $0 \le l \le r \le n$ 。満たさなければ、Rust ではパニックし、Nim では `Defect` になる。Rust の `..=usize::MAX` のように、半開区間に直すと添字があふれる範囲でもパニックする（[`FoldExt` の契約](../../fold.md#契約)）。
+- **前提:** $0 \le l \le r \le n$ 。満たさなければ、Rust ではパニックし、Nim では `Defect` になる。Rust の `..=usize::MAX` のように、半開区間に直すと添字があふれる範囲でもパニックする（[`FoldExt` の契約](../fold/internals.md#契約)）。
 - **空の区間:** $l = r$ なら $e$ を返す。列が空のとき（ $n = 0$ ）の全体の集約も $e$ になる。
 - **範囲の書き方:** Rust では `..`・`l..`・`..r`・`l..=r` なども使える。Nim では、両端を含む `l .. r`、末尾までの `l .. ^1`、全体を表す引数なしの `a.fold`（ $O(\log n)$ ）も使える。
 - 全体の集約は、値を複製せずに、Rust では参照、Nim では `lent`（借用）で返す。
@@ -210,7 +210,7 @@ proc foldAll*[M](a: SegmentTree[M]): lent Value(M)
 - `a[i]` は $0 \le i < n$ を前提とする。範囲外なら、Rust ではパニックし、Nim では `Defect` になる（Nim の `-d:danger` では検査しない）。Nim でも `a[^1]` とは書けない。
 - `lookup` は、Rust では参照を `Some` に、Nim では値の複製を `some` に入れて返す。「なし」は Rust の `None`、Nim の `none` 。
 - `as_slice`・`values` は長さ $n$ で、内部で使う余分な要素を含まない。Nim の `a.values` を変数で受けると、列の全体が複製される。
-- Nim の `a.entries` は[遅延イテレータ](../../nim/iterator.md)で、`for` で回すか、続けて `map` などを呼ぶ。
+- Nim の `a.entries` は[遅延イテレータ](../lazy-iterator/README.md)で、`for` で回すか、続けて `map` などを呼ぶ。
 
 ```rust
 fn index(&self, index: usize) -> &M::Value;                      // a[i]（Index<usize>）

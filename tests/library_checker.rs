@@ -12,14 +12,14 @@ const PROBLEMS_VAR: &str = "LIBRARY_CHECKER_PROBLEMS";
 const TIME_LIMIT: Duration = Duration::from_secs(10);
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn aplusb() {
     let source = expand::submission("library_checker_aplusb", &["scanner"]);
     verify("sample", "aplusb", "aplusb", &source);
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn many_aplusb() {
     for problem in ["many_aplusb", "many_aplusb_128bit"] {
         let source = expand::submission(&format!("library_checker_{problem}"), &["scanner"]);
@@ -28,7 +28,7 @@ fn many_aplusb() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn kth_root_integer() {
     let library = read_source("src/binary_search.rs");
     let example = read_source("examples/library_checker_kth_root_integer.rs");
@@ -51,7 +51,7 @@ fn kth_root_integer() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn matrix_product() {
     let libraries = ["src/monoid.rs", "src/binary_power.rs", "src/prime_field.rs"].map(read_source);
     let example = read_source("examples/library_checker_matrix_product.rs");
@@ -78,7 +78,7 @@ fn matrix_product() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn pow_of_matrix() {
     let monoid = read_source("src/monoid.rs");
     let library = read_source("src/binary_power.rs");
@@ -107,7 +107,7 @@ fn pow_of_matrix() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn static_range_count_distinct() {
     let library = read_source("src/coordinate_compression.rs");
     let example = read_source("examples/library_checker_static_range_count_distinct.rs");
@@ -130,7 +130,7 @@ fn static_range_count_distinct() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn static_range_count_distinct_count_table() {
     let source = expand::submission(
         "library_checker_static_range_count_distinct_count_table",
@@ -145,7 +145,7 @@ fn static_range_count_distinct_count_table() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn enumerate_primes() {
     let source = expand::submission("library_checker_enumerate_primes", &["prime_sieve"]);
     verify(
@@ -248,7 +248,7 @@ fn input_files(dir: &Path) -> Vec<PathBuf> {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn tree_diameter() {
     let files = [
         "src/graph.rs",
@@ -280,7 +280,7 @@ fn tree_diameter() {
 mod expand;
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn shortest_path() {
     let source = expand::submission(
         "library_checker_shortest_path",
@@ -303,7 +303,7 @@ fn shortest_path() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn associative_array() {
     let hash = expand::submission(
         "library_checker_associative_array",
@@ -329,7 +329,7 @@ fn associative_array() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn static_range_sum() {
     for label in ["static_range_sum", "static_range_sum_unsigned"] {
         let source = expand::submission(&format!("library_checker_{label}"), &["prefix_sums"]);
@@ -344,7 +344,7 @@ fn static_range_sum() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn point_add_range_sum() {
     for (label, module) in [
         ("point_add_range_sum", "segment_tree"),
@@ -362,7 +362,7 @@ fn point_add_range_sum() {
 }
 
 #[test]
-#[ignore = "Library Checker の公式ケースが必要（docs/library-checker.md）"]
+#[ignore = "Library Checker の公式ケースが必要（docs/tools/library-checker.md）"]
 fn point_set_range_composite() {
     let id = "point_set_range_composite";
     let source = expand::submission(&format!("library_checker_{id}"), &["segment_tree"]);

@@ -6,18 +6,26 @@ export math.gcd
 template competitionDefineInteger(T: typedesc) =
   when T is SomeUnsignedInt:
     proc gcd*(a, b: T): T {.inline.} =
-      ## `math.gcd` と同じ。標準のものは、`gcd(x, 2)` のように符号なし整数と整数リテラルを渡すとコンパイルできない。
+      ## `a` と `b` の最大公約数を返す。`gcd(a, 0)` は `a`、`gcd(0, 0)` は 0。`O(log min(a, b))`。
       math.gcd(a, b)
 
   proc lcm*(a, b: T): T =
-    ## 非負の最小公倍数。片方が 0 なら 0。符号付きの最小値は対象外。結果が収まらない符号付き整数では `Defect`。
+    ## `a` と `b` の最小公倍数（0 以上）を返す。どちらかが 0 なら 0。
+    ##
+    ## 符号付き整数の最小値は渡さない。結果が型に収まれば途中もあふれず、収まらない符号付き整数では `Defect`。計算量は `gcd` と同じ。
     if a == 0 or b == 0: return 0
     let q = a div gcd(a, b)
     when T is SomeSignedInt: abs(q) * abs(b)
     else: q * b
 
   proc floorDiv*(a, b: T): T {.inline.} =
-    ## `a / b` を負の無限大方向に丸める。0 除算と、符号付きの最小値 / -1 は `Defect`。
+    ## `a / b` を切り捨てた値 `⌊a / b⌋` を返す。負の数でも、負の無限大の方向へ丸める。
+    ##
+    ## `b` が 0 のときと、符号付き整数の最小値を -1 で割ったときは`Defect`。`O(1)`。
+    ##
+    ## ```nim
+    ## doAssert floorDiv(-7, 2) == -4 # -7 div 2 は -3
+    ## ```
     doAssert b != 0, "0 では割れない"
     when T is SomeSignedInt:
       if b == -1 and a == low(T): raise newException(OverflowDefect, "商が型に収まらない")
@@ -25,7 +33,13 @@ template competitionDefineInteger(T: typedesc) =
     if r != 0 and (r < 0) != (b < 0): q - 1 else: q
 
   proc ceilDiv*(a, b: T): T {.inline.} =
-    ## `a / b` を正の無限大方向に丸める。0 除算と、符号付きの最小値 / -1 は `Defect`。
+    ## `a / b` を切り上げた値 `⌈a / b⌉` を返す。負の数でも、正の無限大の方向へ丸める。
+    ##
+    ## `b` が 0 のときと、符号付き整数の最小値を -1 で割ったときは`Defect`。`O(1)`。
+    ##
+    ## ```nim
+    ## doAssert ceilDiv(7, 2) == 4
+    ## ```
     doAssert b != 0, "0 では割れない"
     when T is SomeSignedInt:
       if b == -1 and a == low(T): raise newException(OverflowDefect, "商が型に収まらない")
@@ -85,14 +99,17 @@ proc competitionLcmAll[I](it: I): auto {.inline.} =
   total
 
 proc gcdAll*[C](values: C): auto {.inline.} =
-  ## 全要素の最大公約数。空なら 0。`values` は `iter` を呼べる整数の列。符号付きの最小値は対象外。
-  ## `Natural` などの範囲型は元の整数型で返す。要素数を `n` とすると O(n + log max) 時間。
+  ## `values` の全要素の最大公約数（0 以上）を返す。空なら 0。`[12, 18, 8].gcdAll` は 2。
+  ##
+  ## `values` は、`seq`・配列・遅延イテレータなどの整数の列。符号付き整数の最小値は渡さない。
+  ## `Natural` などの範囲型は、元の整数型で返す。要素数を `n` として `O(n + log max)`。
   mixin iter
   competitionGcdAll(values.iter)
 
 proc lcmAll*[C](values: C): auto {.inline.} =
-  ## 先頭から順に求めた全要素の最小公倍数。空なら 1、0 を含めば 0。`values` は `iter` を呼べる整数の列。
+  ## `values` の全要素の最小公倍数（0 以上）を返す。空なら 1、0 を含めば 0。`[4, 6, 10].lcmAll` は 60。
   ##
-  ## `Natural` などの範囲型は元の整数型で返す。符号付きの最小値は対象外。途中の最小公倍数も型に収まる必要がある。
+  ## `values` は、`seq`・配列・遅延イテレータなどの整数の列。符号付き整数の最小値は渡さない。
+  ## 先頭からの途中の最小公倍数も、型に収まる必要がある。`Natural` などの範囲型は、元の整数型で返す。
   mixin iter
   competitionLcmAll(values.iter)

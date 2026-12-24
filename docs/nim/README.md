@@ -3,10 +3,10 @@
 Rust 版とほぼ同じ名前・インターフェースの Nim 版を `nim/` に置く。既存のモジュールは Rust 版から移植した。今後のモジュールは、最初から両方の言語で実装する。移植では Rust 版のライブラリを変更しなかった（`cpt` は Nim に対応させた）。
 
 - [規約](conventions.md): 命名、型の対応、呼び出し方、エラー、コンパイル条件
-- [遅延イテレータ](iterator.md): 仕様と、実装方式を選んだ計測
+- [遅延イテレータ](../modules/lazy-iterator/README.md): 仕様と、実装方式を選んだ計測
 - [モジュールの対応](modules.md): Rust 版の各モジュールを Nim でどう定義するか
-- [SortedTable の実装](sorted-table.md): データ構造を選んだ計測と、B+ 木の要点
-- [解答と提出](submission.md): `cpt` の Nim 対応と単一ファイルへの展開
+- [SortedTable の実装](../modules/sorted-table/README.md): データ構造を選んだ計測と、B+ 木の要点
+- [解答と提出](../tools/nim-submission.md): `cpt` の Nim 対応と単一ファイルへの展開
 
 ## 目的
 
