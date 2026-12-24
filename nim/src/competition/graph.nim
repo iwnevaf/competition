@@ -5,26 +5,41 @@ import competition/lazy_iterator
 
 type
   Unit* = tuple[]
-    ## 重みなしの辺の重み。値は `()`。
+    ## 重みなしの辺の重みの型。値は `()`。重みなしのグラフは `Graph[Unit]` になる。
   Edge*[W] = object
-    ## ある頂点から出ていく辺。始点は `edges` の引数で指定する。
+    ## 頂点 `u` から出ていく辺。`g.edges(u)` の要素で、始点 `u` は持たない。
     to*: int
       ## 行き先の頂点。
     id*: int
-      ## 入力順に 0 から振った添字。無向辺は両方向で同じ値を持つ。
+      ## 辺の添字。グラフを作るときに渡した順に 0 から付く。無向辺は、どちらの向きでも同じ値になる。
     when W isnot Unit:
       weight*: W
         ## 重み。重みなしのグラフでも `e.weight` と書け、`()` になる。
   Graph*[W] = object
-    ## 頂点が `0 ..< n` の、構築後に辺を変更できないグラフ。重みなしは `Graph[Unit]`。
+    ## 頂点が `0 ..< n` で、辺が重み `W` を持つグラフ。重みなしなら `Graph[Unit]`。
     ##
-    ## 辺数を `m` として、重みが別途確保する領域を除くメモリ使用量は `O(n + m)`。
+    ## `i` 番目の辺 `(u, v, w)` は、有向なら `u` から出る辺、無向なら `u` と `v` の両方から出る辺になる。
+    ## 並行辺と自己ループも持てる。作った後に辺を変えることはできない。
+    ##
+    ## - 作る: `Graph.directed(n, edges)`（有向）・`Graph.undirected(n, edges)`（無向）
+    ## - 調べる: `edges`・`neighbors`・`degree`・`vertexCount`・`edgeCount`
+    ## - 探索する: `bfs`・`zeroOneBfs`・`dfs`・`dijkstra`
+    ##
+    ## ```nim
+    ## # 重みなしの無向グラフ
+    ## let g = Graph.undirected(4, [(0, 1), (1, 2), (1, 3)])
+    ## doAssert g.neighbors(1).collect == @[0, 2, 3]
+    ##
+    ## # 重み付きの有向グラフ
+    ## let h = Graph.directed(3, [(0, 1, 5), (0, 2, 7)])
+    ## doAssert h.edges(0).map(e => e.weight).sum == 12
+    ## ```
     start: seq[int]
     adj: seq[Edge[W]]
     count: int
 
 proc weight*(e: Edge[Unit]): Unit {.inline.} =
-  ## 重みなしの辺の重み `()`。領域は使わない。
+  ## 重みなしの辺の重み `()` を返す。
   ()
 
 template competitionWeightOf(E: typedesc): typedesc =
@@ -98,28 +113,40 @@ proc competitionGraphOf*[W](start: sink seq[int]; adj: sink seq[Edge[W]]): Graph
   Graph[W](start: start, adj: adj, count: count)
 
 proc directed*[E](G: typedesc[Graph]; n: int; edges: E): auto =
-  ## `n` 頂点の有向グラフを作る。辺は `(u, v)` か `(u, v, w)`。入力の各辺を `u` から `v` への 1 要素として持つ。
+  ## 頂点数 `n` と辺の列を受け取り、有向グラフを返す。`i` 番目の辺 `(u, v)` か `(u, v, w)` は、`u` から `v` への添字 `i` の辺になる。
   ##
-  ## 辺の列は 1 回だけ、先頭から順に回す。端点が `0 ..< n` の外なら `Defect`。
-  ## 重みの複製が定数時間なら、辺数を `m` として時間計算量は `O(n + m)`。
+  ## 端点は `0 ..< n` とし、それ以外があれば `Defect`。`edges` は 1 回だけ先頭から読む。`O(n + m)`。
+  ## 辺がないときは `newSeq[(int, int)]()` のように型を書いて渡す（`[]` は型が決まらない）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(3, [(0, 1), (0, 2), (2, 0)])
+  ## doAssert g.neighbors(0).collect == @[1, 2]
+  ## doAssert g.degree(1) == 0
+  ## ```
   mixin iter
   competitionBuildGraph(n, iter(edges), false)
 
 proc undirected*[E](G: typedesc[Graph]; n: int; edges: E): auto =
-  ## `n` 頂点の無向グラフを作る。重みを複製して両方向に同じ添字の辺を持つ。
-  ## 自己ループは同じ頂点に 2 要素続けて現れる。
+  ## 頂点数 `n` と辺の列を受け取り、無向グラフを返す。`i` 番目の辺 `(u, v)` か `(u, v, w)` は、`u` から `v` と `v` から `u` の両方の辺になり、どちらも添字 `i` を持つ。
   ##
-  ## 辺の列は 1 回だけ、先頭から順に回す。端点が `0 ..< n` の外なら `Defect`。
-  ## 重みの複製が定数時間なら、辺数を `m` として時間計算量は `O(n + m)`。
+  ## 自己ループは、同じ頂点から出る辺として 2 回続けて現れる。
+  ## 端点は `0 ..< n` とし、それ以外があれば `Defect`。`edges` は 1 回だけ先頭から読む。`O(n + m)`。
+  ## 辺がないときは `newSeq[(int, int)]()` のように型を書いて渡す（`[]` は型が決まらない）。
+  ##
+  ## ```nim
+  ## let g = Graph.undirected(3, [(0, 1), (0, 2)])
+  ## doAssert g.neighbors(0).collect == @[1, 2]
+  ## doAssert g.neighbors(1).collect == @[0]
+  ## ```
   mixin iter
   competitionBuildGraph(n, iter(edges), true)
 
 proc vertexCount*[W](g: Graph[W]): int {.inline.} =
-  ## 頂点数。`var` で宣言しただけのグラフでは 0。時間計算量は `O(1)`。
+  ## 頂点数 `n` を返す。`var` で宣言しただけのグラフでは 0。`O(1)`。
   max(g.start.len - 1, 0)
 
 proc edgeCount*[W](g: Graph[W]): int {.inline.} =
-  ## 入力した辺の数。無向辺も 1 本と数える。時間計算量は `O(1)`。
+  ## 作るときに渡した辺の数 `m` を返す。無向辺も 1 本と数える。`O(1)`。
   g.count
 
 {.push boundChecks: off, overflowChecks: off.}
@@ -142,22 +169,22 @@ template competitionGraphView(g, u, view: untyped): untyped =
       competitionHeld(owner, view(owner[], u))
 
 template edges*[W](g: Graph[W]; u: int): untyped =
-  ## 頂点 `u` から出ていく辺を、入力の添字の昇順で返す遅延イテレータ。並行辺もすべて含む。
+  ## 頂点 `u` から出ていく辺を、添字の昇順に返す遅延イテレータ。並行辺もすべて含む。
   ##
   ## `g` が変数なら `len`・`[]` も使えるビューになり、`g` より長く使えない。
-  ## `u` が範囲外なら `Defect`。生成は `O(1)`。
+  ## `u` が `0 ..< n` の外なら `Defect`。作るのは `O(1)`。
   competitionGraphView(g, u, competitionEdges)
 
 template neighbors*[W](g: Graph[W]; u: int): untyped =
-  ## `edges` と同じ順に行き先を返す遅延イテレータ。重複は取り除かない。
+  ## 頂点 `u` から出ていく辺の行き先を、`edges` と同じ順に返す遅延イテレータ。並行辺があれば、同じ頂点が複数回現れる。
   ##
-  ## `u` が範囲外なら `Defect`。生成は `O(1)`、全走査は `O(degree(u))`。
+  ## `u` が `0 ..< n` の外なら `Defect`。最後まで回して `O(degree(u))`。
   competitionGraphView(g, u, competitionNeighbors)
 
 proc degree*[W](g: Graph[W]; u: int): int {.inline.} =
-  ## 頂点 `u` から出ていく辺の数。無向の自己ループは 2 と数える。
+  ## 頂点 `u` から出ていく辺の数を返す。無向グラフの自己ループは 2 と数える。
   ##
-  ## `u` が範囲外なら `Defect`。時間計算量は `O(1)`。
+  ## `u` が `0 ..< n` の外なら `Defect`。`O(1)`。
   g.competitionEdges(u).len
 
 proc competitionPathTo*(parent: seq[Option[int]]; target: int): seq[int] =
