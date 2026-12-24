@@ -45,7 +45,7 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test l
 
 ## 静的な累積和 `PrefixSums`
 
-[`PrefixSums`](../src/prefix_sums.rs) は更新のない列を受け取り、群の演算で任意区間の集約を O(1) で返す。[区間集約トレイト `FoldExt`](fold.md) を実装するので、照会は[セグメント木](segment-tree.md)や [Fenwick 木](fenwick-tree.md)と同じ `a.fold(l..r)` で書ける。元の値も保持し、`a[i]` で読み取れる。更新の操作は持たない。
+[`PrefixSums`](../src/prefix_sums.rs) は更新のない列を受け取り、群の演算で任意区間の集約を O(1) で返す。[区間集約トレイト `FoldExt`](fold.md) を実装するので、照会は[セグメント木](modules/segment-tree/README.md)や [Fenwick 木](fenwick-tree.md)と同じ `a.fold(l..r)` で書ける。元の値も保持し、`a[i]` で読み取れる。更新の操作は持たない。
 
 ### 提出コードで何が変わるか
 

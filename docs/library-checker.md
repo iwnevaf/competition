@@ -80,7 +80,7 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test l
 
 ## SegmentTree と FenwickTree を検証する
 
-[Point Add Range Sum](https://judge.yosupo.jp/problem/point_add_range_sum)（`point_add_range_sum`、[提出例](../examples/library_checker_point_add_range_sum.rs)）と [Point Set Range Composite](https://judge.yosupo.jp/problem/point_set_range_composite)（`point_set_range_composite`、[提出例](../examples/library_checker_point_set_range_composite.rs)）で [`SegmentTree`](segment-tree.md) を確かめる。`point_add_range_sum` は [`FenwickTree`](fenwick-tree.md) の[提出例](../examples/library_checker_point_add_range_sum_fenwick.rs)も同じテストで検証する。展開時の依存先は共通の展開処理が補う。制限は 1 ケース 5 秒。
+[Point Add Range Sum](https://judge.yosupo.jp/problem/point_add_range_sum)（`point_add_range_sum`、[提出例](../examples/library_checker_point_add_range_sum.rs)）と [Point Set Range Composite](https://judge.yosupo.jp/problem/point_set_range_composite)（`point_set_range_composite`、[提出例](../examples/library_checker_point_set_range_composite.rs)）で [`SegmentTree`](modules/segment-tree/README.md) を確かめる。`point_add_range_sum` は [`FenwickTree`](fenwick-tree.md) の[提出例](../examples/library_checker_point_add_range_sum_fenwick.rs)も同じテストで検証する。展開時の依存先は共通の展開処理が補う。制限は 1 ケース 5 秒。
 
 ```bash
 python3 .library-checker/problems/generate.py -p point_add_range_sum point_set_range_composite

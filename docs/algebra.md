@@ -88,7 +88,7 @@ impl Bounded for i64 { /* ... */ }
 
 ## 利用側の例（擬似）
 
-仕様を決めるために並べた擬似 `solve`。[Fenwick 木](fenwick-tree.md)の API は #43、[セグメント木](segment-tree.md)の API は #39 で決め、ここでは演算の渡し方だけを確かめる。
+仕様を決めるために並べた擬似 `solve`。[Fenwick 木](fenwick-tree.md)の API は #43、[セグメント木](modules/segment-tree/README.md)の API は #39 で決め、ここでは演算の渡し方だけを確かめる。
 
 ```rust
 // 一点加算・区間和（Fenwick 木）。区間和は `Group + Commutative` が必要。
@@ -124,7 +124,7 @@ fn dijkstra<T: Zero + Copy + Ord + Add<Output = T>>(graph: &Graph<T>, start: usi
 
 ## ヘルパーの範囲
 
-提供するのは `Additive`・`Min`・`Max` と、それぞれの `new` だけとする。提出コードの `Additive::<i64>::new()` は短く、型を指定する手間が必要だが、既存の `Multiplicative::new()` と書き方がそろう。[Fenwick 木](fenwick-tree.md)・[セグメント木](segment-tree.md)には、加法だけを使う短縮形を置かない（#43・#39）。`Compose` のような単一の問題専用の演算はライブラリに入れない。
+提供するのは `Additive`・`Min`・`Max` と、それぞれの `new` だけとする。提出コードの `Additive::<i64>::new()` は短く、型を指定する手間が必要だが、既存の `Multiplicative::new()` と書き方がそろう。[Fenwick 木](fenwick-tree.md)・[セグメント木](modules/segment-tree/README.md)には、加法だけを使う短縮形を置かない（#43・#39）。`Compose` のような単一の問題専用の演算はライブラリに入れない。
 
 ## 検証条件
 

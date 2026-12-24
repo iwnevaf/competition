@@ -99,7 +99,7 @@ proc solve(sc: Scanner) =
 | [`count_table`・`count_table_dense`](../count-table.md) | `values.countTable`・`values.countTableDense(size)`。型は `SortedCountTable[K]`。`add`・`addMany`・`remove`・`count`・`total`・`distinct`・`mode` は同名。空の表は `initSortedCountTable[K]()`。回数に負の値を渡すと `Defect` |
 | [`prefix_sums(values, zero)`](../prefix-sums.md) | `values.prefixSums`（`seq` を返す）。`zero` は `zero(T)` を既定値とする |
 | `PrefixSums::new(values, m)` | `initPrefixSums(values, m)` |
-| [`segment_tree`](../segment-tree.md)・`with_len` | `values.segmentTree(m)`・`initSegmentTree(n, m)` |
+| [`segment_tree`](../modules/segment-tree/README.md)・`with_len` | `values.segmentTree(m)`・`initSegmentTree(n, m)` |
 | [`fenwick_tree`](../fenwick-tree.md)・`with_len` | `values.fenwickTree(m)`・`initFenwickTree(n, m)` |
 | `set`・`op_at`・`fold`・`fold_all`・`prefix_fold`・`as_slice` | `set`・`opAt`・`fold(l ..< r)`・`foldAll`・`prefixFold`・`values`（`lent seq[…]` を返す）。全体の `fold(..)` は引数なしの `fold` |
 
