@@ -22,7 +22,7 @@ for query in queries {
 }
 ```
 
-[セグメント木 `SegmentTree`](segment-tree.md)（#39）を使う場合。構築と照会の行を変える。両方で `0 <= i < n`、`0 <= l <= r <= n` が必要になる。
+[セグメント木 `SegmentTree`](modules/segment-tree/README.md)（#39）を使う場合。構築と照会の行を変える。両方で `0 <= i < n`、`0 <= l <= r <= n` が必要になる。
 
 ```rust
 use competition::{Additive, SegmentTree};
@@ -288,7 +288,7 @@ pub fn remove_at<C: RemoveAtExt + ?Sized>(a: &mut C, i: usize) -> C::Value;
 
 ## 後続の木への適用
 
-- [セグメント木 `SegmentTree`](segment-tree.md)（#39）は `Key = usize`、`Value = M::Value`。読み取りの 5 操作と `set`・`swap` はスライスと同じ境界条件にする。長さ・空判定・一点参照・添字の有効性判定は O(1)、全走査は O(n)、更新は O(log(n + 2))。モノイド演算は定数時間とする。可換性・逆元は不要。`IndexMut` や可変スライスを経由して集約の更新を飛ばせないようにする。`Additive`・`Min`・`Max` の木は値の更新も実装し、伸縮はしない（[segment-tree.md](segment-tree.md#トレイト)）。
+- [セグメント木 `SegmentTree`](modules/segment-tree/README.md)（#39）は `Key = usize`、`Value = M::Value`。読み取りの 5 操作と `set`・`swap` はスライスと同じ境界条件にする。長さ・空判定・一点参照・添字の有効性判定は O(1)、全走査は O(n)、更新は O(log(n + 2))。モノイド演算は定数時間とする。可換性・逆元は不要。`IndexMut` や可変スライスを経由して集約の更新を飛ばせないようにする。`Additive`・`Min`・`Max` の木は値の更新も実装し、伸縮はしない（[セグメント木の内部](modules/segment-tree/internals.md#rust-のトレイト)）。
 - [Fenwick 木 `FenwickTree`](fenwick-tree.md)（#43）は条件を満たす操作を選ぶ。元の値を保持するので読み取りの 5 操作を実装する。`add_at` は `Additive` の一点加算に対応し、可換群なら現在値との差を加えて `set` を実現する。`Min`・`Max` は `chmin_at`・`chmax_at` で更新する。可換モノイド一般に代入を要求しない。計算して得た一時値への参照は返せないため、要素を保持しない構造には `LookupExt` を要求しない。
 - 区間集約は [`FoldExt`](fold.md)（#101）として別に定める。区間の解釈・空区間・パニックの条件は fold.md の契約に従い、各木はそれぞれの仕様で、必要な演算の条件と計算量を決める。上表の型ではセグメント木・Fenwick 木の実装を必要としない。
 
@@ -383,7 +383,7 @@ require_min::<CountTable<usize>>();
 ### 代入と回数表
 
 1. **共通契約**。同じ `SetExt` 境界の関数に異なる型を渡す。メソッドと自由関数で同じ操作列を試し、各更新後に全キーの値を愚直解と比較する。長さの違いや列挙順に依存しない。比較用の列は直接添字で更新し、`set` を使わない。
-   - 小さな `usize` キーと符号付き値で `Vec`・部分スライス・両 Map を比較する。未登録は比較時だけ 0 と読み、登録の有無は別に確認する。[`SegmentTree`](segment-tree.md) は型ごとに使える更新が異なるので、[専用のテスト](../tests/segment_tree.rs)で `Vec` との一致と区間集約を確認する。
+   - 小さな `usize` キーと符号付き値で `Vec`・部分スライス・両 Map を比較する。未登録は比較時だけ 0 と読み、登録の有無は別に確認する。[`SegmentTree`](modules/segment-tree/README.md) は型ごとに使える更新が異なるので、[専用のテスト](../tests/segment_tree.rs)で `Vec` との一致と区間集約を確認する。
    - 真偽値で両 Set と `Vec<bool>`、回数で `CountTable` と `Vec<usize>` を比較する。所属数、総数、正のキー数は列を毎回走査して求める。乱択はシードを固定し、失敗時にシードと操作列を残す。
 2. **固定ケース**。空列、長さ 1、先頭・末尾、`i == len()` と `usize::MAX` のパニック、部分スライスの外側が不変なことを確認する。両 Map の新規・上書き・0 の保持、両 Set の重複・削除・再登録、同値なキー本体の保持も調べる。非 `Clone` のキーと値、独自の `BuildHasher`、比較を実装しない値も使う。
 3. **回数表**。`add`・`add_many`・`remove` と混ぜて、`count`・`total`・`distinct`・`iter`・`mode`・空判定・等値性を照合する。単一キーに `usize::MAX → usize::MAX → 1 → 0` を代入し、中間オーバーフローや差分に比例する反復を検出する。

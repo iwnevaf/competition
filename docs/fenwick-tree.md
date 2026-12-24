@@ -1,6 +1,6 @@
 # Fenwick 木（FenwickTree）
 
-[`FenwickTree`](../src/fenwick_tree.rs) は、可換モノイドの列を更新しながら、接頭辞の集約を O(log n) で返す。可換群なら任意の半開区間も返せる。呼び方は [`SegmentTree`](segment-tree.md) にそろえ、[`FoldExt`](fold.md) と [コレクションの操作別トレイト](collection.md) を使う。
+[`FenwickTree`](../src/fenwick_tree.rs) は、可換モノイドの列を更新しながら、接頭辞の集約を O(log n) で返す。可換群なら任意の半開区間も返せる。呼び方は [`SegmentTree`](modules/segment-tree/README.md) にそろえ、[`FoldExt`](fold.md) と [コレクションの操作別トレイト](collection.md) を使う。
 
 [提出例](#提出コードで何が変わるか) · [公開 API](#公開-api) · [契約](#契約) · [計算量](#正しさと計算量) · [自作の例題](#自作の例題) · [検証条件](#実装-pr-での検証条件)
 
@@ -8,7 +8,7 @@
 
 以下は入力の読み取りを省いた擬似 `solve`。
 
-**一点加算・区間和**（[Library Checker](https://judge.yosupo.jp/problem/point_add_range_sum)、`point_add_range_sum`）。[セグメント木の例](segment-tree.md#提出コードで何が変わるか)と、構築の行の型名だけが異なる。
+**一点加算・区間和**（[Library Checker](https://judge.yosupo.jp/problem/point_add_range_sum)、`point_add_range_sum`）。[セグメント木の例](examples/library_checker_point_add_range_sum.md)と、構築の行の型名だけが異なる。
 
 ```rust
 // `add_at` はトレイトのメソッドなので `AddAtExt` の `use` が要る。
@@ -52,7 +52,7 @@ println!("{}", best.prefix_fold(comp.len()).max(0));
 
 ### 構築の書き方
 
-抽象版は `FenwickTree::new(values, m)`。自由関数 `fenwick_tree(values, m)` とイテレーターメソッド `.fenwick_tree(m)` は、これに委譲するだけのヘルパー。[`SegmentTree` と同じ理由](segment-tree.md#構築の書き方)で、チェーンの末尾でも木を作れるようにする。
+抽象版は `FenwickTree::new(values, m)`。自由関数 `fenwick_tree(values, m)` とイテレーターメソッド `.fenwick_tree(m)` は、これに委譲するだけのヘルパー。[`SegmentTree` と同じ理由](modules/segment-tree/internals.md#構築の書き方を複数用意する理由)で、チェーンの末尾でも木を作れるようにする。
 
 ```rust
 // 抽象版
@@ -123,7 +123,7 @@ impl<M: Commutative> Index<usize> for FenwickTree<M> {
 | `M = Min<T>` | `ChminAtExt` | 現在値より小さいときだけ置き換えて `true` |
 | `M = Max<T>` | `ChmaxAtExt` | 現在値より大きいときだけ置き換えて `true` |
 
-トレイトと同名の固有メソッドは実装を共有する。`add_at`・`chmin_at`・`chmax_at` と `lookup` はトレイトを `use` して呼ぶ。`add_at` を `Additive<T>` に限る理由は [`SegmentTree`](segment-tree.md#トレイト) と同じ。任意の可換モノイドの更新には `op_at` を使う。
+トレイトと同名の固有メソッドは実装を共有する。`add_at`・`chmin_at`・`chmax_at` と `lookup` はトレイトを `use` して呼ぶ。`add_at` を `Additive<T>` に限る理由は [`SegmentTree`](modules/segment-tree/internals.md#add_at-を加法に限る理由) と同じ。任意の可換モノイドの更新には `op_at` を使う。
 
 `IndexMut`・可変スライス・`Deref` は実装しない。
 
@@ -142,7 +142,7 @@ impl<M: Commutative> Index<usize> for FenwickTree<M> {
 
 `m` を渡した可換モノイド、`n` を要素数、`v_0, …, v_{n-1}` を現在の要素の値とする。添字は 0 始まり。
 
-- **`new(values, m)`・`with_len(n, m)`:** [`SegmentTree` の契約](segment-tree.md#契約)と同じ。長さは構築後に変わらない。
+- **`new(values, m)`・`with_len(n, m)`:** [`SegmentTree` の契約](modules/segment-tree/README.md#構築)と同じ。長さは構築後に変わらない。
 - **`op_at(i, x)`:** `v_i` を `m.op(&v_i, &x)` にする。
 - **`add_at(i, delta)`:** `v_i` を `m.op(&v_i, &delta)` にする。
 - **`set(i, x)`:** `v_i` を `x` にする。

@@ -1,6 +1,6 @@
 # モジュールの対応
 
-共通の変更（`usize` → `int`、拡張トレイトの廃止、構築の名前など）は[規約](conventions.md)に従う。契約・計算量・同値な答えの選び方は、リンク先の Rust 版の文書に従う。
+共通の変更（`usize` → `int`、拡張トレイトの廃止、構築の名前など）は[規約](conventions.md)に従う。契約・計算量・同値な答えの選び方は、リンク先のモジュールの文書に従う。新しい構成に移していないモジュールの文書は Rust 版について書いてあるので、この文書に書いた違いと合わせて読む。
 
 `values` は `iter` を呼べる値、`m` はモノイドを表す。
 
@@ -99,7 +99,7 @@ proc solve(sc: Scanner) =
 | [`count_table`・`count_table_dense`](../count-table.md) | `values.countTable`・`values.countTableDense(size)`。型は `SortedCountTable[K]`。`add`・`addMany`・`remove`・`count`・`total`・`distinct`・`mode` は同名。空の表は `initSortedCountTable[K]()`。回数に負の値を渡すと `Defect` |
 | [`prefix_sums(values, zero)`](../prefix-sums.md) | `values.prefixSums`（`seq` を返す）。`zero` は `zero(T)` を既定値とする |
 | `PrefixSums::new(values, m)` | `initPrefixSums(values, m)` |
-| [`segment_tree`](../segment-tree.md)・`with_len` | `values.segmentTree(m)`・`initSegmentTree(n, m)` |
+| [`segment_tree`](../modules/segment-tree/README.md)・`with_len` | `values.segmentTree(m)`・`initSegmentTree(n, m)` |
 | [`fenwick_tree`](../fenwick-tree.md)・`with_len` | `values.fenwickTree(m)`・`initFenwickTree(n, m)` |
 | `set`・`op_at`・`fold`・`fold_all`・`prefix_fold`・`as_slice` | `set`・`opAt`・`fold(l ..< r)`・`foldAll`・`prefixFold`・`values`（`lent seq[…]` を返す）。全体の `fold(..)` は引数なしの `fold` |
 
@@ -108,7 +108,7 @@ proc solve(sc: Scanner) =
 - `prefixSums` に `zero` を渡すときは `values.prefixSums(zero)` と書く。
 - `PrefixSums`・`SegmentTree`・`FenwickTree` の `fold` は、`l .. ^1` や `^k .. ^1` のように末尾から数えた範囲も受ける。範囲が不正なら、`-d:danger` でも `Defect` になる。
 - `PrefixSums` の構築と、`FenwickTree` の `set`・`swap`・`fold` は、`inv` のないモノイドではコンパイルエラーになる。
-- 長さと照会数が 50 万の一次関数の合成では、`PrefixSums` は構築 7 ミリ秒・照会 150 ミリ秒前後（Rust 版は 8・130）、`SegmentTree` は 10・190（Rust 版は 9・170）だった（2026-12-23、Linux、GCC 15、`-d:release`、他の処理と並行）。提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力である。
+- 長さと照会数が 50 万の一次関数の合成では、`PrefixSums` は構築 7 ミリ秒・照会 150 ミリ秒前後（Rust 版は 8・130）だった（`SegmentTree` の結果は[セグメント木の内部](../modules/segment-tree/internals.md#ライブラリの処理時間)にある。2026-12-23、Linux、GCC 15、`-d:release`、他の処理と並行）。提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力である。
 
 ### コレクションの共通操作
 

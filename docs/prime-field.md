@@ -16,6 +16,8 @@ let mut powers = BinaryPower::new_mul(Mint::new(3));
 assert_eq!(powers.pow(4).value(), 81);
 ```
 
+例題: [一点代入・区間の一次関数合成](examples/library_checker_point_set_range_composite.md)
+
 ## 法の範囲と検査
 
 `P` は素数かつ `P < 2^31` でなければならない。998244353・1000000007・2147483647（`2^31 − 1`）を含む。条件はコンパイル時に検査し、満たさない `P` で値を作る（`new`・`From`・`ZERO`・`ONE`・`MODULUS`・`Default`）とコンパイルエラーになる。素数判定は √P までの試し割りで、`P = 2^31 − 1` でも約 46,000 回の除算で済む。

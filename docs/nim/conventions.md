@@ -3,7 +3,7 @@
 ## 命名
 
 - 表記は Nim の慣習に合わせる。型は `UnionFind`、手続き・変数・フィールドは `firstTrue`、モジュールのファイル名は `union_find.nim`。
-- **語の選択は Rust 版に合わせる。** 類語で迷ったら Rust 版の語を使う（`lowerBound` や `minTrue` ではなく `firstTrue`、`union` ではなく `unite`）。イテレータの操作名は Rust 標準ライブラリに合わせる（`foldl` ではなく `fold`、`anyIt` ではなく `any`）。
+- **語の選択は Rust 版とそろえる。** 移植では Rust 版の語を使い、新しいモジュールでは両方の言語で使う語を仕様で決める（`lowerBound` や `minTrue` ではなく `firstTrue`、`union` ではなく `unite`）。イテレータの操作名は Rust 標準ライブラリに合わせる（`foldl` ではなく `fold`、`anyIt` ではなく `any`）。
 - Nim は先頭の 1 文字を除いて大文字小文字と `_` を区別しないので、`first_true` と書いても `firstTrue` を呼べる。
 - Nim の予約語や組み込みの型名と重なる場合だけ、語を変える（[対応表](modules.md)に書く）。
 
