@@ -14,6 +14,7 @@ type SegmentTree*[M] = object
   ## 演算は結合則を満たせばよく、可換でなくてもよい。
   ##
   ## - `values.segmentTree(m)`: 列 `values` から作る。
+  ## - `initSegmentTree(n, m)`: 長さ `n` で、全要素が `e` の木を作る。
   ## - `a.set(i, x)`: `a[i] ← x`
   ## - `a.opAt(i, x)`: `a[i] ← a[i] · x`
   ## - `a.addAt(i, x)`: `a[i] ← a[i] + x`（`Additive` のとき）
@@ -21,6 +22,7 @@ type SegmentTree*[M] = object
   ## - `a.chmaxAt(i, x)`: `a[i] ← max(a[i], x)`（`Max` のとき）
   ## - `a.fold(l ..< r)`: `a[l] · a[l+1] · … · a[r-1]` を返す。
   ## - `a[i]`: 現在の値を読む。
+  ## - `a.lookup(i)`: 範囲内なら `some(a[i])`、範囲外なら `none` を返す。
   ##
   ## 添字は 0 始まりで、長さは構築後に変わらない。計算量は、演算を `O(1)` とした場合の値。
   ## 構築と更新では、照会しない区間の値も計算する。連続するどの区間の値も、値の型で表せること。

@@ -13,6 +13,8 @@ use std::ops::{Index, RangeBounds};
 /// | 操作 | 意味 |
 /// |---|---|
 /// | `SegmentTree::new(values, m)` | 列 `values` から作る |
+/// | `iter.segment_tree(m)` | イテレータから作る（`use competition::SegmentTreeExt;` が必要） |
+/// | `SegmentTree::with_len(n, m)` | 長さ `n` で、全要素が `e` の木を作る |
 /// | `a.set(i, x)` | `a[i] ← x` |
 /// | `a.op_at(i, x)` | `a[i] ← a[i] · x` |
 /// | `a.add_at(i, x)` | `a[i] ← a[i] + x`（`Additive` のとき。`use competition::AddAtExt;` が必要） |
@@ -20,6 +22,9 @@ use std::ops::{Index, RangeBounds};
 /// | `a.chmax_at(i, x)` | `a[i] ← max(a[i], x)`（`Max` のとき。`use competition::ChmaxAtExt;` が必要） |
 /// | `a.fold(l..r)` | `a[l] · a[l+1] · … · a[r-1]` を返す |
 /// | `a[i]` | 現在の値を読む |
+/// | `a.lookup(&i)` | 範囲内なら `Some(&a[i])`、範囲外なら `None`（`use competition::LookupExt;` が必要） |
+/// | `a.has_key(&i)` | `i` が範囲内か（`use competition::HasKeyExt;` が必要） |
+/// | `a.entries()` | `(i, &a[i])` を順に返す（`use competition::EntriesExt;` が必要） |
 ///
 /// 添字は 0 始まりで、長さは構築後に変わらない。計算量は、演算を O(1) とした場合の値。
 /// 構築と更新では、照会しない区間の値も計算する。連続するどの区間の値も、値の型で表せること。
@@ -47,7 +52,8 @@ pub struct SegmentTree<M: Monoid> {
 impl<M: Monoid> SegmentTree<M> {
     /// 列 `values` を順に `a[0], a[1], …` とする木を作る。O(n)。
     ///
-    /// `values` は有限の列（配列・`Vec`・イテレータなど）で、空でもよい。`monoid` は演算を表す値。
+    /// `values` は有限の列（配列・`Vec`・イテレータなど）で、空でもよい。
+    /// 1 回だけ先頭から読む。`monoid` は演算を表す値。
     ///
     /// ```
     /// use competition::{Min, SegmentTree};
@@ -130,7 +136,8 @@ impl<M: Monoid> SegmentTree<M> {
     /// `·` は木に渡した演算（`Additive` なら `+`、`Min` なら `min`）。
     /// `a.fold(l..r)` のほか、`..`・`l..`・`..r`・`l..=r` などの範囲を渡せる。
     /// 空の区間（`l == r`）では単位元（`Additive` なら 0、`Min` なら型の最大値、`Max` なら型の最小値）を返す。
-    /// `l > r` か `r > a.len()` ならパニックする。O(log n)。
+    /// `l > r` か `r > a.len()` ならパニックする。`..=usize::MAX` のように、
+    /// 半開区間に直すと添字があふれる範囲でもパニックする。O(log n)。
     ///
     /// ```
     /// use competition::{Additive, SegmentTree};

@@ -37,15 +37,7 @@ impl<I: Iterator> SegmentTreeExt for I {}
 
 トレイトの代わりに、同名の手続きを `SegmentTree[M]` に対して多重定義する。`addAt`・`chminAt`・`chmaxAt` は、それぞれ `SegmentTree[Additive[T]]`・`SegmentTree[Min[T]]`・`SegmentTree[Max[T]]` だけを受け取る。`M` には、`identity(m)` と `op(m, a, b)` を最上位で定義した型を使える（[規約](../../nim/conventions.md#トレイトの代わり)）。
 
-値の複製は、必要がない限り避ける。`SegmentTree` は値型なので、木を別の変数に代入すると全体が複製される。
-
-## 補足の契約
-
-- 演算では、左にある要素を必ず左の引数に渡す。`op_at(i, x)` では現在の値が左、`x` が右になる。
-- `with_len` は、要素ごとに単位元を生成する。
-- `as_slice`・`values` は、内部で埋めた余分な葉を含まない。
-- 演算のオーバーフローの挙動は、値の型の演算に従う。
-- `op` がパニックした（Nim では例外や `Defect` を送出した）後の木の状態は定めない。
+値の複製は、必要がない限り避ける。
 
 ## 正しさと計算量
 
@@ -105,38 +97,69 @@ let a = segment_tree([3_i64, 1, 4], Additive::new());
 
 ## 検証条件
 
-Rust 版の名前で書く。「（Rust）」と付けたもの以外は、Nim 版でも同じ観点を確かめる。パニックは `Defect` に読み替える。
+両方の言語で、次を確かめる。操作は Rust の名前で書き、失敗は Rust ではパニック、Nim では `Defect` を表す。
 
 - **固定ケースの長さ:** 0、1、2、3、4、5、7、8、9。2 のべきとその前後を含める。
-- **愚直解との比較:** 固定例と乱択（長さ 0〜20、シード固定、失敗時にシードと操作列を出力）で、`set`・`op_at`・`swap`・`add_at`・`chmin_at`・`chmax_at` を混ぜ、各操作の後に全要素と全区間を `Vec` と比べる。
-- **`FoldExt` の契約テスト:** [fold.md の検査関数](../../fold.md#契約テスト)を、`Additive<i64>` と非可換な一次関数の合成に適用する。更新を挟んだ後にも適用する。
-- **空の列:** `len() == 0`、`fold(..)`・`fold(0..0)`・`fold_all()` が単位元、`a[0]` と `set(0, x)` がパニック、`lookup(&0)` が `None`。
-- **境界:** 両端の更新、同じ添字の反復更新、`i == n`、`i == s - 1`（余分な葉）、`usize::MAX` のパニック。パニック後も内容が変わらないこと。
-- **型:** 複製できない値で構築・`set`・`op_at`・`swap`・`fold` ができる。`a[i] = x` がコンパイルエラーになる。Rust では `a[i] += x` も `compile_fail` の doctest（`src/lib.rs`）で確かめる。
-- **構築:** `new`・`segment_tree`・`.segment_tree(m)` が同じ結果になり、`with_len` が単位元で埋まる。
-- **差し替え:** 列（`Vec`・`seq`）と同じジェネリックな関数に渡し、同じ結果になる。Rust では各トレイトを境界にし、自由関数 `collection::*` も確かめる。
-- **演算の回数:** 呼び出しを数えるモノイドで、[表の上限](#正しさと計算量)を超えないことを確かめる。
-- **展開の依存先（Rust）:** `segment_tree` を指定した提出形が単体でコンパイルできるように、依存先（`collection`・`chmin_chmax`・`algebra`・`monoid`・`prime_field` など）を[展開処理](../../../tests/support/expand.rs)が補うか、テストの指定に明示する。
-- **提出形（Rust）:** `point_add_range_sum` と `point_set_range_composite` の全公式ケース、`segment_tree_range_min` の全サンプルと愚直解との乱択比較。上限の入力（ $N = Q = 5 \times 10^5$ ）を release ビルドで 1 ケース 5 秒以内（debug の停止検知は 15 秒）。`rustc --edition=2024 -O` でコンパイルし、入力条件・ビルド設定・実行環境・実測値を記録する。
-- **提出形（Nim）:** 自作例題のサンプル、公式ケース、Rust 版との乱択入力での比較。長さ・操作とも 50 万の時間は、単体テストで確かめる（release で 5 秒、ASan 付きのデバッグビルドで 60 秒以内）。
+- **愚直解との比較:** 固定例と乱択（長さ 0〜20、シード固定、失敗時に再現できる情報を出力）で、`set`・`op_at`・`swap`・`add_at`・`chmin_at`・`chmax_at` を試し、各操作の後に全要素と全区間を、列を左から畳み込んだ結果と比べる。
+- **区間集約の契約:** すべての区間を、その言語で書ける範囲の各形で照会する。加法と、非可換な一次関数の合成に適用し、更新を挟んだ後にも適用する。検査には、集約できる他の構造と共通の関数（[Rust](../../../tests/support/fold.rs)・[Nim](../../../nim/tests/fold_contract.nim)、[内容](../../fold.md#契約テスト)）を使う。
+- **空の列:** 長さが 0、全体と空区間の集約が単位元、一点の参照と更新が失敗、`lookup` が「なし」。
+- **境界:** 両端の更新、同じ添字の反復更新。範囲外の `i == n` と `i == s - 1`（余分な葉）で更新が失敗し、内容が変わらない。
+- **型:** 複製できない値で構築・`set`・`op_at`・`swap`・`fold` ができる。`a[i] = x` がコンパイルエラーになる。
+- **構築:** どの書き方でも同じ結果になり、`with_len` が単位元で埋まる。
+- **差し替え:** 列（`Vec`・`seq`）と同じジェネリックな関数に渡し、同じ結果になる。
+- **演算の回数:** 呼び出しを数えるモノイドで、[表の上限](#正しさと計算量)を超えない。
+- **提出形:** `point_add_range_sum`・`point_set_range_composite` の公式ケースと、`segment_tree_range_min` のサンプル・乱択入力。
+- **実行時間:** 長さと操作の数がどちらも $5 \times 10^5$ の入力を、release ビルドで 5 秒以内に処理する。
+
+言語に固有の条件は次のとおり。
+
+| 観点 | Rust | Nim |
+|---|---|---|
+| 添字の境界 | `usize::MAX` | 負の添字、`int` の最小値・最大値 |
+| 範囲の境界 | `..=usize::MAX`、始点が `Excluded(usize::MAX)` | `l .. ^1` などの末尾から数えた範囲 |
+| 長さの境界 | なし | `initSegmentTree` に負の長さを渡すと失敗 |
+| 型 | `a[i] += x` も `compile_fail` の doctest（`src/lib.rs`）で確かめる。各トレイトを境界にした関数と、自由関数 `collection::*` も使う | 演算に合わない更新（`Min` の木の `addAt` など）がコンパイルできない |
+| 提出形のコンパイル | `rustc --edition=2024 -O` | `nim c` と `nim cpp` の `-d:release` |
+| 提出形の乱択 | 愚直解と比べる | Rust 版の提出形と比べる |
+| 実行時間 | 提出形で測る。debug での停止検知は 15 秒 | 単体テストで測る。ASan 付きのデバッグビルドでは 60 秒 |
+
+Rust の提出形では、[展開処理](../../../tests/support/expand.rs)が依存先（`collection`・`algebra` など）を補う。
 
 ## 検証の方法と結果
 
-Rust 版の[単体テスト](../../../tests/segment_tree.rs)は `cargo test --test segment_tree`、型で拒否する操作は `cargo test --doc` で確認する。提出形は[公式ケース](../../../tests/library_checker.rs)（[手順](../../library-checker.md#segmenttree-と-fenwicktree-を検証する)）と[自作例題](../../../tests/problems/segment_tree.rs)で検証する。
-
-環境は Ubuntu 26.04.1 LTS、Intel Core Ultra 7 155H（22 スレッド）、メモリ 30 GiB、rustc 1.99.1。提出形はすべて `rustc --edition=2024 -O` でコンパイルし、ケースを直列に実行した。表は起動から終了の確認（約 5 ms 間隔）までの経過時間。
-
-| 対象 | 入力の上限 | 上限時間 | 最長の実測値 |
-|---|---|---|---:|
-| `point_add_range_sum`（公式 21 ケース） | N, Q = 500,000 | 5 秒 | 132 ms |
-| `point_set_range_composite`（公式 16 ケース） | N, Q = 500,000 | 5 秒 | 198 ms |
-| `segment_tree_range_min`（生成した上限ケース） | N, Q = 500,000 | release 5 秒、debug 15 秒 | 97 ms |
-
-Nim 版は次のコマンドで検証する。実測値は [Nim 版のモジュールの対応](../../nim/modules.md#探索列)にある。
+公式ケースの用意は [Library Checker で検証する](../../library-checker.md#segmenttree-と-fenwicktree-を検証する)に従う。
 
 ```bash
-nim r --hints:off nim/tests/run.nim test_segment_tree              # 単体テスト
-nim r --hints:off nim/tests/submission.nim segment_tree_range_min  # サンプル
-nim r --hints:off nim/tests/compare_rust.nim segment_tree_range_min  # Rust 版との比較
-LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/library_checker.nim point_add_range_sum point_set_range_composite  # 公式ケース
+# Rust
+cargo test --test segment_tree                     # 単体テスト
+cargo test --doc segment_tree                      # 使用例と、型で拒否する操作
+cargo test --release --test problems segment_tree  # 自作例題
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test library_checker -- --ignored --exact point_add_range_sum point_set_range_composite
+
+# Nim
+nim r --hints:off nim/tests/run.nim test_segment_tree                # 単体テスト
+nim r --hints:off nim/tests/submission.nim segment_tree_range_min    # 自作例題のサンプル
+nim r --hints:off nim/tests/compare_rust.nim segment_tree_range_min library_checker_point_add_range_sum library_checker_point_set_range_composite  # Rust 版との比較
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/library_checker.nim point_add_range_sum point_set_range_composite
 ```
+
+### ライブラリの処理時間
+
+長さと照会の数がどちらも 50 万の、一次関数の合成（法 998244353）。2026-12-23 に Linux、Intel Core Ultra 7 155H で、他の処理と並行して測った。Nim は 2.2.4、GCC 15、`-d:release`。
+
+| 処理 | Rust | Nim |
+|---|---:|---:|
+| 構築 | 9 ms | 10 ms |
+| 照会 | 170 ms | 190 ms |
+
+### 提出形の実行時間
+
+環境は Ubuntu 26.04.1 LTS、Intel Core Ultra 7 155H（22 スレッド）、メモリ 30 GiB、rustc 1.99.1。ケースを直列に実行し、起動から終了の確認（約 5 ms 間隔）までの経過時間を測った。どの入力も $N, Q$ の上限は 500,000。
+
+| 対象 | 上限時間 | Rust の最長 |
+|---|---|---:|
+| `point_add_range_sum`（公式 21 ケース） | 5 秒 | 132 ms |
+| `point_set_range_composite`（公式 16 ケース） | 5 秒 | 198 ms |
+| `segment_tree_range_min`（生成した上限ケース） | release 5 秒、debug 15 秒 | 97 ms |
+
+Nim の提出形は、個別の最長時間を記録していない。提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力である（[計測](../../nim/modules.md#探索列)）。

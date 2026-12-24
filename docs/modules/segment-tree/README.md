@@ -2,6 +2,8 @@
 
 列の要素を更新しながら、連続する区間の値を演算で左から順にまとめた結果（以下、区間の集約）を $O(\log n)$ で求める。演算は、和・最小値・最大値・一次関数の合成など、結合則を満たし単位元があるもの（モノイド）なら何でもよい。可換でなくてもよい。
 
+**使い分け:** 更新がなく、演算に逆元があるなら、区間の集約が $O(1)$ の [`PrefixSums`](../../prefix-sums.md#静的な累積和-prefixsums) を使える。演算が可換なら、接頭辞の集約には [`FenwickTree`](../../fenwick-tree.md) も使え、逆元もあれば任意の区間を集約できる。
+
 - ソース: [Rust](../../../src/segment_tree.rs) · [Nim](../../../nim/src/competition/segment_tree.nim)
 - 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
 
@@ -47,7 +49,7 @@ $$
 
 ## 演算
 
-次の演算が用意されている。
+次の演算が[用意されている](../../algebra.md)。`i64`・`int` は例で、他の整数型などでも使える。
 
 | Rust | Nim | $x \cdot y$ | $e$ |
 |---|---|---|---|
@@ -88,7 +90,21 @@ doAssert a.fold(1 .. ^1) == "bc"
 
 実際の問題での例は、[一点代入・区間の一次関数合成](../../examples/library_checker_point_set_range_composite.md)にある。
 
-以下のシグネチャでは、値の型を Rust で `M::Value`、Nim で `Value(M)` と書く。
+左にある要素は、必ず `op` の左の引数に渡す。`op` がパニックした（Nim では例外や `Defect` を送出した）後の木の状態は定めない。
+
+## 型
+
+```rust
+pub struct SegmentTree<M: Monoid> { /* 非公開 */ }
+```
+
+```nim
+type SegmentTree*[M] = object
+```
+
+- `M` は演算を表す型。以下のシグネチャでは、値の型を Rust で `M::Value`、Nim で `Value(M)` と書く。
+- Rust では、演算と値の型がどちらも `Clone` なら `a.clone()` で複製できる。
+- Nim の `SegmentTree` は値型なので、別の変数に代入すると木の全体が複製される。
 
 ## 構築
 
@@ -101,7 +117,7 @@ doAssert a.fold(1 .. ^1) == "bc"
 
 - `values` には配列・`Vec`（Nim では `seq`）・イテレータなどを渡せる。1 回だけ先頭から読む。空でもよい。
 - Rust では、`segment_tree(values, m)` と `iter.segment_tree(m)` も `new` と同じ木を返す。後者はイテレータのメソッドで、`use competition::SegmentTreeExt;` が要る。配列や `Vec` には `.into_iter()` を付けてから呼ぶ。
-- Nim で `n` が負なら `Defect` になる。
+- `with_len`・`initSegmentTree` は、単位元を要素ごとに作る。Nim で `n` が負なら `Defect` になる。
 
 ```rust
 pub fn new(values: impl IntoIterator<Item = M::Value>, monoid: M) -> Self;
@@ -163,10 +179,10 @@ proc chmaxAt*[T](a: var SegmentTree[Max[T]]; i: int; x: T): bool {.discardable.}
 | 区間 | `a.fold(l..r)` | `a.fold(l ..< r)` | $a_l \cdot a_{l+1} \cdots a_{r-1}$ | $O(\log n)$ |
 | 全体 | `a.fold_all()` | `a.foldAll` | $a_0 \cdot a_1 \cdots a_{n-1}$ | $O(1)$ |
 
-- **前提:** $0 \le l \le r \le n$ 。満たさなければ、Rust ではパニックし、Nim では `Defect` になる。
+- **前提:** $0 \le l \le r \le n$ 。満たさなければ、Rust ではパニックし、Nim では `Defect` になる。Rust の `..=usize::MAX` のように、半開区間に直すと添字があふれる範囲でもパニックする（[`FoldExt` の契約](../../fold.md#契約)）。
 - **空の区間:** $l = r$ なら $e$ を返す。列が空のとき（ $n = 0$ ）の全体の集約も $e$ になる。
-- **範囲の書き方:** Rust では `..`・`l..`・`..r`・`l..=r` なども使える。Nim では、両端を含む `l .. r`、末尾までの `l .. ^1`、全体を表す引数なしの `a.fold` も使える。
-- `fold_all` は、Rust では値への参照を返す。
+- **範囲の書き方:** Rust では `..`・`l..`・`..r`・`l..=r` なども使える。Nim では、両端を含む `l .. r`、末尾までの `l .. ^1`、全体を表す引数なしの `a.fold`（ $O(\log n)$ ）も使える。
+- 全体の集約は、値を複製せずに、Rust では参照、Nim では `lent`（借用）で返す。
 
 ```rust
 pub fn fold(&self, range: impl RangeBounds<usize>) -> M::Value;
@@ -193,11 +209,11 @@ proc foldAll*[M](a: SegmentTree[M]): lent Value(M)
 
 - `a[i]` は $0 \le i < n$ を前提とする。範囲外なら、Rust ではパニックし、Nim では `Defect` になる（Nim の `-d:danger` では検査しない）。Nim でも `a[^1]` とは書けない。
 - `lookup` は、Rust では参照を `Some` に、Nim では値の複製を `some` に入れて返す。「なし」は Rust の `None`、Nim の `none` 。
-- Nim の `a.values` を変数で受けると、列の全体が複製される。
+- `as_slice`・`values` は長さ $n$ で、内部で使う余分な要素を含まない。Nim の `a.values` を変数で受けると、列の全体が複製される。
 - Nim の `a.entries` は[遅延イテレータ](../../nim/iterator.md)で、`for` で回すか、続けて `map` などを呼ぶ。
 
 ```rust
-fn index(&self, i: usize) -> &M::Value;                          // a[i]（Index）
+fn index(&self, index: usize) -> &M::Value;                      // a[i]（Index<usize>）
 fn lookup(&self, key: &usize) -> Option<&M::Value>;              // LookupExt
 fn has_key(&self, key: &usize) -> bool;                          // HasKeyExt
 fn entries(&self) -> impl Iterator<Item = (usize, &M::Value)>;   // EntriesExt

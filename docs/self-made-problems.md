@@ -26,7 +26,9 @@ Library Checker に対応する問題がない場合や、代表的な使い方�
 
 ## 例題の文書
 
-[`segment_tree_range_min`](examples/segment_tree_range_min.md) を手本にする。サンプルとコードは、ファイルへのリンクだけを書いた行の直後にコードブロックを置いて、ファイルの全体を載せる。
+[`segment_tree_range_min`](examples/segment_tree_range_min.md) を手本にする。節は「問題文（Library Checker では問題の要約）・考え方・実装例・サンプル」の順に置く。サンプルは数が多いことがあるので、最後に置く。
+
+サンプルとコードは、ファイルへのリンクだけを書いた行の直後にコードブロックを置いて、ファイルの全体を載せる。
 
 ````markdown
 [`examples/segment_tree_range_min.rs`](../../examples/segment_tree_range_min.rs)

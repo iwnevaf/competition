@@ -57,7 +57,7 @@ fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<Str
             Some(target) => {
                 let source = read(target)?;
                 result.push_str(&source);
-                if !source.ends_with('\n') {
+                if !source.is_empty() && !source.ends_with('\n') {
                     result.push('\n');
                 }
             }
@@ -182,6 +182,7 @@ fn embed_replaces_only_linked_blocks() {
     let read = |target: &str| match target {
         "a.rs" => Ok("new\n\nbody\n".to_string()),
         "blank.in" => Ok("0\n\n".to_string()),
+        "empty.out" => Ok(String::new()),
         "open.out" => Ok("0".to_string()),
         _ => Err(format!("{target}: ない")),
     };
@@ -202,6 +203,8 @@ fn embed_replaces_only_linked_blocks() {
     // 末尾の空行も含めて載せる。
     let blank = embed("[a](blank.in)\n\n```text\n```\n", read).unwrap();
     assert_eq!(blank, "[a](blank.in)\n\n```text\n0\n\n```\n");
+    let empty = "[a](empty.out)\n\n```text\n```\n";
+    assert_eq!(embed(empty, read).unwrap(), empty);
     let open = embed("[a](open.out)\n\n```text\n```\n", read).unwrap();
     assert_eq!(open, "[a](open.out)\n\n```text\n0\n```\n");
 

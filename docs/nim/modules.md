@@ -108,7 +108,7 @@ proc solve(sc: Scanner) =
 - `prefixSums` に `zero` を渡すときは `values.prefixSums(zero)` と書く。
 - `PrefixSums`・`SegmentTree`・`FenwickTree` の `fold` は、`l .. ^1` や `^k .. ^1` のように末尾から数えた範囲も受ける。範囲が不正なら、`-d:danger` でも `Defect` になる。
 - `PrefixSums` の構築と、`FenwickTree` の `set`・`swap`・`fold` は、`inv` のないモノイドではコンパイルエラーになる。
-- 長さと照会数が 50 万の一次関数の合成では、`PrefixSums` は構築 7 ミリ秒・照会 150 ミリ秒前後（Rust 版は 8・130）、`SegmentTree` は 10・190（Rust 版は 9・170）だった（2026-12-23、Linux、GCC 15、`-d:release`、他の処理と並行）。提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力である。
+- 長さと照会数が 50 万の一次関数の合成では、`PrefixSums` は構築 7 ミリ秒・照会 150 ミリ秒前後（Rust 版は 8・130）だった（`SegmentTree` の結果は[セグメント木の内部](../modules/segment-tree/internals.md#ライブラリの処理時間)にある。2026-12-23、Linux、GCC 15、`-d:release`、他の処理と並行）。提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力である。
 
 ### コレクションの共通操作
 
