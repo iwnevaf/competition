@@ -87,7 +87,7 @@ solve(initScanner(stdin.readAll))
 
 ### `basic`
 
-`2 3`<br>`.#.`<br>`##.`<br>`3`<br>`1 1`<br>`1 2`<br>`2 3`。
+1 始まりの補正。
 
 入力
 
@@ -115,7 +115,7 @@ solve(initScanner(stdin.readAll))
 
 ### `corners`
 
-`3 4`<br>`#...`<br>`....`<br>`...#`<br>`4`<br>`1 1`<br>`1 4`<br>`3 1`<br>`3 4`。
+四隅、行と列の取り違え。
 
 入力
 
@@ -174,7 +174,7 @@ solve(initScanner(stdin.readAll))
 
 ### `one_cell`
 
-`1 1`<br>`#`<br>`1`<br>`1 1`。
+最小のグリッド。
 
 入力
 
@@ -197,7 +197,7 @@ solve(initScanner(stdin.readAll))
 
 ### `one_column`
 
-`4 1`<br>`.`<br>`#`<br>`.`<br>`#`<br>`2`<br>`4 1`<br>`1 1`。
+1 列だけ。
 
 入力
 
@@ -225,7 +225,7 @@ solve(initScanner(stdin.readAll))
 
 ### `one_row`
 
-`1 5`<br>`.#..#`<br>`2`<br>`1 2`<br>`1 5`。
+1 行だけ。
 
 入力
 
@@ -250,7 +250,7 @@ solve(initScanner(stdin.readAll))
 
 ### `repeated`
 
-`1 2`<br>`#.`<br>`3`<br>`1 1`<br>`1 1`<br>`1 2`。
+同じクエリの繰り返し。
 
 入力
 

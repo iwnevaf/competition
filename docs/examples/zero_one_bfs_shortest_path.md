@@ -108,7 +108,7 @@ solve(initScanner(stdin.readAll))
 
 ### `improvement`
 
-`3 3 0 2 / 0 2 1 / 0 1 0 / 1 2 0`。
+初めに見つけた経路の親が、後から変わる。
 
 入力
 
@@ -132,7 +132,7 @@ solve(initScanner(stdin.readAll))
 
 ### `parallel_self_loop`
 
-`2 3 0 1 / 0 0 0 / 0 1 1 / 0 1 0`。
+自己ループと、重みの違う並行辺。
 
 入力
 
@@ -156,7 +156,7 @@ solve(initScanner(stdin.readAll))
 
 ### `same`
 
-`1 0 0 0`。
+始点とゴールが同じ。
 
 入力
 
@@ -177,7 +177,7 @@ solve(initScanner(stdin.readAll))
 
 ### `unreachable`
 
-`2 1 1 0 / 0 1 0`。
+到達不能。
 
 入力
 
@@ -198,7 +198,7 @@ solve(initScanner(stdin.readAll))
 
 ### `zero_cycle`
 
-`4 4 0 3 / 0 1 0 / 1 2 0 / 2 0 0 / 2 3 1`。
+重み 0 の閉路を通ってゴールに着く。
 
 入力
 

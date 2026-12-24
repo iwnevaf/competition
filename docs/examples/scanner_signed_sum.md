@@ -68,7 +68,7 @@ solve(initScanner(stdin.readAll))
 
 ### `basic`
 
-`3`<br>`1 -2 3`。
+負の値。
 
 入力
 
@@ -89,7 +89,7 @@ solve(initScanner(stdin.readAll))
 
 ### `i64_bounds`
 
-`2`<br>`9223372036854775807 -9223372036854775808`。
+`i64` の両端。
 
 入力
 
@@ -110,7 +110,7 @@ solve(initScanner(stdin.readAll))
 
 ### `multiline`
 
-`3`<br>`1`<br>`\t2`<br>`3`。
+値が複数行に分かれ、タブを含む。
 
 入力
 
@@ -133,7 +133,7 @@ solve(initScanner(stdin.readAll))
 
 ### `over_i64`
 
-`10`<br>`1000000000000000000` を 10 個。
+総和が `i64` を超える。
 
 入力
 
@@ -154,7 +154,7 @@ solve(initScanner(stdin.readAll))
 
 ### `plus_sign`
 
-`2`<br>`+7 -3`。
+`+` の符号（`str::parse` が受け付ける）。
 
 入力
 
@@ -175,7 +175,7 @@ solve(initScanner(stdin.readAll))
 
 ### `single`
 
-`1`<br>`-5`。
+N の下限。
 
 入力
 
@@ -196,7 +196,7 @@ solve(initScanner(stdin.readAll))
 
 ### `under_i64`
 
-`10`<br>`-1000000000000000000` を 10 個。
+総和が `i64` を下回る。
 
 入力
 
@@ -217,7 +217,7 @@ solve(initScanner(stdin.readAll))
 
 ### `zero`
 
-`2`<br>`0 -0`。
+`-0`。
 
 入力
 

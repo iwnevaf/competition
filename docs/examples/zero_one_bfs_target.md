@@ -82,7 +82,7 @@ solve(initScanner(stdin.readAll))
 
 ### `improvement`
 
-`3 3 0 2 / 0 2 1 / 0 1 0 / 1 2 0`。
+初めに見つけた距離が、後から短くなる。
 
 入力
 
@@ -105,7 +105,7 @@ solve(initScanner(stdin.readAll))
 
 ### `lifo_trap`
 
-`5 5 0 4 / 0 1 1 / 0 2 1 / 2 3 1 / 3 4 1 / 1 4 1`。
+スタックを使う誤りを検出する。
 
 入力
 
@@ -130,7 +130,7 @@ solve(initScanner(stdin.readAll))
 
 ### `long_zero_chain`
 
-`5 5 0 4 / 0 4 1 / 0 1 0 / 1 2 0 / 2 3 0 / 3 4 0`。
+先に重み 1 で見つけたゴールが、後から重み 0 の鎖で短くなる。
 
 入力
 
@@ -155,7 +155,7 @@ solve(initScanner(stdin.readAll))
 
 ### `parallel_self_loop`
 
-`2 3 0 1 / 0 0 0 / 0 1 1 / 0 1 0`。
+自己ループと、重みの違う並行辺。
 
 入力
 
@@ -178,7 +178,7 @@ solve(initScanner(stdin.readAll))
 
 ### `same`
 
-`1 0 0 0`。
+始点とゴールが同じ。
 
 入力
 
@@ -198,7 +198,7 @@ solve(initScanner(stdin.readAll))
 
 ### `target_out_only`
 
-`3 2 0 2 / 0 1 1 / 2 0 0`。
+ゴールから出る辺しかない。
 
 入力
 
@@ -220,7 +220,7 @@ solve(initScanner(stdin.readAll))
 
 ### `target_zero`
 
-`3 2 2 0 / 2 1 1 / 1 0 0`。
+始点が 0 以外で、ゴールが 0。
 
 入力
 
@@ -242,7 +242,7 @@ solve(initScanner(stdin.readAll))
 
 ### `unreachable`
 
-`2 1 1 0 / 0 1 0`。
+到達不能。
 
 入力
 
@@ -263,7 +263,7 @@ solve(initScanner(stdin.readAll))
 
 ### `zero_cycle`
 
-`4 4 0 3 / 0 1 0 / 1 2 0 / 2 0 0 / 2 3 1`。
+重み 0 の閉路を通ってゴールに着く。
 
 入力
 
@@ -287,7 +287,7 @@ solve(initScanner(stdin.readAll))
 
 ### `zero_edge`
 
-`2 1 0 1 / 0 1 0`。
+重みを足す誤りを検出する。
 
 入力
 
