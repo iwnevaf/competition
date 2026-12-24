@@ -138,7 +138,21 @@ type
     next(it) is Option
   CustomIter* = (not BuiltinIter) and HasNext
   Iter* = BuiltinIter | CustomIter
-    ## 遅延イテレータ。`proc next(it: var T): Option[Item]` を持つ型はすべて含まれる。
+    ## 列 `x0, x1, …` を先頭から 1 つずつ計算する遅延イテレータ。`a.iter` で作り、操作をつなげて使う。
+    ##
+    ## - つなげる: `map`・`filter`・`enumerate`・`zip`・`rev`・`take`・`skip`・`flatMap` など。要素はまだ計算しない
+    ## - 取り出す: `collect`・`sum`・`count`・`min`・`max`・`fold`・`all`・`any`・`find`・`position` など。`for x in it` でも回せる
+    ##
+    ## 取り出す操作は変数を進めないので、同じ変数から何度でも回せる。`next` だけが変数を進める。
+    ## 元の変数より長く使わないこと。使っている間は、元の `seq` の長さを変えないこと。
+    ## `proc next(it: var T): Option[Item]` を持つ型なら、どれも `Iter` として使える。
+    ##
+    ## ```nim
+    ## let a = @[3, 1, 4, 1, 5]
+    ## doAssert a.iter.filter(x => x > 2).map(x => x * x).sum == 50
+    ## for (i, x) in a.iter.enumerate:
+    ##   doAssert a[i] == x
+    ## ```
 
 template IterItem*(X: typedesc): typedesc =
   ## イテレータの要素の型。
@@ -418,20 +432,20 @@ iterator iterEach*[T](s: ViewIter[T]): lent T {.inline.} =
   for i in 0 ..< s.n: yield s.p[i]
 
 proc len*[T](s: ViewIter[T]): int {.inline.} =
-  ## 要素の個数。
+  ## 区間の要素の個数を返す。`O(1)`。
   s.n
 
 proc `[]`*[T](s: ViewIter[T]; i: int): lent T {.inline.} =
-  ## 先頭から `i` 番目の要素。範囲外なら `IndexDefect`。
+  ## 区間の先頭から `i` 番目（0 始まり）の要素を返す。範囲外なら `IndexDefect`。`O(1)`。
   if i < 0 or i >= s.n: raise newException(IndexDefect, "index " & $i & " not in 0 ..< " & $s.n)
   s.p[i]
 
 proc `[]`*[T](s: ViewIter[T]; i: BackwardsIndex): lent T {.inline.} =
-  ## 後ろから `i` 番目の要素。`w[^1]` が最後。
+  ## 区間の後ろから `i` 番目の要素を返す。`w[^1]` が最後の要素。範囲外なら `IndexDefect`。`O(1)`。
   s[s.n - int(i)]
 
 proc `==`*[T](a, b: ViewIter[T]): bool =
-  ## 要素の列として等しいか。
+  ## 2 つの区間の長さと要素がすべて等しいかを返す。
   mixin `==`
   if a.n != b.n: return false
   for i in 0 ..< a.n:
@@ -439,7 +453,7 @@ proc `==`*[T](a, b: ViewIter[T]): bool =
   true
 
 proc `==`*[T](a: ViewIter[T]; b: openArray[T]): bool =
-  ## 要素の列として等しいか。
+  ## 区間と列 `b` の長さと要素がすべて等しいかを返す。
   mixin `==`
   if a.n != b.len: return false
   for i in 0 ..< a.n:
@@ -1111,21 +1125,23 @@ template iter*(it: Iter): untyped =
   it
 
 template iter*[T](a: seq[T]): untyped =
-  ## 遅延イテレータを作る。変数なら参照し、一時的な値なら所有する。
+  ## `a` の要素を先頭から順に返すイテレータを作る。`O(1)`。
+  ##
+  ## `a` が変数なら参照するので、`a` より長く使わず、使っている間は `a` の長さを変えない。一時的な値なら所有する。
   iterFrom(a, competitionViewOf)
 
 template iter*(a: string): untyped =
-  ## 文字（バイト）を順に返す。
+  ## 文字（1 バイトずつ）を先頭から順に返すイテレータを作る。`O(1)`。
   iterFrom(a, competitionViewOf)
 
 template iter*[N, T](a: array[N, T]): untyped =
-  ## 24 バイト以下なら値で持ち、それより大きければ `seq` と同じ。
+  ## `a` の要素を先頭から順に返すイテレータを作る。`O(1)`。24 バイト以下の配列は値で持ち、それより大きければ `seq` と同じ。
   when competitionIsSmall(array[N, T]): competitionArrayOf(a)
   elif competitionIsStatic(a) or compiles(addr a): competitionViewOf(a)
   else: intoIter(a)
 
 template iter*[T](a: openArray[T]): untyped =
-  ## 列を参照する。
+  ## `a` の要素を先頭から順に返すイテレータを作る。`a` を参照する。`O(1)`。
   competitionViewOf(a)
 
 template competitionBound(T: typedesc): typedesc =
@@ -1133,7 +1149,7 @@ template competitionBound(T: typedesc): typedesc =
   else: T
 
 proc iter*[A, B: Ordinal](a: HSlice[A, B]): auto {.inline.} =
-  ## 範囲の値を順に返す。始端が終端より大きければ空。
+  ## 範囲の値を小さい順に返すイテレータを作る。`(0 ..< n).iter` のように書く。始端が終端より大きければ空。`O(1)`。
   ##
   ## `Natural` などは元の型として扱う。両端の型は、`int` と `int64` の組み合わせだけ違ってよい（`int` になる）。
   type
@@ -1146,19 +1162,19 @@ proc iter*[A, B: Ordinal](a: HSlice[A, B]): auto {.inline.} =
   else: {.error: "範囲の両端の型をそろえる".}
 
 template iter*[K, V](t: Table[K, V]): untyped =
-  ## `(キー, 値)` を順不同で返す。
+  ## 組 `(キー, 値)` を返すイテレータを作る。順序は決まっていない。
   iterFrom(t, competitionTableOf)
 
 template iter*[K](t: HashSet[K]): untyped =
-  ## 要素を順不同で返す。
+  ## 要素を返すイテレータを作る。順序は決まっていない。
   iterFrom(t, competitionSetOf)
 
 template iter*[T](a: Deque[T]): untyped =
-  ## 先頭から順に返す。
+  ## 要素を先頭から順に返すイテレータを作る。
   iterFrom(a, competitionDequeOf)
 
 template iter*[T](a: Option[T]): untyped =
-  ## 0 個か 1 個の要素を返す。24 バイト以下なら値で持つ。
+  ## 値があればその 1 個、なければ 0 個の要素を返すイテレータを作る。24 バイト以下なら値で持つ。
   when not competitionIsSmall(Option[T]) and compiles(addr a): competitionOptionOf(a)
   else: competitionOnceOf(a)
 
@@ -1174,19 +1190,19 @@ proc intoIter*[X](x: sink X): auto {.inline.} =
     competitionHeld(owner, iter(owner[]))
 
 proc countFrom*[T: SomeInteger](a: T): CountIter[T] {.inline.} =
-  ## `a, a + 1, …` と続く無限の列。
+  ## `a, a + 1, a + 2, …` と終わらずに続く列を返す。`take`・`takeWhile`・`zip` などと組み合わせる。
   CountIter[T](i: a)
 
 proc once*[T](x: sink T): OnceIter[T] {.inline.} =
-  ## `x` だけの列。
+  ## `x` の 1 個だけの列を返す。
   OnceIter[T](v: x, has: true)
 
 proc empty*[T](t: typedesc[T]): OnceIter[T] {.inline.} =
-  ## 空の列。
+  ## 要素の型が `T` の、空の列を返す。`empty(int)` のように書く。
   OnceIter[T]()
 
 proc repeat*[T](x: sink T): RepeatIter[T] {.inline.} =
-  ## `x` が無限に続く列。
+  ## `x` が終わらずに続く列を返す。
   RepeatIter[T](v: x)
 
 proc competitionCallIter[F](f: sink F): CallIter[F, F.U] {.inline.} =
@@ -1194,7 +1210,7 @@ proc competitionCallIter[F](f: sink F): CallIter[F, F.U] {.inline.} =
   CallIter[F, F.U](f: f)
 
 template repeatWith*(f: untyped): untyped =
-  ## `f()` の結果が無限に続く列。
+  ## `f()` を毎回呼んだ結果が、終わらずに続く列を返す。`repeatWith(() => sc.nextInt)` のように書く。
   competitionCallIter(lam(f))
 
 proc competitionFromFn[F](f: sink F): auto {.inline.} =
@@ -1202,7 +1218,7 @@ proc competitionFromFn[F](f: sink F): auto {.inline.} =
   FromFnIter[F, typeof(competitionArgOf(F.U).get)](f: f)
 
 template fromFn*(f: untyped): untyped =
-  ## `f()` が `none` を返すまで、その中身を返す列。
+  ## `f()` をくり返し呼び、`some(x)` の間は `x` を並べる列を返す。`none` が返ったら終わる。
   competitionFromFn(lam(f))
 
 proc competitionSuccessors[T, F](first: sink Option[T]; f: sink F): SuccessorsIter[F, T] {.inline.} =
@@ -1210,7 +1226,12 @@ proc competitionSuccessors[T, F](first: sink Option[T]; f: sink F): SuccessorsIt
   SuccessorsIter[F, T](has: first.isSome, v: if first.isSome: first.get else: default(T), f: f)
 
 template successors*[T](first: Option[T]; f: untyped): untyped =
-  ## `first` の中身から始め、`f` が `none` を返すまで、直前の値に `f` を適用する列。
+  ## `first` が `some(x0)` のとき、`x0, x1, …` と続く列を返す。`f(x)` が `some` なら次の値になり、`none` なら終わる。
+  ##
+  ## ```nim
+  ## let powers = successors(some(1), x => (if x < 8: some(x * 2) else: none(int)))
+  ## doAssert powers.collect == @[1, 2, 4, 8]
+  ## ```
   competitionSuccessors(first, lam(f, T))
 
 proc competitionWindows[E](a: ViewIter[E]; k: int): WindowsIter[E, ViewIter[E]] {.inline.} =
@@ -1231,23 +1252,31 @@ template competitionSlices(a, k, make: untyped): untyped =
       competitionHeld(owner, make(competitionViewOf(owner[]), k))
 
 template windows*[E](a: openArray[E]; k: int): untyped =
-  ## 長さ `k` の連続する区間を、1 つずつずらして返す。`k <= 0` は `Defect`。
+  ## 長さ `k` の連続する区間 `a[i ..< i + k]` を、`i = 0, 1, …` の順に返す。`k` が `a` の長さを超えるなら空。`k <= 0` は `Defect`。
   ##
-  ## 一時的な値から作ったとき、区間はイテレータがある間だけ使える。
+  ## 区間 `w` は読み取り専用のビューで、`w[i]`・`w.len`・`w.sum` などを使える。`a` が一時的な値のときは、イテレータがある間だけ使える。
+  ##
+  ## ```nim
+  ## doAssert @[3, 1, 4].windows(2).map(w => w[1] - w[0]).collect == @[-2, 3]
+  ## ```
   competitionSlices(a, k, competitionWindows)
 
 template windows*[E](a: ViewIter[E]; k: int): untyped =
-  ## ビューの中をさらに区切る。
+  ## 区間の中の、長さ `k` の連続する区間を順に返す。`k <= 0` は `Defect`。
   competitionWindows(a, k)
 
 template chunks*[E](a: openArray[E]; k: int): untyped =
-  ## 先頭から長さ `k` ごとに区切る。最後の区間は短いことがある。`k <= 0` は `Defect`。
+  ## `a` を先頭から長さ `k` ごとに区切った区間を順に返す。最後の区間は短いことがある。`k <= 0` は `Defect`。
   ##
-  ## 一時的な値から作ったとき、区間はイテレータがある間だけ使える。
+  ## 区間は読み取り専用のビュー。`a` が一時的な値のときは、イテレータがある間だけ使える。
+  ##
+  ## ```nim
+  ## doAssert @[3, 1, 4].chunks(2).map(w => w.sum).collect == @[4, 4]
+  ## ```
   competitionSlices(a, k, competitionChunks)
 
 template chunks*[E](a: ViewIter[E]; k: int): untyped =
-  ## ビューの中をさらに区切る。
+  ## 区間を、さらに先頭から長さ `k` ごとに区切って返す。`k <= 0` は `Defect`。
   competitionChunks(a, k)
 
 template competitionMake(it: Iter; f: untyped; make: untyped): untyped =
@@ -1268,7 +1297,7 @@ proc competitionMap[I, F](it: sink I; f: sink F): MapIter[I, F, F.U] {.inline.} 
   MapIter[I, F, F.U](it: it, f: f)
 
 template map*(it: Iter; f: untyped): untyped =
-  ## 各要素に `f` を適用する。
+  ## 各要素を `f` で変えた列 `f(x0), f(x1), …` を返す。
   competitionMake(it, f, competitionMap)
 
 proc competitionFilter[I, F](it: sink I; f: sink F): auto {.inline.} =
@@ -1276,7 +1305,7 @@ proc competitionFilter[I, F](it: sink I; f: sink F): auto {.inline.} =
   FilterIter[I, F, IterItem(I)](it: it, f: f)
 
 template filter*(it: Iter; f: untyped): untyped =
-  ## `f` が真の要素だけを残す。
+  ## `f(x)` が真の要素だけを、元の順に並べた列を返す。
   competitionMake(it, f, competitionFilter)
 
 proc competitionFilterMap[I, F](it: sink I; f: sink F): auto {.inline.} =
@@ -1284,7 +1313,7 @@ proc competitionFilterMap[I, F](it: sink I; f: sink F): auto {.inline.} =
   FilterMapIter[I, F, typeof(competitionArgOf(F.U).get)](it: it, f: f)
 
 template filterMap*(it: Iter; f: untyped): untyped =
-  ## `f` の結果のうち `some` の中身だけを返す。
+  ## `f(x)` が `some(y)` のときの `y` だけを、元の順に並べた列を返す。
   competitionMake(it, f, competitionFilterMap)
 
 proc competitionMapWhile[I, F](it: sink I; f: sink F): auto {.inline.} =
@@ -1292,7 +1321,7 @@ proc competitionMapWhile[I, F](it: sink I; f: sink F): auto {.inline.} =
   MapWhileIter[I, F, typeof(competitionArgOf(F.U).get)](it: it, f: f)
 
 template mapWhile*(it: Iter; f: untyped): untyped =
-  ## `f` が `none` を返すまで、その中身を返す。
+  ## `f(x)` が `some(y)` の間の `y` を並べた列を返す。初めて `none` になったら終わる。
   competitionMake(it, f, competitionMapWhile)
 
 proc competitionTakeWhile[I, F](it: sink I; f: sink F): auto {.inline.} =
@@ -1300,7 +1329,7 @@ proc competitionTakeWhile[I, F](it: sink I; f: sink F): auto {.inline.} =
   TakeWhileIter[I, F, IterItem(I)](it: it, f: f)
 
 template takeWhile*(it: Iter; f: untyped): untyped =
-  ## `f` が初めて偽になる直前までを返す。
+  ## 先頭から、`f(x)` が初めて偽になる直前までの列を返す。
   competitionMake(it, f, competitionTakeWhile)
 
 proc competitionSkipWhile[I, F](it: sink I; f: sink F): auto {.inline.} =
@@ -1308,7 +1337,7 @@ proc competitionSkipWhile[I, F](it: sink I; f: sink F): auto {.inline.} =
   SkipWhileIter[I, F, IterItem(I)](it: it, f: f)
 
 template skipWhile*(it: Iter; f: untyped): untyped =
-  ## `f` が初めて偽になる要素から後を返す。
+  ## `f(x)` が初めて偽になる要素から最後までの列を返す。その後の要素は、`f` が真でも残る。
   competitionMake(it, f, competitionSkipWhile)
 
 proc competitionInspect[I, F](it: sink I; f: sink F): auto {.inline.} =
@@ -1316,7 +1345,7 @@ proc competitionInspect[I, F](it: sink I; f: sink F): auto {.inline.} =
   InspectIter[I, F, IterItem(I)](it: it, f: f)
 
 template inspect*(it: Iter; f: untyped): untyped =
-  ## 要素を取り出すたびに `f` を呼び、要素はそのまま返す。
+  ## 元と同じ列を返す。要素を取り出すたびに `f(x)` を呼ぶ。途中の値を調べるのに使う。
   block:
     let i = it
     competitionInspect(i, lamVoid(f, IterItem(typeof(i))))
@@ -1326,7 +1355,12 @@ proc competitionScan[I, S, F](it: sink I; st: sink S; f: sink F): auto {.inline.
   ScanIter[I, S, F, typeof(competitionArgOf(F.U).get)](it: it, st: st, f: f)
 
 template scan*(it: Iter; init: typed; f: untyped): untyped =
-  ## 状態を持つ `mapWhile`。`(st, x) => (st += x; some(st))` のように、`st` を書き換えられる。
+  ## 状態 `st` を `init` で始め、要素ごとに `f(st, x)` を呼び、`some(y)` の間の `y` を並べた列を返す。`none` になったら終わる。`f` は `st` を書き換えられる。
+  ##
+  ## ```nim
+  ## let sums = @[1, 2, 3].iter.scan(0, (st, x) => (st += x; some(st)))
+  ## doAssert sums.collect == @[1, 3, 6]
+  ## ```
   block:
     let i = it
     let st = competitionInit(init)
@@ -1343,15 +1377,19 @@ proc competitionFlat[I, F](it: sink I; f: sink F): auto {.inline.} =
   FlatIter[I, F, J, competitionFlatBox(I), IterItem(J)](it: it, f: f)
 
 template flatMap*(it: Iter; f: untyped): untyped =
-  ## `f` が返す列をつなげる。`f` は `iter` を呼べる値を返す。
+  ## 列 `f(x0), f(x1), …` をすべてつなげた列を返す。`f` は、`seq` や範囲など `iter` を呼べる値を返す。
+  ##
+  ## ```nim
+  ## doAssert (1 .. 3).iter.flatMap(x => (0 ..< x)).collect == @[0, 0, 1, 0, 1, 2]
+  ## ```
   competitionMake(it, f, competitionFlat)
 
 template flatten*(it: Iter): untyped =
-  ## 要素の列をつなげる。要素は `iter` を呼べる値。
+  ## 要素である列をすべてつなげた列を返す。`@[@[1], @[2, 3]].iter.flatten` は `1, 2, 3`。
   competitionFlat(it, FlattenFn())
 
 proc enumerate*[I: Iter](it: sink I): auto {.inline.} =
-  ## `(0 からの番号, 要素)` を返す。
+  ## 各要素に 0 始まりの番号を付けた組 `(0, x0), (1, x1), …` の列を返す。`for (i, x) in it.enumerate` と使える。
   EnumerateIter[I, (int, IterItem(I))](it: it)
 
 proc competitionZip[A, B](a: sink A; b: sink B): auto {.inline.} =
@@ -1359,7 +1397,7 @@ proc competitionZip[A, B](a: sink A; b: sink B): auto {.inline.} =
   ZipIter[A, B, (IterItem(A), IterItem(B))](a: a, b: b)
 
 template zip*(a: Iter; b: untyped): untyped =
-  ## 2 つの列の要素を組にする。短い方で終わる。`b` は `iter` を呼べる値。
+  ## 同じ位置の要素を組にした列 `(a0, b0), (a1, b1), …` を返す。短いほうで終わる。`b` は `iter` を呼べる値。
   mixin iter
   competitionZip(a, iter(b))
 
@@ -1369,17 +1407,17 @@ proc competitionChain[A, B](a: sink A; b: sink B): auto {.inline.} =
   ChainIter[A, B, IterItem(A)](a: a, b: b)
 
 template chain*(a: Iter; b: untyped): untyped =
-  ## `a` の後に `b` を続ける。`b` は `iter` を呼べる値。
+  ## `a` の要素をすべて並べた後に、`b` の要素を並べた列を返す。`b` は `iter` を呼べる値で、要素の型は `a` と同じ。
   mixin iter
   competitionChain(a, iter(b))
 
 proc rev*[I: Iter](it: sink I): auto {.inline.} =
-  ## 逆順にする。後ろから取り出せない列ではコンパイルエラーになる。
+  ## 逆順の列を返す。範囲や `seq` と、それに `map`・`filter` などをつなげたもので使える。後ろから取り出せない列ではコンパイルエラーになる。
   when iterReversible(I): RevIter[I, IterItem(I)](it: it)
   else: {.error: "rev は、後ろから取り出せるイテレータにだけ使える".}
 
 proc take*[I: Iter](it: sink I; n: int): auto {.inline.} =
-  ## 先頭の `n` 個までを返す。`n < 0` は `Defect`。
+  ## 先頭の `n` 個までの列を返す。足りなければ、あるだけ返す。`n < 0` は `Defect`。
   doAssert n >= 0, "take の個数は 0 以上"
   when I is RangeIter:
     if n > 0 and it.i <= it.e and cast[uint64](it.e) - cast[uint64](it.i) >= uint64(n):
@@ -1389,7 +1427,7 @@ proc take*[I: Iter](it: sink I; n: int): auto {.inline.} =
   TakeIter[I, IterItem(I)](it: it, n: n)
 
 proc skip*[I: Iter](it: sink I; n: int): auto {.inline.} =
-  ## 先頭の `n` 個を飛ばす。範囲と列では `O(1)`。`n < 0` は `Defect`。
+  ## 先頭の `n` 個を除いた列を返す。足りなければ空。`n < 0` は `Defect`。範囲や `seq` では `O(1)` で飛ばす。
   doAssert n >= 0, "skip の個数は 0 以上"
   when I is RangeIter:
     var rest = it
@@ -1398,17 +1436,17 @@ proc skip*[I: Iter](it: sink I; n: int): auto {.inline.} =
   else: SkipIter[I, IterItem(I)](it: it, n: n)
 
 proc stepBy*[I: Iter](it: sink I; k: int): auto {.inline.} =
-  ## 先頭から `k` 個ごとに返す。`k <= 0` は `Defect`。
+  ## `k` 個ごとの要素 `x[0], x[k], x[2k], …` の列を返す。`k <= 0` は `Defect`。
   doAssert k > 0, "stepBy の幅は 1 以上"
   StepIter[I, IterItem(I)](it: it, k: k)
 
 proc peekable*[I: Iter](it: sink I): auto {.inline.} =
-  ## `peek` と `nextIf` を使えるようにする。
+  ## 元と同じ列を返す。`peek`（進めずに次を見る）と `nextIf`（条件を満たすときだけ進む）を使えるようになる。`var` で受ける。
   when iterLends(I): PeekIter[I, CompetitionByVal[IterItem(I)], IterItem(I)](it: it)
   else: PeekIter[I, CompetitionByOwn[IterItem(I)], IterItem(I)](it: it)
 
 proc cycle*[I: Iter](it: sink I): auto {.inline.} =
-  ## 列を無限に繰り返す。空なら空。
+  ## 列を終わらずにくり返す列を返す。元の列が空なら空。
   CycleIter[I, IterItem(I)](orig: it, it: it)
 
 template competitionGive*(X: typedesc; x: untyped): untyped =
@@ -1428,19 +1466,19 @@ template competitionDrain*(it, x, body: untyped): untyped =
       while c.iterPull(x): body
 
 proc next*[X: BuiltinIter](it: var X): Option[IterItem(X)] {.inline.} =
-  ## 次の要素を取り出し、`it` を 1 つ進める。
+  ## 次の要素を `some` で返し、変数 `it` を 1 つ進める。残っていなければ `none`。`it` は `var` の変数。
   mixin iterPull
   competitionSlot(o, X)
   if it.iterPull(o): result = some(competitionGive(X, o))
 
 proc first*[X: Iter](it: X): Option[IterItem(X)] {.inline.} =
-  ## 最初の要素。`it` は進まない。
+  ## 最初の要素を `some` で返す。空なら `none`。`it` は進まない。
   mixin next
   var c = it
   next(c)
 
 proc peek*[I, V, T](it: var PeekIter[I, V, T]): Option[T] {.inline.} =
-  ## 進めずに次の要素を見る。
+  ## 次の要素を、`it` を進めずに `some` で返す。残っていなければ `none`。
   it.competitionPeek
   if it.has: result = some(it.v.v)
 
@@ -1450,31 +1488,31 @@ proc competitionNextIf[I, V, T, F](it: var PeekIter[I, V, T]; f: F): Option[T] {
   if it.has and f.call(it.v.v): result = next(it)
 
 template nextIf*[I, V, T](it: var PeekIter[I, V, T]; f: untyped): untyped =
-  ## 次の要素が `f` を満たすときだけ取り出す。
+  ## 次の要素 `x` があり `f(x)` が真なら、`some(x)` を返して `it` を 1 つ進める。そうでなければ `none` を返し、進めない。
   competitionNextIf(it, lam(f, T))
 
 proc collect*[X: Iter](it: X): seq[IterItem(X)] {.inline.} =
-  ## `seq` に集める。
+  ## 要素を順に並べた `seq` を返す。
   when iterSized(X): result = newSeqOfCap[IterItem(X)](iterLen(it))
   competitionDrain(it, x): result.add competitionGive(X, x)
 
 proc collect*[X: Iter](it: X; C: typedesc[seq]): seq[IterItem(X)] {.inline.} =
-  ## `seq` に集める。
+  ## 要素を順に並べた `seq` を返す。`it.collect` と同じ。
   collect(it)
 
 proc collect*[X: Iter](it: X; C: typedesc[string]): string {.inline.} =
-  ## 文字か文字列をつなげる。
+  ## 文字か文字列の要素を、順につなげた文字列を返す。
   when iterSized(X) and IterItem(X) is char: result = newStringOfCap(iterLen(it))
   competitionDrain(it, x): result.add x
 
 proc collect*[X: Iter](it: X; C: typedesc[HashSet]): HashSet[IterItem(X)] {.inline.} =
-  ## `HashSet` に集める。
+  ## 要素の集合を `HashSet` で返す。`import std/sets` が要る。
   mixin hash
   result = initHashSet[IterItem(X)](when iterSized(X): iterLen(it) else: 64)
   competitionDrain(it, x): result.incl competitionGive(X, x)
 
 proc collect*[X: Iter](it: X; C: typedesc[Table]): auto {.inline.} =
-  ## `(キー, 値)` を `Table` に集める。同じキーは後の値が残る。
+  ## 組 `(キー, 値)` を集めた `Table` を返す。同じキーでは後の値が残る。`import std/tables` が要る。
   mixin hash
   type T = IterItem(X)
   var t = initTable[typeof(competitionArgOf(T)[0]), typeof(competitionArgOf(T)[1])](
@@ -1483,24 +1521,24 @@ proc collect*[X: Iter](it: X; C: typedesc[Table]): auto {.inline.} =
   t
 
 proc collect*[X: Iter](it: X; C: typedesc[Deque]): Deque[IterItem(X)] {.inline.} =
-  ## `Deque` に集める。
+  ## 要素を順に並べた `Deque` を返す。`import std/deques` が要る。
   result = initDeque[IterItem(X)](when iterSized(X): iterLen(it) else: 4)
   competitionDrain(it, x): result.addLast competitionGive(X, x)
 
 proc sum*[X: Iter](it: X): IterItem(X) {.inline.} =
-  ## 総和。空なら `zero(T)`。
+  ## 要素の総和を返す。空なら `zero(T)`（数では 0）。
   mixin zero, iterEach, `+`
   result = zero(IterItem(X))
   for x in it.iterEach: result = result + x
 
 proc product*[X: Iter](it: X): IterItem(X) {.inline.} =
-  ## 総積。空なら `one(T)`。
+  ## 要素の総積を返す。空なら `one(T)`（数では 1）。
   mixin one, iterEach, `*`
   result = one(IterItem(X))
   for x in it.iterEach: result = result * x
 
 proc count*[X: Iter](it: X): int {.inline.} =
-  ## 要素の個数。最後まで回して数える。
+  ## 要素の個数を返す。最後まで回して数える。
   mixin iterEach
   for x in it.iterEach: inc result
 
@@ -1530,12 +1568,12 @@ template competitionPick(it, x, y, better: untyped): untyped =
     if has: some(competitionKept(X, y)) else: none(IterItem(X))
 
 proc min*[X: Iter](it: X): Option[IterItem(X)] {.inline.} =
-  ## 最小の要素。同値なら最初のもの。
+  ## 最小の要素を `some` で返す。同じ値なら最初のもの。空なら `none`。
   mixin `<`
   competitionPick(it, x, y, x < y)
 
 proc max*[X: Iter](it: X): Option[IterItem(X)] {.inline.} =
-  ## 最大の要素。同値なら最後のもの。
+  ## 最大の要素を `some` で返す。同じ値なら最後のもの。空なら `none`。
   mixin `<`
   competitionPick(it, x, y, not (x < y))
 
@@ -1544,7 +1582,7 @@ proc competitionMinBy[X, F](it: X; f: F): Option[IterItem(X)] {.inline.} =
   competitionPick(it, x, y, f.call(y, x) > 0)
 
 template minBy*(it: Iter; f: untyped): untyped =
-  ## 比較関数 `(a, b) => cmp(…)` で最小の要素。同値なら最初のもの。
+  ## 比較関数 `f` で最小の要素を `some` で返す。`it.minBy((a, b) => cmp(a[1], b[1]))` のように書く。同じなら最初のもの。空なら `none`。
   block:
     let i = it
     competitionMinBy(i, lam(f, IterItem(typeof(i)), IterItem(typeof(i))))
@@ -1554,7 +1592,7 @@ proc competitionMaxBy[X, F](it: X; f: F): Option[IterItem(X)] {.inline.} =
   competitionPick(it, x, y, f.call(y, x) <= 0)
 
 template maxBy*(it: Iter; f: untyped): untyped =
-  ## 比較関数 `(a, b) => cmp(…)` で最大の要素。同値なら最後のもの。
+  ## 比較関数 `f` で最大の要素を `some` で返す。`it.maxBy((a, b) => cmp(a[1], b[1]))` のように書く。同じなら最後のもの。空なら `none`。
   block:
     let i = it
     competitionMaxBy(i, lam(f, IterItem(typeof(i)), IterItem(typeof(i))))
@@ -1579,7 +1617,7 @@ proc competitionMinByKey[X, F](it: X; f: F): Option[IterItem(X)] {.inline.} =
   competitionPickKey(it, f, k, best, k < best)
 
 template minByKey*(it: Iter; f: untyped): untyped =
-  ## `f(x)` が最小の要素。同値なら最初のもの。`f` は要素ごとに 1 回呼ぶ。
+  ## `f(x)` が最小になる要素 `x` を `some` で返す。同じなら最初のもの。空なら `none`。`f` は要素ごとに 1 回呼ぶ。
   competitionMake(it, f, competitionMinByKey)
 
 proc competitionMaxByKey[X, F](it: X; f: F): Option[IterItem(X)] {.inline.} =
@@ -1588,7 +1626,7 @@ proc competitionMaxByKey[X, F](it: X; f: F): Option[IterItem(X)] {.inline.} =
   competitionPickKey(it, f, k, best, not (k < best))
 
 template maxByKey*(it: Iter; f: untyped): untyped =
-  ## `f(x)` が最大の要素。同値なら最後のもの。`f` は要素ごとに 1 回呼ぶ。
+  ## `f(x)` が最大になる要素 `x` を `some` で返す。同じなら最後のもの。空なら `none`。`f` は要素ごとに 1 回呼ぶ。
   competitionMake(it, f, competitionMaxByKey)
 
 proc competitionFold[X, A, F](it: X; init: sink A; f: F): A {.inline.} =
@@ -1602,7 +1640,11 @@ proc competitionFold[X, A, F](it: X; init: sink A; f: F): A {.inline.} =
       result = move(next)
 
 template fold*(it: Iter; init: typed; f: untyped): untyped =
-  ## `init` から始めて `acc = f(acc, x)` を繰り返す。
+  ## `acc = init` から始め、各要素について順に `acc = f(acc, x)` とした、最後の `acc` を返す。空なら `init`。
+  ##
+  ## ```nim
+  ## doAssert @[1, 2, 3].iter.fold(0, (acc, x) => acc * 10 + x) == 123
+  ## ```
   block:
     let i = it
     let a = competitionInit(init)
@@ -1619,7 +1661,7 @@ proc competitionTryFold[X, A, F](it: X; init: sink A; f: F): Option[A] {.inline.
   some(move(acc))
 
 template tryFold*(it: Iter; init: typed; f: untyped): untyped =
-  ## `Option` を返す `f` で畳み込み、`none` が返れば打ち切って `none` を返す。
+  ## `fold` と同じだが、`f(acc, x)` は `Option` を返す。`none` が返ったら打ち切って `none` を返し、最後まで進めば `some(acc)` を返す。空なら `some(init)`。
   block:
     let i = it
     let a = competitionInit(init)
@@ -1635,7 +1677,7 @@ proc competitionReduce[X, F](it: X; f: F): Option[IterItem(X)] {.inline.} =
   some(competitionFold(c, acc, f))
 
 template reduce*(it: Iter; f: untyped): untyped =
-  ## 最初の要素から始める `fold`。空なら `none`。
+  ## 最初の要素を `acc` として、残りの各要素について順に `acc = f(acc, x)` とした、最後の `acc` を `some` で返す。空なら `none`。
   block:
     let i = it
     competitionReduce(i, lam(f, sink IterItem(typeof(i)), IterItem(typeof(i))))
@@ -1646,7 +1688,7 @@ proc competitionForEach[X, F](it: X; f: F) {.inline.} =
   for x in it.iterEach: f.call(x)
 
 template forEach*(it: Iter; f: untyped): untyped =
-  ## 各要素に `f` を実行する。
+  ## 各要素について、順に `f(x)` を実行する。戻り値はない。
   block:
     let i = it
     competitionForEach(i, lamVoid(f, IterItem(typeof(i))))
@@ -1659,7 +1701,7 @@ proc competitionAll[X, F](it: X; f: F): bool {.inline.} =
   true
 
 template all*(it: Iter; f: untyped): untyped =
-  ## すべての要素が `f` を満たすか。偽の要素が見つかれば止まる。
+  ## すべての要素で `f(x)` が真かを返す。空なら `true`。偽の要素が見つかれば、残りは調べない。
   competitionMake(it, f, competitionAll)
 
 proc competitionAny[X, F](it: X; f: F): bool {.inline.} =
@@ -1670,7 +1712,7 @@ proc competitionAny[X, F](it: X; f: F): bool {.inline.} =
   false
 
 template any*(it: Iter; f: untyped): untyped =
-  ## `f` を満たす要素があるか。見つかれば止まる。
+  ## `f(x)` が真になる要素があるかを返す。空なら `false`。見つかれば、残りは調べない。
   competitionMake(it, f, competitionAny)
 
 proc competitionFind[X, F](it: X; f: F): Option[IterItem(X)] {.inline.} =
@@ -1679,7 +1721,7 @@ proc competitionFind[X, F](it: X; f: F): Option[IterItem(X)] {.inline.} =
     if f.call(x): return some(competitionGive(X, x))
 
 template find*(it: Iter; f: untyped): untyped =
-  ## `f` を満たす最初の要素。
+  ## `f(x)` が真になる最初の要素を `some` で返す。なければ `none`。見つかれば、残りは調べない。
   competitionMake(it, f, competitionFind)
 
 proc competitionFindMap[X, F](it: X; f: F): F.U {.inline.} =
@@ -1690,7 +1732,7 @@ proc competitionFindMap[X, F](it: X; f: F): F.U {.inline.} =
     if r.isSome: return r
 
 template findMap*(it: Iter; f: untyped): untyped =
-  ## `f` の結果のうち最初の `some`。
+  ## `f(x)` が初めて `some` になったとき、その結果を返す。なければ `none`。見つかれば、残りは調べない。
   competitionMake(it, f, competitionFindMap)
 
 proc competitionPosition[X, F](it: X; f: F): Option[int] {.inline.} =
@@ -1702,15 +1744,15 @@ proc competitionPosition[X, F](it: X; f: F): Option[int] {.inline.} =
     inc i
 
 template position*(it: Iter; f: untyped): untyped =
-  ## `f` を満たす最初の要素の番号。
+  ## `f(x)` が真になる最初の要素の番号（0 始まり）を `some` で返す。なければ `none`。見つかれば、残りは調べない。
   competitionMake(it, f, competitionPosition)
 
 proc last*[X: Iter](it: X): Option[IterItem(X)] {.inline.} =
-  ## 最後の要素。
+  ## 最後の要素を `some` で返す。空なら `none`。
   competitionPick(it, x, y, true)
 
 proc nth*[X: Iter](it: X; n: int): Option[IterItem(X)] {.inline.} =
-  ## 0 から数えて `n` 番目の要素。`it` は進まない。範囲と列では `O(1)`。`n < 0` は `Defect`。
+  ## 0 から数えて `n` 番目の要素を `some` で返す。なければ `none`。`n < 0` は `Defect`。`it` は進まない。範囲や `seq` では `O(1)`。
   doAssert n >= 0, "nth の番号は 0 以上"
   mixin next
   var c = it
@@ -1723,11 +1765,11 @@ proc competitionPartition[X, F](it: X; f: F): (seq[IterItem(X)], seq[IterItem(X)
     else: result[1].add competitionGive(X, x)
 
 template partition*(it: Iter; f: untyped): untyped =
-  ## `f` が真の要素と偽の要素に分ける。
+  ## `f(x)` が真の要素の `seq` と、偽の要素の `seq` の組を返す。どちらも元の順に並ぶ。
   competitionMake(it, f, competitionPartition)
 
 proc unzip*[X: Iter](it: X): auto {.inline.} =
-  ## 組の列を、2 つの `seq` に分ける。
+  ## 組 `(y, z)` の列から、`y` を並べた `seq` と `z` を並べた `seq` の組を返す。
   type T = IterItem(X)
   var a: seq[typeof(competitionArgOf(T)[0])]
   var b: seq[typeof(competitionArgOf(T)[1])]

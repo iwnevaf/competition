@@ -22,7 +22,7 @@ pub trait BinarySearchRangeExt {
 
 ## Nim での対応
 
-範囲を `HSlice`、条件を `untyped` で受けるテンプレートにし、[ラムダの仕組み](../lazy-iterator/internals.md#ラムダ)で条件を展開する。両端を含む範囲 `lo .. hi` を直接狭めるので、`high(T)` を含む範囲でも次の値を計算しない。
+範囲を `HSlice`、条件を `untyped` で受けるテンプレートにし、[ラムダの仕組み](../lazy-iterator/README.md#ラムダ)で条件を展開する。両端を含む範囲 `lo .. hi` を直接狭めるので、`high(T)` を含む範囲でも次の値を計算しない。
 
 ## 正しさと計算量
 

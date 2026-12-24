@@ -3,22 +3,40 @@ import std/typetraits
 import competition/lambda
 
 type Scanner* = ref object
-  ## 空白（スペース・`\t`・`\n`・`\x0C`・`\r`）で区切られたトークンを先頭から順に読む。
+  ## 入力を空白と改行で区切り、先頭から 1 つずつ、指定した型で読む。
+  ##
+  ## 連続した空白や空行は 1 つの区切りとみなすので、行を意識しなくてよい。値は、手続きを呼んだ順に読まれる。
+  ##
+  ## - 作る: `initScanner(stdin.readAll)`・`interactiveScanner()`（インタラクティブ問題）
+  ## - 整数: `nextInt`。`n` 個なら `ints(n)`。1 始まりの番号は `nextInt1`（1 を引いて返す）
+  ## - 文字列: `nextString`・`chars`・`nextChar`。浮動小数: `nextFloat`
+  ## - ほかの型: `sc.read(T)`。くり返し: `sc.readSeq(n, f)`
+  ##
+  ## トークンが足りないときと、型に合わないときは `Defect`。
+  ##
+  ## ```nim
+  ## let sc = initScanner("3 2\n1 -2 3\nabc\n")
+  ## let (n, k) = (sc.nextInt, sc.nextInt1)
+  ## doAssert (n, k) == (3, 1)
+  ## doAssert sc.ints(n) == @[1, -2, 3]
+  ## doAssert sc.nextString == "abc"
+  ## ```
   buf: string
   pos: int
   file: File
 
 proc initScanner*(input: sink string): Scanner =
-  ## 入力全体を受け取る。提出コードでは `initScanner(stdin.readAll)` と書く。
+  ## 入力の全体 `input` を先頭から読む `Scanner` を返す。提出コードでは `initScanner(stdin.readAll)` と書く。
   Scanner(buf: input)
 
 proc initScanner*(file: File): Scanner =
-  ## `file` から、トークンが必要になったときだけ 1 行ずつ読み足す。
+  ## `file` から、トークンが必要になったときだけ 1 行ずつ読む `Scanner` を返す。
   Scanner(file: file)
 
 proc interactiveScanner*(): Scanner =
-  ## 標準入力を 1 行ずつ読む。インタラクティブ問題で使う。
-  ## 出力には 1 行ごとに flush する `echo` を使う（`stdout.writeLine` は flush しない）。
+  ## 標準入力から、トークンが必要になったときだけ 1 行ずつ読む `Scanner` を返す。インタラクティブ問題で使う。
+  ##
+  ## 出力には、行ごとに送り出す `echo` を使う（`stdout.writeLine` は送り出さない）。
   initScanner(stdin)
 
 proc competitionAdvance(sc: Scanner): int =
@@ -36,7 +54,7 @@ proc competitionAdvance(sc: Scanner): int =
   while sc.pos < sc.buf.len and sc.buf[sc.pos] notin spaces: sc.pos.inc
 
 proc nextToken*(sc: Scanner): string =
-  ## 次のトークンを返し、読み取り位置を進める。残っていなければ `Defect`。
+  ## 次のトークンを、変換せずに文字列のまま返す。残っていなければ `Defect`。
   let start = sc.competitionAdvance
   sc.buf[start ..< sc.pos]
 
@@ -57,8 +75,9 @@ proc competitionParseInteger[T](t: typedesc[T]; s: openArray[char]): T =
   cast[T](if negative: 0'u64 - r else: r)
 
 proc parse*[T: SomeInteger](t: typedesc[T]; s: openArray[char]): T =
-  ## 10 進の整数を読む。先頭に `+`、符号付きの型では `-` も書ける。書式の誤りと範囲外は `ValueError`。
-  ## `Natural` などの範囲型は元の整数型として読み、範囲を確かめる。
+  ## 文字列 `s` を 10 進の整数として読み、`T` で返す。先頭に `+`、符号付きの型では `-` も書ける。
+  ##
+  ## 書式の誤りと範囲外は `ValueError`。`Natural` などの範囲型は、その範囲に入るかも確かめる。
   when T is system.range:
     let x = competitionParseInteger(rangeBase(T), s)
     if x < rangeBase(T)(low(T)) or x > rangeBase(T)(high(T)): raise newException(ValueError, "範囲外の値")
@@ -89,7 +108,9 @@ proc competitionIsFloat(s: openArray[char]): bool =
   i == s.len
 
 proc parse*[T: SomeFloat](t: typedesc[T]; s: openArray[char]): T =
-  ## 浮動小数を、`T` で表せる最も近い値として読む。`inf`・`infinity`・`nan` も読める。書式の誤りは `ValueError`。浮動小数の範囲型は使えない。
+  ## 文字列 `s` を浮動小数として読み、`T` で表せる最も近い値を返す。`inf`・`infinity`・`nan` も読める。
+  ##
+  ## 書式の誤りは `ValueError`。浮動小数の範囲型は使えない。
   when T is system.range: {.error: "浮動小数の範囲型は読めない".}
   if not competitionIsFloat(s): raise newException(ValueError, "浮動小数でない")
   when T is float32:
@@ -104,17 +125,17 @@ proc parse*[T: SomeFloat](t: typedesc[T]; s: openArray[char]): T =
     T(x)
 
 proc parse*(t: typedesc[char]; s: openArray[char]): char =
-  ## 1 バイトの文字を読む。長さが 1 でなければ `ValueError`。
+  ## 文字列 `s` を 1 バイトの文字として返す。長さが 1 でなければ `ValueError`。
   if s.len != 1: raise newException(ValueError, "1 文字でない")
   s[0]
 
 proc parse*(t: typedesc[bool]; s: openArray[char]): bool =
-  ## `true` か `false` を読む。それ以外は `ValueError`。
+  ## 文字列 `s` が `true` か `false` のとき、その真偽値を返す。それ以外は `ValueError`。
   if s == "true": return true
   if s != "false": raise newException(ValueError, "true でも false でもない")
 
 proc parse*(t: typedesc[string]; s: openArray[char]): string =
-  ## 文字列をそのまま返す。
+  ## 文字列 `s` をそのまま返す。
   result = newString(s.len)
   for i, c in s: result[i] = c
 
@@ -130,8 +151,10 @@ proc competitionRead[T, R](sc: Scanner; t: typedesc[T]; r: typedesc[R]): R =
       "Scanner: \"" & sc.buf[start ..< sc.pos] & "\" を " & $T & " として読めない: " & e.msg)
 
 proc read*[T](sc: Scanner; t: typedesc[T]): T =
-  ## 次のトークンを `parse(T, s)` で変換する。独自の型では、`string` か `openArray[char]` を受け取り、失敗で `ValueError` を送出する `parse` を多重定義する。
-  ## 変換に失敗したら、トークンと型名を含むメッセージの `Defect`。
+  ## 次のトークンを `T` に変換して返す。`sc.read(float)`・`sc.read(Fp[998244353])` のように書く。
+  ##
+  ## トークンが残っていないか、変換できなければ `Defect`。
+  ## 独自の型を読むには、失敗したときに `ValueError` を送出する `parse(T, s)` を定義する。`s` は `string` か `openArray[char]`。
   when T is system.range:
     type R = rangeBase(T)
     T(competitionRead(sc, T, R))
@@ -143,35 +166,41 @@ proc competitionReadSeq[F](sc: Scanner; n: int; f: F): auto =
   for _ in 0 ..< n: result.add f.call(sc)
 
 template readSeq*(sc: Scanner; n: int; f: untyped): untyped =
-  ## `f(sc)` を `n` 回呼んだ結果を、呼んだ順に並べる。`sc.readSeq(h, s => s.nextString)` のように使う。
+  ## `f(sc)` を `n` 回呼び、戻り値を呼んだ順に並べた `seq` を返す。`n = 0` なら何も読まない。
+  ##
+  ## ```nim
+  ## let sc = initScanner("ab cd 1 2 2 3")
+  ## doAssert sc.readSeq(2, s => s.nextString) == @["ab", "cd"]
+  ## doAssert sc.readSeq(2, s => (s.nextInt1, s.nextInt1)) == @[(0, 1), (1, 2)]
+  ## ```
   competitionReadSeq(sc, n, lam(f, Scanner))
 
 proc nextInt*(sc: Scanner): int =
-  ## `int` を読む。
+  ## 次のトークンを `int` として読んで返す。トークンが残っていないか、変換できなければ `Defect`。
   sc.read(int)
 
 proc nextInt1*(sc: Scanner): int =
-  ## 1 始まりの値を読んで 0 始まりにする。1 未満の値なら `Defect`。
+  ## 次のトークンを整数として読み、1 を引いて返す。1 始まりの番号を 0 始まりに直すのに使う。1 未満か、整数でなければ `Defect`。
   result = sc.nextInt
   if result < 1: raise newException(AssertionDefect, "Scanner: nextInt1 で読んだ値が 1 未満: " & $result)
   result.dec
 
 proc nextFloat*(sc: Scanner): float =
-  ## `float` を読む。
+  ## 次のトークンを `float` として読んで返す。トークンが残っていないか、変換できなければ `Defect`。
   sc.read(float)
 
 proc nextChar*(sc: Scanner): char =
-  ## 1 文字（1 バイト）のトークンを読む。2 文字以上なら `Defect`。
+  ## 次のトークンを 1 文字（1 バイト）として読んで返す。残っていないか、2 文字以上なら `Defect`。
   sc.read(char)
 
 proc nextString*(sc: Scanner): string =
-  ## トークンを文字列として読む。
+  ## 次のトークンを文字列で返す。残っていなければ `Defect`。
   sc.nextToken
 
 proc ints*(sc: Scanner; n: int): seq[int] =
-  ## `int` を `n` 個読む。
+  ## 次の `n` 個のトークンを `int` として読み、順に並べて返す。トークンが足りないか、変換できなければ `Defect`。
   sc.readSeq(n, s => s.nextInt)
 
 proc chars*(sc: Scanner): seq[char] =
-  ## 次のトークンを文字（1 バイトずつ）の列にする。
+  ## 次のトークンを、文字（1 バイトずつ）の列 `seq[char]` で返す。残っていなければ `Defect`。
   @(sc.nextToken)

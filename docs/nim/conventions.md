@@ -65,7 +65,7 @@ Rust 版が `collection::` や `grid::` の下に置いた名前も、Nim では
 
 ## ラムダ
 
-述語や変換を受け取る API は、すべて `x => 式` の形で受け取る。イテレータと同じ仕組み（[ラムダの扱い](../modules/lazy-iterator/internals.md#ラムダ)）を使うので、`std/sugar` の `import` は要らない。クロージャの割り当ても、本体で別のクロージャを作る場合を除いて起きない。
+述語や変換を受け取る API は、すべて `x => 式` の形で受け取る。イテレータと同じ仕組み（[ラムダの扱い](../modules/lazy-iterator/README.md#ラムダ)）を使うので、`std/sugar` の `import` は要らない。クロージャの割り当ても、本体で別のクロージャを作る場合を除いて起きない。
 
 ```nim
 let r = firstTrue(0 ..< n, x => a[x] >= k)

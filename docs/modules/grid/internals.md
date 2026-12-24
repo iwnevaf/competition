@@ -1,151 +1,19 @@
-# グリッド
+# グリッドの内部
 
-長方形の盤面を `Grid<T>`、マスの座標を 0 始まりの `(行, 列)` で表す。迷路の最短距離のように探索が必要なときは、盤面を [グラフ表現](../graph/README.md) の `Graph<W>` に変換し、既存の [BFS・0-1 BFS](../bfs/README.md)・[DFS](../dfs/README.md)・[Dijkstra 法](../dijkstra/README.md) にそのまま渡す。近傍の値を調べるだけなら、盤面を直接走査する。
+[`Grid`](README.md) を使うだけなら読まなくてよい。
 
-| 項目 | 決めたこと |
-|---|---|
-| 盤面の表現 | 高さ・幅と行優先の 1 本の `Vec<T>` を持つ `Grid<T>`。`0 × w`・`h × 0` も形を保つ |
-| 座標の型 | `Pos = (usize, usize)`。符号付きの移動量は内部だけで使う |
-| 範囲外 | 近傍列挙では盤外のマスを除く。添字アクセス・`id`・`pos`・近傍の基準マスが範囲外なら panic |
-| 方向の順 | 4 方向は上・右・下・左、8 方向は上から時計回り |
-| 回転 | 時計回り 90 度の `rotate_cw` と転置 `transpose` だけを設ける |
-| グラフとの関係 | `to_graph_by`（抽象版）・`to_graph`（ヘルパー）で `Graph<W>` に変換する。隣接の走査のトレイトは設けない |
-| 提供形 | メソッドと、`grid` モジュールの同名の自由関数。自由関数はトップレベルに再公開しない |
-| ヘルパー | `to_graph` だけを設ける |
+## Rust のトレイト
 
-## 擬似 `solve`
+`Index<Pos>`・`IndexMut<Pos>` を実装する。ほかに `Clone`・`Debug`・`PartialEq`・`Eq`・`Hash` を導出する。
 
-`sc` は [`Scanner`](../scanner/README.md)。例 1 以外では、1 行目の `h`・`w`（例 3 は `k` も）を読み済みとする。
+列挙・変換・変形は、`grid` モジュールの自由関数に実装を置き、同名のメソッドから呼ぶ。大きさと座標の変換（`height`・`width`・`len`・`is_empty`・`id`・`pos`）はメソッドだけとする。どれも $O(1)$ の取得で、自由関数にしても呼び出しは短くならない。`Vec::len` などの標準の型と同じ扱いである。
 
-```rust
-// 例 1: 4 方向の迷路で、S から G までの最短手数（到達できなければ -1）
-let (h, w) = (sc.usize(), sc.usize());
-let board = Grid::from_rows(sc.vec(h, Scanner::bytes));
-let s = board.positions().find(|&p| board[p] == b'S').unwrap();
-let t = board.positions().find(|&p| board[p] == b'G').unwrap();
-let graph = board.to_graph(Dirs::Four, |&c| c != b'#');
-let distance = graph.bfs_distance([board.id(s)], board.id(t));
-println!("{}", distance.map_or(-1, |d| d as i64));
+## Nim での対応
 
-// 例 2: 地雷でないマスを、8 近傍の地雷の数に書き換えて出力する
-let mut board = Grid::from_rows(sc.vec(h, Scanner::bytes));
-for p in board.positions() {
-    if board[p] == b'.' {
-        let count = board.neighbors(p, Dirs::Eight).filter(|&q| board[q] == b'*').count();
-        board[p] = b'0' + count as u8;
-    }
-}
-for row in board.rows() {
-    println!("{}", std::str::from_utf8(row).unwrap());
-}
+- `rows` は `h × 0` でも空のビューを `h` 個返す。[`chunks`](../lazy-iterator/README.md) は幅 0 を受け付けないので使わない。
+- `toGraphBy` は、辺が始点の昇順に得られるので、並べ替えずに隣接リストを作る。辺の領域は、壁の数によらず 1 マスあたり 4 本（8 方向では 8 本）分を先に確保する。Rust 版のメモリは実際の辺数に比例する。 $1000 \times 1000$ の 8 方向では、重みなしで約 122 MiB、`int` の重みで約 183 MiB になる。
 
-// 例 3: 盤面を K 回右に回して出力する
-let mut board = Grid::from_rows(sc.vec(h, Scanner::chars));
-for _ in 0..k {
-    board = board.rotate_cw();
-}
-for row in board.rows() {
-    println!("{}", row.iter().collect::<String>());
-}
-
-// 例 4: 壁を壊す回数の最小値（壁のマスに入るとコスト 1）を 0-1 BFS で求める
-let graph = board.to_graph_by(Dirs::Four, |_, q| Some(u8::from(board[q] == b'#')));
-let cost = graph.zero_one_bfs_distance([board.id((0, 0))], board.id((h - 1, w - 1)));
-
-// 例 5: 外周に番兵を置き、外から 4 方向にたどれない空きマスを数える
-let board = Grid::from_rows(sc.vec(h, Scanner::bytes)).padded(b'.');
-let dist = board.to_graph(Dirs::Four, |&c| c == b'.').bfs_distances([0]);
-let enclosed = board.positions().filter(|&p| board[p] == b'.' && dist[board.id(p)].is_none()).count();
-```
-
-例 2 では `positions()` と `neighbors()` のイテレータが盤面を借用しないので、ループの中で `board[p]` に書き込める。
-
-## 抽象版のインターフェース
-
-```rust
-/// マスの座標 `(行, 列)`。0 始まり。
-pub type Pos = (usize, usize);
-
-/// 近傍の種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Dirs {
-    /// 上・右・下・左。
-    Four,
-    /// 上・右上・右・右下・下・左下・左・左上。
-    Eight,
-}
-
-/// 高さ `height`・幅 `width` の長方形の盤面。要素を行優先の 1 本の列で持つ。
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Grid<T> { /* height, width, cells: Vec<T> */ }
-
-impl<T> Grid<T> {
-    pub fn from_vec(height: usize, width: usize, cells: Vec<T>) -> Self;
-    pub fn from_rows<R: IntoIterator<Item = T>>(rows: impl IntoIterator<Item = R>) -> Self;
-
-    pub fn height(&self) -> usize;
-    pub fn width(&self) -> usize;
-    pub fn len(&self) -> usize;
-    pub fn is_empty(&self) -> bool;
-    pub fn id(&self, p: Pos) -> usize;
-    pub fn pos(&self, id: usize) -> Pos;
-
-    pub fn positions(&self) -> impl Iterator<Item = Pos> + use<T>;
-    pub fn rows(&self) -> impl ExactSizeIterator<Item = &[T]> + '_;
-    pub fn neighbors(&self, p: Pos, dirs: Dirs) -> impl Iterator<Item = Pos> + use<T>;
-    pub fn to_graph_by<W>(&self, dirs: Dirs, edge: impl FnMut(Pos, Pos) -> Option<W>) -> Graph<W>;
-
-    pub fn transpose(&self) -> Self where T: Clone;
-    pub fn rotate_cw(&self) -> Self where T: Clone;
-    pub fn padded(&self, border: T) -> Self where T: Clone;
-    pub fn unpadded(&self) -> Self where T: Clone;
-}
-
-impl<T> Index<Pos> for Grid<T> { type Output = T; /* … */ }
-impl<T> IndexMut<Pos> for Grid<T> { /* … */ }
-```
-
-`positions`・`rows`・`neighbors`・`to_graph_by`・`transpose`・`rotate_cw`・`padded`・`unpadded` には、`&self` を第 1 引数 `board: &Grid<T>` に置き換えた同名の自由関数を `grid` モジュールに置く（例: `grid::neighbors(&board, p, Dirs::Four)`）。実装は自由関数に置き、メソッドはそれを呼ぶだけにする。大きさと座標変換の取得（`height`・`width`・`len`・`is_empty`・`id`・`pos`）はメソッドだけとする。どれも盤面の大きさを読むだけの `O(1)` の取得で、自由関数にしても呼び出しは短くならない（`board.id(p)` に対して `grid::id(&board, p)`）。`Vec::len` などの標準の型も取得はメソッドだけで提供している。
-
-`lib.rs` からは `Grid`・`Dirs` と `grid` モジュールを公開し、`Pos` と自由関数は `grid::` で参照する。
-
-## ヘルパーのシグネチャ
-
-```rust
-impl<T> Grid<T> {
-    /// 両端が通行可能な隣接にだけ重みなしの有向辺を張る。
-    /// self.to_graph_by(dirs, |p, q| (passable(&self[p]) && passable(&self[q])).then_some(()))
-    pub fn to_graph(&self, dirs: Dirs, passable: impl Fn(&T) -> bool) -> Graph<()>;
-}
-```
-
-自由関数 `grid::to_graph(board, dirs, passable)` も設ける。
-
-## 契約
-
-`n = height × width` とする。
-
-| 操作 | 挙動 |
-|---|---|
-| `from_vec` | 行優先の要素列を受け取る。`height × width` が `usize` に収まらないか、`cells.len()` と一致しなければ panic。`0 × w`・`h × 0` は与えた高さ・幅を保つ。 |
-| `from_rows` | 各行を左から並べる。高さは行の数、幅は最初の行の要素数。行が 1 つもなければ `0 × 0`。要素数が最初の行と異なる行があれば panic。要素数 0 の行が `h` 個なら `h × 0`。 |
-| `id`・`pos` | `id((r, c)) = r * width + c`。`pos` はその逆。`r ≥ height`・`c ≥ width`・`id ≥ n` なら panic（`h × 0` や `0 × w` ではどの入力も範囲外になる）。 |
-| 添字アクセス | `board[p]` と `board[p] = x`。`p` が範囲外なら panic。 |
-| `positions` | 全マスを行優先（`id` の昇順）に `n` 個返す。盤面を借用しない。 |
-| `rows` | 各行を長さ `width` のスライスとして上から `height` 個返す。`h × 0` では空のスライスを `h` 個返す。 |
-| `neighbors` | 4 方向は上・右・下・左、8 方向は上・右上・右・右下・下・左下・左・左上の順に移動先を調べ、盤外を除いて残りの順を保つ。斜め移動では、間にある縦横のマスを調べない。基準マス `p` が範囲外なら panic。盤面を借用しない。 |
-| `to_graph_by` | 頂点数 `n` の有向グラフを返す。マス `p` の頂点番号は `id(p)`。`positions()` の順に `p` を、各 `p` について `neighbors(p, dirs)` の順に `q` を見て、`edge(p, q)` をこの順にちょうど 1 回ずつ呼ぶ。`Some(w)` なら `id(p)` から `id(q)` への重み `w` の辺を加える。辺の添字（`Edge::id`）は加えた順に 0 から振る。隣接する 2 マスの間の 2 つの向きは別々に判定するので、向きごとに異なる重みを付けられる。 |
-| `to_graph` | `passable(&self[p]) && passable(&self[q])` のときだけ `p` から `q` へ重み `()` の辺を張る。通行できないマスは孤立頂点になる。`passable` は同じマスに対して常に同じ結果を返すことを前提とし、呼ぶ回数と順は契約に含めない。 |
-| `transpose` | 出力は `width × height`。元の `(r, c)` を `(c, r)` に置く。 |
-| `rotate_cw` | 時計回りに 90 度回す。出力は `width × height`。元の `(r, c)` を `(c, height - 1 - r)` に置く。 |
-| `padded(x)` | 全周に厚さ 1 の枠を加えた `(height + 2) × (width + 2)` を返す。元の `(r, c)` を `(r + 1, c + 1)` に置き、枠は `x` の複製で埋める。出力の高さ・幅・面積が `usize` に収まらなければ panic。 |
-| `unpadded` | 値を検査せずに全周を 1 マスずつ除いた `(height - 2) × (width - 2)` を返す。高さか幅が 2 未満なら panic。 |
-
-panic は release ビルドでも起こす。
-
-迷路の始点が壁でも、BFS の始点にしたマスの距離は 0 になる（壁は孤立頂点で、BFS は始点を区別しない）。始点と終点が通行可能であることは、例題の制約で保証する。
-
-## 実装と計算量
+## 正しさと計算量
 
 [実装](../../../src/grid.rs)では、高さ・幅と行優先の `Vec<T>` を持つ。
 
@@ -170,7 +38,7 @@ panic は release ビルドでも起こす。
 
 ### メモリ量の見積もり
 
-`Graph<()>` は辺 1 本につき `Edge<()>` の 16 バイトを持ち、構築中は位置の一時配列にさらに 8 バイトを使う。$H = W = 1000$（$n = 10^6$）で通行可能なマスが多いと、4 方向は辺が約 $4\cdot 10^6$ 本でピーク約 100 MB、8 方向は約 $8\cdot 10^6$ 本でピーク約 200 MB になる。辺のイテレータの `size_hint` が 0 なら、`Vec` の容量が 2 の冪に丸められ（8 方向で $2^{23}$ 本分）、環境によっては再確保の間も古い領域が残って一時的に増える。`to_graph_by` で重みを付けると辺の大きさが変わる。たとえば `Edge<u8>` はパディング込みで 24 バイトになり、構築中は 1 本あたり 32 バイトになるので、4 方向でもピーク約 130 MB になる。AtCoder（1024 MB）では問題にならないが、256 MB の問題では 8 方向が厳しい。不足する問題が出てきたら、隣接の走査をトレイトにして盤面を直接探索する形を新しい仕様 Issue で検討する。
+`Graph<()>` は辺 1 本につき `Edge<()>` の 16 バイトを持ち、構築中は位置の一時配列にさらに 8 バイトを使う。 $H = W = 1000$（ $n = 10^6$）で通行可能なマスが多いと、4 方向は辺が約 $4\cdot 10^6$ 本でピーク約 100 MB、8 方向は約 $8\cdot 10^6$ 本でピーク約 200 MB になる。辺のイテレータの `size_hint` が 0 なら、`Vec` の容量が 2 の冪に丸められ（8 方向で $2^{23}$ 本分）、環境によっては再確保の間も古い領域が残って一時的に増える。`to_graph_by` で重みを付けると辺の大きさが変わる。たとえば `Edge<u8>` はパディング込みで 24 バイトになり、構築中は 1 本あたり 32 バイトになるので、4 方向でもピーク約 130 MB になる。AtCoder（1024 MB）では問題にならないが、256 MB の問題では 8 方向が厳しい。不足する問題が出てきたら、隣接の走査をトレイトにして盤面を直接探索する形を新しい仕様 Issue で検討する。
 
 $H = W = 1000$ の全マス通行可能な盤面（`Grid<u8>`）を独立なプロセスで変換し、Linux の `/proc/self/status` の `VmHWM`（ピーク RSS）と変換後の `VmRSS` を測った結果を示す（Linux x86_64、Intel(R) Xeon(R) CPU @ 2.00GHz、rustc 1.100.0、`rustc --edition=2024 -O`）。
 
@@ -204,11 +72,11 @@ let board = Grid::from_rows(sc.vec(h, Scanner::bytes));
 
 ### 近傍のイテレータが盤面を借用しない理由
 
-戻り値が `+ '_` だと、イテレータが生きている間 `board` を不変借用するため、例 2 や塗りつぶしの `board[q] = …` がコンパイルできない。近傍と座標の列挙に必要なのは高さと幅だけなので、`+ use<T>` で参照を持たないことを戻り値の型に表す。`rows` は要素を返すので借用する。
+戻り値が `+ '_` だと、イテレータが生きている間 `board` を不変借用するため、[地雷の数](../../examples/grid_mine_count.md)や塗りつぶしの `board[q] = …` がコンパイルできない。近傍と座標の列挙に必要なのは高さと幅だけなので、`+ use<T>` で参照を持たないことを戻り値の型に表す。`rows` は要素を返すので借用する。
 
 ### 方向の順
 
-4 方向は上から時計回り、8 方向も上から時計回りとし、4 方向は 8 方向の 1 つおきに一致させる。BFS の同じ距離の候補の選び方（[BFS の契約](../bfs/internals.md#契約)）は辺の入力順で決まるので、経路復元の結果もこの順で一意に決まる。
+4 方向は上から時計回り、8 方向も上から時計回りとし、4 方向は 8 方向の 1 つおきに一致させる。BFS の同じ距離の候補の選び方（[最短路の選び方](../bfs/internals.md#最短路の選び方)）は辺の入力順で決まるので、経路復元の結果もこの順で一意に決まる。
 
 ### 回転を `rotate_cw` だけにする理由
 
@@ -220,13 +88,13 @@ let board = Grid::from_rows(sc.vec(h, Scanner::bytes));
 
 ### グラフに変換する理由
 
-[グラフ表現](../graph/internals.md#後続の仕様への引き継ぎ)と[BFS](../bfs/internals.md#グリッドとの関係)は、グリッドを `Graph` に変換するか、隣接を閉包やトレイトで与えるかを #56 に任せていた。`Graph` に変換すれば、BFS・0-1 BFS・DFS・Dijkstra 法の既存の仕様と実装を変えずに使える。トレイトにすると、それらのシグネチャを変える公開 API の変更になる。メモリが不足する例が出るまでは変換の形にとどめる（[メモリ量の見積もり](#メモリ量の見積もり)）。
+グリッドを `Graph` に変換するか、隣接を閉包やトレイトで探索に与えるかを比べた（#56）。`Graph` に変換すれば、BFS・0-1 BFS・DFS・Dijkstra 法の既存の仕様と実装を変えずに使える。トレイトにすると、それらのシグネチャを変える公開 API の変更になる。メモリが不足する例が出るまでは変換の形にとどめる（[メモリ量の見積もり](#メモリ量の見積もり)）。
 
 ### 重み付きの変換を抽象版にする理由
 
-壁を壊すコスト（例 4）やマスごとの移動コストは、変換の段階でしか辺の重みを付けられない。`to_graph_by` が `(p, q)` から `Option<W>` を返す閉包を受け取れば、通行判定と重みを一か所で表せる。0-1 BFS には `u8` などの重みを、Dijkstra 法にはそのまま非負の重みを渡せる。重みなしの通行判定だけなら、ヘルパーの `to_graph` を使う。
+[壁を壊すコスト](../../examples/grid_wall_break.md)やマスごとの移動コストは、変換の段階でしか辺の重みを付けられない。`to_graph_by` が `(p, q)` から `Option<W>` を返す閉包を受け取れば、通行判定と重みを一か所で表せる。0-1 BFS には `u8` などの重みを、Dijkstra 法にはそのまま非負の重みを渡せる。重みなしの通行判定だけなら、ヘルパーの `to_graph` を使う。
 
-## 提出例の比較
+### ヘルパーを `to_graph` だけにする理由
 
 ヘルパーを設けるかどうかを、手で書く場合・抽象版だけの場合・ヘルパーを使う場合で比べる。入力の読み取りは共通の部分を除く。
 
@@ -280,7 +148,7 @@ for p in board.positions().filter(|&p| board[p] == b'#') {
     }
 }
 
-// 例 3: 番兵を置いて囲まれた空きマスを数える（擬似 solve の例 5）
+// 例 3: 番兵を置いて囲まれた空きマスを数える
 // 抽象版だけ
 let graph = board.to_graph_by(Dirs::Four, |p, q| (board[p] == b'.' && board[q] == b'.').then_some(()));
 // ヘルパー
@@ -292,179 +160,11 @@ let graph = board.to_graph(Dirs::Four, |&c| c == b'.');
 - 例 2 の `UnionFind` の形は `neighbors` だけで書け、ヘルパーは要らない。
 - 文字を探す `board.position(|&c| c == b'S')`（`positions().find(…)` の略記）も検討した。しかし使うのは例 1 だけで、減るのも 1 回あたり十数文字である。§2 のどの基準も満たさないので**設けない**。S と G を探す例題が増えたら、改めて検討する。
 
-## 自作の例題
+### 提出形への展開
 
-Library Checker に対応する問題がないので、代表的な使い方ごとに例題を作り、[自作の例題で検証する](../../tools/self-made-problems.md)の手順で確かめる。入力の 1 行目は `H W`（例題によっては後ろに値が続く）、続く `H` 行が盤面である。共通の制約は $1 \le H, W$、$H \times W \le 10^6$。行は空白を含まない長さ `W` の文字列なので、`Scanner::bytes`・`Scanner::chars` で 1 行ずつ読める。表の入力・出力の `/` は改行を表す。期待出力は、ライブラリと独立に書いた Python の愚直解（座標の BFS、Bellman–Ford 法など）で求めた。答えはどれも一意なので、出力をそのまま比べる。
-
-### `grid_maze`: 4 方向の迷路の最短手数
-
-**問題:** `S` から `G` まで、`#` 以外のマスを上下左右に移動するときの最小手数を求める。到達できなければ `-1`。
-
-**入力・出力:** `H W` と `H` 行の盤面。盤面は `S`・`G`・`.`・`#` からなり、`S` と `G` はちょうど 1 つずつある。答えを 1 行に出力する。
-
-```rust
-let board = Grid::from_rows(sc.vec(h, Scanner::bytes));
-let s = board.positions().find(|&p| board[p] == b'S').unwrap();
-let t = board.positions().find(|&p| board[p] == b'G').unwrap();
-let graph = board.to_graph(Dirs::Four, |&c| c != b'#');
-println!("{}", graph.bfs_distance([board.id(s)], board.id(t)).map_or(-1, |d| d as i64));
-```
-
-| 名前 | 確かめること | 入力 | 出力 |
-|---|---|---|---|
-| `basic` | 壁を回り込む | `2 3` / `S#G` / `...` | `4` |
-| `adjacent` | 隣のマスが終点 | `1 2` / `SG` | `1` |
-| `one_row` | 高さ 1 | `1 5` / `S...G` | `4` |
-| `one_column_up` | 幅 1、上向きの移動 | `3 1` / `G` / `.` / `S` | `2` |
-| `detour` | 下を回る経路 | `3 4` / `S#..` / `.#.#` / `...G` | `5` |
-| `diagonal_only` | 斜めでしか接していない | `2 2` / `S#` / `#G` | `-1` |
-| `unreachable` | 始点が囲まれている | `3 3` / `S#.` / `##.` / `..G` | `-1` |
-| `column_blocked` | 幅 1 で途中が壁 | `4 1` / `S` / `.` / `#` / `G` | `-1` |
-| `tie` | 同じ長さの経路が複数 | `3 3` / `S..` / `...` / `..G` | `4` |
-| `spiral` | 4 方向すべてを使う長い経路 | `5 5` / `S....` / `####.` / `...#.` / `.#...` / `G####` | `14` |
-
-### `grid_mine_count`: 8 近傍の地雷の数
-
-**問題:** `.` のマスを、8 近傍にある `*` の数（`0`〜`8`）に書き換えた盤面を出力する。`*` はそのまま。
-
-**入力・出力:** `H W` と `H` 行の盤面（`.` と `*`）。書き換えた盤面を `H` 行で出力する。
-
-```rust
-let mut board = Grid::from_rows(sc.vec(h, Scanner::bytes));
-for p in board.positions() {
-    if board[p] == b'.' {
-        let count = board.neighbors(p, Dirs::Eight).filter(|&q| board[q] == b'*').count();
-        board[p] = b'0' + count as u8;
-    }
-}
-for row in board.rows() {
-    println!("{}", std::str::from_utf8(row).unwrap());
-}
-```
-
-書き換えた数字は `*` と等しくならないので、同じ盤面の上で書き換えても後のマスの数え方は変わらない。
-
-| 名前 | 確かめること | 入力 | 出力 |
-|---|---|---|---|
-| `basic` | 長方形、角と辺 | `2 3` / `.*.` / `**.` | `3*2` / `**2` |
-| `single_empty` | `1 × 1` の空きマス | `1 1` / `.` | `0` |
-| `single_mine` | `1 × 1` の地雷 | `1 1` / `*` | `*` |
-| `eight` | 8 近傍がすべて地雷 | `3 3` / `***` / `*.*` / `***` | `***` / `*8*` / `***` |
-| `one_row` | 高さ 1 | `1 4` / `*..*` | `*11*` |
-| `one_column` | 幅 1 | `3 1` / `*` / `.` / `*` | `*` / `2` / `*` |
-| `no_mine` | 地雷なし | `2 2` / `..` / `..` | `00` / `00` |
-| `corners` | 四隅だけが地雷 | `3 4` / `*..*` / `....` / `*..*` | `*11*` / `2222` / `*11*` |
-
-### `grid_rotate`: 盤面の回転
-
-**問題:** 盤面を時計回りに 90 度回す操作を `K` 回行った盤面を出力する。
-
-**入力・出力:** `H W K`（$0 \le K \le 3$）と `H` 行の盤面（英小文字）。回した盤面を出力する（行数は `K` が奇数なら `W`、偶数なら `H`）。
-
-```rust
-let mut board = Grid::from_rows(sc.vec(h, Scanner::chars));
-for _ in 0..k {
-    board = board.rotate_cw();
-}
-for row in board.rows() {
-    println!("{}", row.iter().collect::<String>());
-}
-```
-
-| 名前 | 確かめること | 入力 | 出力 |
-|---|---|---|---|
-| `once` | 長方形を 1 回 | `2 3 1` / `abc` / `def` | `da` / `eb` / `fc` |
-| `zero` | 0 回 | `2 3 0` / `abc` / `def` | `abc` / `def` |
-| `twice` | 180 度 | `2 3 2` / `abc` / `def` | `fed` / `cba` |
-| `three` | 左に 90 度と同じ | `2 3 3` / `abc` / `def` | `cf` / `be` / `ad` |
-| `single` | `1 × 1` | `1 1 3` / `a` | `a` |
-| `row_to_column` | 高さ 1 が幅 1 になる | `1 3 1` / `abc` | `a` / `b` / `c` |
-| `column_to_row` | 幅 1 が高さ 1 になる | `3 1 1` / `a` / `b` / `c` | `cba` |
-| `square` | 正方形 | `3 3 1` / `abc` / `def` / `ghi` | `gda` / `heb` / `ifc` |
-
-### `grid_components`: 8 方向で連結な塊の数
-
-**問題:** `#` のマスを 8 方向の隣接でつないだときの連結成分の数を求める。
-
-**入力・出力:** `H W` と `H` 行の盤面（`.` と `#`）。答えを 1 行に出力する。
-
-```rust
-let board = Grid::from_rows(sc.vec(h, Scanner::bytes));
-let graph = board.to_graph(Dirs::Eight, |&c| c == b'#');
-let tree = graph.dfs(board.positions().filter(|&p| board[p] == b'#').map(|p| board.id(p)));
-println!("{}", tree.depth.iter().filter(|&&d| d == Some(0)).count());
-```
-
-| 名前 | 確かめること | 入力 | 出力 |
-|---|---|---|---|
-| `diagonal` | 斜めだけでつながる（4 方向なら 5） | `3 3` / `#.#` / `.#.` / `#.#` | `1` |
-| `none` | `#` なし | `2 2` / `..` / `..` | `0` |
-| `one_row` | 高さ 1 で離れている | `1 5` / `#.#.#` | `3` |
-| `separated` | 1 行空けると離れる | `3 4` / `##..` / `....` / `..##` | `2` |
-| `full` | 全マスが `#` | `2 2` / `##` / `##` | `1` |
-| `single` | `1 × 1` | `1 1` / `#` | `1` |
-| `ring` | 中央が空いた輪 | `3 3` / `###` / `#.#` / `###` | `1` |
-| `knight_gap` | 桂馬の位置は隣接しない | `3 3` / `#..` / `...` / `.#.` | `2` |
-
-### `grid_wall_break`: 壁を壊す回数の最小値
-
-**問題:** 左上から右下まで上下左右に移動する。`#` のマスに入るたびにコスト 1 がかかるとき、コストの和の最小値を求める。
-
-**入力・出力:** `H W` と `H` 行の盤面（`.` と `#`）。左上と右下は `.`。答えを 1 行に出力する。
-
-```rust
-let board = Grid::from_rows(sc.vec(h, Scanner::bytes));
-let graph = board.to_graph_by(Dirs::Four, |_, q| Some(u8::from(board[q] == b'#')));
-println!("{}", graph.zero_one_bfs_distance([0], board.id((h - 1, w - 1))).unwrap());
-```
-
-| 名前 | 確かめること | 入力 | 出力 |
-|---|---|---|---|
-| `single` | 始点と終点が同じ | `1 1` / `.` | `0` |
-| `cross` | どの経路も壁を 2 回通る | `3 3` / `.#.` / `###` / `.#.` | `2` |
-| `no_wall` | 壁を避けられる | `2 3` / `.#.` / `...` | `0` |
-| `one_row` | 高さ 1 で避けられない | `1 3` / `.#.` | `1` |
-| `cheaper_route` | 遠回りして壁 1 つで済む | `3 5` / `.##..` / `...#.` / `###..` | `1` |
-| `thick` | 壁が厚い | `3 3` / `.##` / `###` / `##.` | `3` |
-
-### `grid_enclosed`: 囲まれた空きマスの数
-
-**問題:** 盤面の外はすべて `.` とみなす。外から `.` のマスだけを上下左右にたどって到達できない `.` のマスの数を求める。
-
-**入力・出力:** `H W` と `H` 行の盤面（`.` と `#`）。答えを 1 行に出力する。
-
-```rust
-let board = Grid::from_rows(sc.vec(h, Scanner::bytes)).padded(b'.');
-let dist = board.to_graph(Dirs::Four, |&c| c == b'.').bfs_distances([0]);
-println!("{}", board.positions().filter(|&p| board[p] == b'.' && dist[board.id(p)].is_none()).count());
-```
-
-番兵の枠はすべて `.` で互いにつながっているので、枠の左上（頂点 0）から BFS すれば、外から到達できるマスがすべて求まる。
-
-| 名前 | 確かめること | 入力 | 出力 |
-|---|---|---|---|
-| `single_hole` | 中央の 1 マス | `3 3` / `###` / `#.#` / `###` | `1` |
-| `single` | `1 × 1` の空きマス（端は外とつながる） | `1 1` / `.` | `0` |
-| `diamond` | 角が空いていても、斜めでは外に出られない | `4 4` / `.##.` / `#..#` / `#..#` / `.##.` | `4` |
-| `leak` | 端の空きマスから外へ出られる | `3 4` / `####` / `#..#` / `##.#` | `0` |
-| `full` | 空きマスなし | `2 2` / `##` / `##` | `0` |
-| `diagonal_leak` | 外と斜めでしか接しない | `3 3` / `##.` / `#.#` / `###` | `1` |
-| `two_holes` | 離れた穴が 2 つ | `3 5` / `#####` / `#.#.#` / `#####` | `2` |
-
-### 乱択と実行時間
-
-- **乱択:** 各例題で高さ・幅 1〜6 の盤面を作り、Python で求めたのと同じ手順の愚直解（座標の BFS・DFS、Bellman–Ford 法、回転の座標の式）をテスト内に書いて比べる。シードを固定し、失敗した入力を出力する。
-- **実行時間:** `grid_maze`・`grid_components`・`grid_wall_break`・`grid_enclosed` で $H = W = 1000$ の乱択の盤面と、全マスが通行可能な盤面を、入出力を含めて 2 秒以内に処理すること（提出形全体の時間）。`grid_maze` では 1 本道の蛇行する迷路（最短手数が約 $5\cdot 10^5$）も加える。`grid_rotate` は $H = 1, W = 10^6$ と $H = W = 1000$ で `K = 3`。
-
-## 実装上の依存
-
-- [グラフ表現](../graph/README.md)（`Graph`）。実装済み。
-- 例題は [Scanner](../scanner/README.md)、[BFS・0-1 BFS](../bfs/README.md)、[DFS](../dfs/README.md) を使う。いずれも実装済み。
-- 提出形のテストの[展開処理](../../../tests/support/expand.rs)では、`grid` → `graph` の依存を補い、`collection` と同じく `pub mod grid` と `src/lib.rs` の `pub use grid::{Dirs, Grid};` だけを再公開して展開する。これにより提出形でも `transpose`・`neighbors`・`Pos` がトップレベルに出ない。
+提出形のテストの[展開処理](../../../tests/support/expand.rs)では、`grid` → `graph` の依存を補い、`collection` と同じく `pub mod grid` と `src/lib.rs` の `pub use grid::{Dirs, Grid};` だけを再公開して展開する。これにより提出形でも `transpose`・`neighbors`・`Pos` がトップレベルに出ない。
 
 ## 検証条件
-
-Library Checker に対応する問題はない。そのため問題 ID はなく、上の「自作の例題」で提出形を確かめ、ライブラリの単体テストでは固定ケースと愚直解との乱択比較で検証する。
 
 ### 固定ケース
 
@@ -490,14 +190,49 @@ Library Checker に対応する問題はない。そのため問題 ID はなく
 
 ### 実行時間とメモリ
 
-release ビルドで、$H = W = 1000$ の全マス通行可能な盤面に対し、4 方向・8 方向それぞれの `to_graph` と `bfs_distances` が合わせて 1 秒以内に終わること（ライブラリの関数だけの時間）。debug ビルドでは既存のテストと同じく緩い上限（15 秒）を使う。8 方向の変換のピークメモリは[メモリ量の見積もり](#メモリ量の見積もり)に記録した。
+release ビルドで、 $H = W = 1000$ の全マス通行可能な盤面に対し、4 方向・8 方向それぞれの `to_graph` と `bfs_distances` が合わせて 1 秒以内に終わること（ライブラリの関数だけの時間）。debug ビルドでは既存のテストと同じく緩い上限（15 秒）を使う。8 方向の変換のピークメモリは[メモリ量の見積もり](#メモリ量の見積もり)に記録した。
+
+### 提出形の乱択と実行時間
+
+- **乱択:** 各例題で高さ・幅 1〜6 の盤面を作り、Python で求めたのと同じ手順の愚直解（座標の BFS・DFS、Bellman–Ford 法、回転の座標の式）をテスト内に書いて比べる。シードを固定し、失敗した入力を出力する。
+- **実行時間:** `grid_maze`・`grid_components`・`grid_wall_break`・`grid_enclosed` で $H = W = 1000$ の乱択の盤面と、全マスが通行可能な盤面を、入出力を含めて 2 秒以内に処理すること（提出形全体の時間）。`grid_maze` では 1 本道の蛇行する迷路（最短手数が約 $5\cdot 10^5$）も加える。`grid_rotate` は $H = 1, W = 10^6$ と $H = W = 1000$ で `K = 3`。
+
+## 検証の方法と結果
+
+Library Checker に対応する問題はない。提出形は[例題](README.md)で確かめる。期待出力は、ライブラリと独立に書いた Python の愚直解（座標の BFS、Bellman–Ford 法など）で求めた。契約テストは [Rust 版](../../../tests/grid.rs)と [Nim 版](../../../nim/tests/test_grid.nim)にある。
+
+```bash
+# Rust
+cargo test --release --test grid
+cargo test --release --test problems grid:: -- --test-threads=1
+
+# Nim
+nim r --hints:off nim/tests/run.nim test_grid
+```
+
+### Rust 版の時間
 
 単体テスト（[`tests/grid.rs`](../../../tests/grid.rs)）と提出形テスト（[`tests/problems/grid.rs`](../../../tests/problems/grid.rs)、`--test-threads=1`）の実測（Linux x86_64、Intel(R) Xeon(R) CPU @ 2.00GHz、rustc 1.100.0、`cargo test --release`、提出形は `rustc --edition=2024 -O`）:
 
-- ライブラリ単体（上限 1 秒、$H = W = 1000$ 全マス通行可能、`to_graph` + `bfs_distances`）: 4 方向 0.37 秒、8 方向 0.45 秒。
+- ライブラリ単体（上限 1 秒、 $H = W = 1000$ 全マス通行可能、`to_graph` + `bfs_distances`）: 4 方向 0.37 秒、8 方向 0.45 秒。
 - 提出形（上限 2 秒、入出力込み）:
-  - `grid_maze`（$H = W = 1000$）: 乱択 0.21 秒、全マス通行可能 0.38 秒、蛇行 1 本道（最短 500,498 手）0.10 秒。
-  - `grid_rotate`（$K = 3$）: $1 \times 10^6$ で 0.05 秒、$1000 \times 1000$ で 0.05 秒。
-  - `grid_components`（$H = W = 1000$）: 乱択 0.34 秒、全マス `#` 0.59 秒。
-  - `grid_wall_break`（$H = W = 1000$）: 乱択 0.31 秒、全マス `.` 0.19 秒。
-  - `grid_enclosed`（$H = W = 1000$）: 乱択 0.13 秒、全マス `.` 0.38 秒。
+  - `grid_maze`（ $H = W = 1000$）: 乱択 0.21 秒、全マス通行可能 0.38 秒、蛇行 1 本道（最短 500,498 手）0.10 秒。
+  - `grid_rotate`（ $K = 3$）: $1 \times 10^6$ で 0.05 秒、 $1000 \times 1000$ で 0.05 秒。
+  - `grid_components`（ $H = W = 1000$）: 乱択 0.34 秒、全マス `#` 0.59 秒。
+  - `grid_wall_break`（ $H = W = 1000$）: 乱択 0.31 秒、全マス `.` 0.19 秒。
+  - `grid_enclosed`（ $H = W = 1000$）: 乱択 0.13 秒、全マス `.` 0.38 秒。
+
+### Nim 版の時間とメモリ
+
+Rust 版との時間の比（`nim cpp`、1 回目の実行の最小値を 5 プロセスで比べた）は次のとおりで、2 倍を超えるものはない。
+
+| 処理 | Nim 版 ÷ Rust 版 |
+|---|---|
+| `Graph` の構築 | 1.1 |
+| BFS・0-1 BFS | 0.8〜1.7 |
+| DFS | 1.3〜1.4 |
+| Dijkstra 法 | 1.4〜1.5 |
+| `toGraph` | 0.6〜0.7 |
+| 盤面の変形 | 1.2〜1.9 |
+
+頂点と辺は 50 万（Dijkstra 法の一部は 20 万と 50 万）、盤面は $1000 \times 1000$ 。全マスを通れる盤面の `toGraph` のピークメモリは、4 方向で約 73 MiB、8 方向で約 134 MiB。環境は Linux x86_64、Intel Core Ultra 7 155H、Nim 2.2.4、GCC 15 で、ほかの処理が動いていたため 2〜3 割は揺れる。
