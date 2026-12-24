@@ -24,7 +24,7 @@ type
     ## - 更新: `set`（登録・置き換え）・`addAt`・`chminAt`・`chmaxAt`・`insertIfAbsent`・`erase`・`popFirst`・`popLast`
     ## - 照会: `t[key]`・`lookup`・`hasKey`・`first`・`last`
     ## - 走査: `iter`・`range(l, r)`・`rangeFrom(l)`・`rangeUntil(r)`・`rangeThrough(r)`。`rev` で降順になる
-    ##   （`enumerate` を付けた後は使えない）。走査を使い終わるまで、表を変更しない
+    ##   （`range` 系では、`enumerate` を付けた後は使えない）。走査を使い終わるまで、表を変更しない
     ##
     ## `t[key]` は登録済みのキーにだけ使え、登録には `set` を使う。
     ## キーの順序は `<` で決め、`a < b` でも `b < a` でもないキーは同じとみなす。

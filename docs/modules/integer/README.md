@@ -77,7 +77,9 @@ pub fn ceil_div<T: Integer>(a: T, b: T) -> T;
 `a.gcd(b)` などのメソッドには `use competition::IntegerExt;`、`v.into_iter().gcd_all()` などには `use competition::IntegerIteratorExt;` が要る。
 
 ```nim
-proc lcm*(a, b: T): T        # 組み込みの整数型 T ごとに定義。gcd は標準の math.gcd も使う
+# 組み込みの整数型 T ごとに定義（gcd の一部は標準の math.gcd）
+proc gcd*(a, b: T): T
+proc lcm*(a, b: T): T
 proc floorDiv*(a, b: T): T
 proc ceilDiv*(a, b: T): T
 proc gcdAll*[C](values: C): auto

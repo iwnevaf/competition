@@ -28,6 +28,8 @@ macro_rules! impl_map {
             type KeyRef<'a> = &'a K where Self: 'a;
 
             /// すべての `(キー, 値)` を返す。`BTreeMap` はキーの昇順、`HashMap` は順不同。
+            ///
+            /// 全体の走査は O(n)（`HashMap` では確保している容量に比例する）。
             fn entries(&self) -> impl Iterator<Item = (&K, &V)> {
                 self.iter()
             }

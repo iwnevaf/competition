@@ -179,7 +179,8 @@ impl<M: Commutative + Group> FenwickTree<M> {
     /// 区間 `l..r` の値を演算した `a[l] · a[l+1] · … · a[r-1]` を返す。逆元のある演算（符号付き整数の `Additive` など）で使える。
     ///
     /// 空の区間では単位元（`Additive` なら 0）を返す。`..`・`l..`・`..r`・`l..=r` なども渡せる。
-    /// `l > r` か `r > a.len()` ならパニックする。先頭 `l` 個の値の逆元も、値の型で表せること。O(log n)。
+    /// `l > r` か `r > a.len()` ならパニックする。`..=usize::MAX` のように、半開区間に直すと添字があふれる範囲でもパニックする。
+    /// 先頭 `l` 個の値の逆元も、値の型で表せること。O(log n)。
     ///
     /// ```
     /// use competition::{Additive, FenwickTree};
@@ -289,9 +290,9 @@ impl<T> AddAtExt for FenwickTree<Additive<T>>
 where
     Additive<T>: Commutative<Value = T>,
 {
-    /// `a[i] ← a[i] + x`。位置 `i` の値に `x` を加える。
+    /// `a[key] ← a[key] + delta`。位置 `key` の値に `delta` を加える。
     ///
-    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
+    /// `key >= a.len()` なら、何も変更せずにパニックする。O(log n)。
     fn add_at(&mut self, key: usize, delta: T) {
         self.op_at(key, delta);
     }
@@ -301,10 +302,10 @@ impl<T: PartialOrd> ChminAtExt for FenwickTree<Min<T>>
 where
     Min<T>: Commutative<Value = T>,
 {
-    /// `x < a[i]` のときだけ `a[i] ← x` とする。
+    /// `value < a[key]` のときだけ `a[key] ← value` とする。
     ///
     /// 置き換えたら `true`、そうでなければ `false` を返す。
-    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
+    /// `key >= a.len()` なら、何も変更せずにパニックする。O(log n)。
     fn chmin_at(&mut self, key: usize, value: T) -> bool {
         let update = value < self.values[key];
         if update {
@@ -319,10 +320,10 @@ impl<T: PartialOrd> ChmaxAtExt for FenwickTree<Max<T>>
 where
     Max<T>: Commutative<Value = T>,
 {
-    /// `x > a[i]` のときだけ `a[i] ← x` とする。
+    /// `value > a[key]` のときだけ `a[key] ← value` とする。
     ///
     /// 置き換えたら `true`、そうでなければ `false` を返す。
-    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
+    /// `key >= a.len()` なら、何も変更せずにパニックする。O(log n)。
     fn chmax_at(&mut self, key: usize, value: T) -> bool {
         let update = value > self.values[key];
         if update {

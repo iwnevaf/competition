@@ -111,5 +111,6 @@ proc lcmAll*[C](values: C): auto {.inline.} =
   ##
   ## `values` は、`seq`・配列・遅延イテレータなどの整数の列。符号付き整数の最小値は渡さない。
   ## 先頭からの途中の最小公倍数も、型に収まる必要がある。`Natural` などの範囲型は、元の整数型で返す。
+  ## 要素数を `n` として、`lcm` を `n` 回呼ぶ時間がかかる。
   mixin iter
   competitionLcmAll(values.iter)

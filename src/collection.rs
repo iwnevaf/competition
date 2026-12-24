@@ -469,6 +469,7 @@ pub trait FoldExt: CollectionTypes<Key = usize> {
     /// 区間 `l..r` の要素を左から順に演算した値 `a[l] · a[l+1] · … · a[r-1]` を返す（`·` はデータ構造に渡した演算）。
     ///
     /// 空の区間では単位元を返す。`..`・`l..`・`..=r` なども使える。`l > r` か `r` が長さを超えるとパニックする。
+    /// `..=usize::MAX` のように、半開区間に直すと添字があふれる範囲でもパニックする。
     /// `PrefixSums` は O(1)、`SegmentTree`・`FenwickTree` は O(log n)。
     fn fold(&self, range: impl RangeBounds<usize>) -> Self::Value;
 }

@@ -166,6 +166,8 @@ let graph = board.to_graph(Dirs::Four, |&c| c == b'.');
 
 ## 検証条件
 
+次の条件は、断りのない限り両方の言語で確かめる。Rust で「panic」と書いた条件は、Nim では `Defect` になることを確かめる。
+
 ### 固定ケース
 
 - **構築:** `from_vec` の `0 × 0`・`0 × 3`・`3 × 0` が高さ・幅を保つ。`0 × 0`・`0 × 3`・`3 × 0`・`2 × 3` で `height`・`width`・`len`・`is_empty` の値を確かめる（空の 3 つは `len() == 0` かつ `is_empty()`）。要素数が合わないと panic。`from_vec(usize::MAX, 2, vec![])` は面積のオーバーフローで panic。`from_rows` は行なしで `0 × 0`、空の行 3 つで `3 × 0`、2 行目が短い・長いと panic。
@@ -177,7 +179,6 @@ let graph = board.to_graph(Dirs::Four, |&c| c == b'.');
 - **`to_graph`:** 壁が孤立頂点（出る辺も入る辺もない）になる。8 方向で、斜めの 2 マスの間にある縦横の 2 マスがどちらも壁でも辺を張る。同じ閉包を書いた `to_graph_by` と、`vertex_count` と全頂点の `edges(u)` が一致する（`Graph` は `PartialEq` を持たない）。始点と終点が同じマスなら `bfs_distance([id(s)], id(s))` が `Some(0)`（通行可能なマス・壁のマスの両方）。
 - **`transpose`・`rotate_cw`:** `2 × 3` の配置。`0 × 3` → `3 × 0`、`3 × 0` → `0 × 3`。`1 × 1`。右回転 4 回と転置 2 回で、高さ・幅とすべての要素が元に戻る。右回転 2 回が要素列の反転に等しい。
 - **`padded`・`unpadded`:** `0 × 0` → `2 × 2`（すべて枠）、`0 × 3` → `2 × 5`、`3 × 0` → `5 × 2`。`padded` の後に `unpadded` で元に戻る。`2 × 2` の `unpadded` は `0 × 0`。高さか幅が 1 なら panic。`from_vec(usize::MAX, 0, vec![])` の `padded` は高さのオーバーフローで panic。`from_vec(usize::MAX - 2, 0, vec![])` の `padded` は面積のオーバーフローで panic。
-- **自由関数:** 各自由関数が同名のメソッドと同じ結果を返す（委譲と引数の変換の確認）。`lib.rs` の `pub mod collection` と同じく、`use competition::*; transpose(&board)` が通らず `grid::transpose(&board)` が通ることを、`compile_fail` と通常の doctest で確かめる。
 
 ### 乱択
 
@@ -196,6 +197,19 @@ release ビルドで、 $H = W = 1000$ の全マス通行可能な盤面に対�
 
 - **乱択:** 各例題で高さ・幅 1〜6 の盤面を作り、Python で求めたのと同じ手順の愚直解（座標の BFS・DFS、Bellman–Ford 法、回転の座標の式）をテスト内に書いて比べる。シードを固定し、失敗した入力を出力する。
 - **実行時間:** `grid_maze`・`grid_components`・`grid_wall_break`・`grid_enclosed` で $H = W = 1000$ の乱択の盤面と、全マスが通行可能な盤面を、入出力を含めて 2 秒以内に処理すること（提出形全体の時間）。`grid_maze` では 1 本道の蛇行する迷路（最短手数が約 $5\cdot 10^5$）も加える。`grid_rotate` は $H = 1, W = 10^6$ と $H = W = 1000$ で `K = 3`。
+
+### Rust に固有の条件
+
+- **自由関数:** 各自由関数が同名のメソッドと同じ結果を返す（委譲と引数の変換の確認）。`lib.rs` の `pub mod collection` と同じく、`use competition::*; transpose(&board)` が通らず `grid::transpose(&board)` が通ることを、`compile_fail` と通常の doctest で確かめる。
+
+### Nim に固有の条件
+
+- **不正な大きさ:** `initGrid` の高さか幅が負のときと、積が `int` に収まらないときに `Defect` になること。
+- **不正な座標:** `id` と添字アクセスが、負の座標や `high(int)`・`low(int)` でも `Defect` になること。
+- **行の型:** `toGrid` に、文字列・`seq`・配列の列と、遅延イテレータを渡せること。遅延イテレータの要素は 1 回ずつ計算すること。
+- **空で大きな盤面:** `high(int) × 0` と `0 × high(int)` の盤面で、`positions`・`transpose`・`rotateCw`・`toGraph` が使えること。
+- **寿命:** 一時的な盤面から作った `rows`・`positions`・`neighbors` を、後から回しても正しい値になること。
+- **大きな入力:** $1000 \times 1000$ の盤面の `toGraph` と `bfsDistances` を合わせた時間の上限は 3 秒とする。
 
 ## 検証の方法と結果
 

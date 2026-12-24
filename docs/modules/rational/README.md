@@ -45,8 +45,8 @@ doAssert initLazyRational(1, 3) < initLazyRational(2, 5)
 
 - `Rational` は、いつも既約（ $\gcd(a, b) = 1$ ）で、 $0$ は $\frac{0}{1}$ とする。同じ数の表し方は 1 つに決まる。
 - `LazyRational` は、約分していない分子・分母のまま持つ。 $\frac{2}{4}$ と $\frac{1}{2}$ は、表し方が違っても `==` で等しい。
-- `T` は、組み込みの符号付き整数（Nim では 64 ビット以下）とする。
-- `T` の最小値は、分子・分母に使えない。演算の結果に現れる場合も対象外とする。
+- `T` は、組み込みの符号付き整数（Nim では 64 ビット以下）とする。Nim の `Natural` などの範囲型は、コンパイルエラーになる。`int` に変換してから渡す。
+- `T` の最小値は、分子・分母に使えない。演算の結果に現れる場合も対象外とする。Nim では、`-d:danger` を付けても `Defect` になる。
 
 ### 桁あふれ
 
@@ -146,10 +146,10 @@ proc reduce*[T](x: LazyRational[T]): LazyRational[T]
 | 整数との四則 | `x + n`・`x - n`・`x * n`・`x / n` | $n$ を $\frac{n}{1}$ とみなした結果。整数は右側だけに置ける |
 | 比較 | `x == y`・`x < y` など | 数としての比較 |
 
-- `+=` などの複合代入も使える。両辺は同じ型とする。`Rational` と `LazyRational` の演算や比較には、どちらかに変換してから使う。
+- `+=` などの複合代入も使え、右辺は整数でもよい。`Rational` と `LazyRational` の演算や比較には、どちらかに変換してから使う。
 - 0 で割ると、Rust では release ビルドでもパニックし、Nim では `Defect` になる。
 - 和と積は、Rust では `iter.sum::<Rational<i64>>()`・`product`、Nim では `it.sum`・`it.product` でも求められる。空なら $0$ ・ $1$ 。
-- **計算量:** `Rational` の四則と、Rust での `Rational` の比較は $O(\log)$ 。整数との和・差、`LazyRational` の四則と比較、Nim での `Rational` の比較は $O(1)$ 。
+- **計算量:** `Rational` の四則と、Rust での `Rational` の大小の比較は $O(\log)$ 。`Rational` の `==`、整数との和・差、`LazyRational` の四則と比較、Nim での `Rational` の比較は $O(1)$ 。
 - **キー:** `Rational` は `HashSet`・`HashMap`・`Table` のキーにできる。`LazyRational` はハッシュ値を持たないので、`Rational` に変換してから使う。
 
 `std/rationals` にも `Rational` と `toRational` がある。Nim では、`std/rationals` を同時に `import` しない。

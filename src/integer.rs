@@ -77,6 +77,7 @@ pub fn gcd_all<T: Integer>(values: impl IntoIterator<Item = T>) -> T {
 /// `values` の全要素の最小公倍数（0 以上）を返す。空なら 1、0 を含めば 0。
 ///
 /// 符号付き整数の最小値は渡さない。先頭からの途中の最小公倍数も、型に収まる必要がある。
+/// 要素数を `n` として、`lcm` を `n` 回呼ぶ時間がかかる。
 ///
 /// ```
 /// use competition::lcm_all;
@@ -167,6 +168,7 @@ where
     /// イテレータの全要素の最小公倍数（0 以上）を返す。空なら 1、0 を含めば 0。
     ///
     /// 符号付き整数の最小値は渡さない。先頭からの途中の最小公倍数も、型に収まる必要がある。
+    /// 要素数を `n` として、`lcm` を `n` 回呼ぶ時間がかかる。
     ///
     /// ```
     /// use competition::IntegerIteratorExt;
@@ -178,9 +180,16 @@ impl<I: Iterator> IntegerIteratorExt for I
 where
     I::Item: Integer,
 {
+    /// イテレータの全要素の最大公約数（0 以上）を返す。空なら 0。
+    ///
+    /// 符号付き整数の最小値は渡さない。要素数を `n` として O(n + log max)。
     fn gcd_all(self) -> Self::Item {
         gcd_all(self)
     }
+    /// イテレータの全要素の最小公倍数（0 以上）を返す。空なら 1、0 を含めば 0。
+    ///
+    /// 符号付き整数の最小値は渡さない。先頭からの途中の最小公倍数も、型に収まる必要がある。
+    /// 要素数を `n` として、`lcm` を `n` 回呼ぶ時間がかかる。
     fn lcm_all(self) -> Self::Item {
         lcm_all(self)
     }

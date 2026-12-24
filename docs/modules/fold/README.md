@@ -10,7 +10,7 @@
 | 一点を足す | 可換で、逆元がある | [`FenwickTree`](../fenwick-tree/README.md) | $O(\log n)$ | $O(\log n)$ |
 | 一点を置き換える | 結合則だけ | [`SegmentTree`](../segment-tree/README.md) | $O(\log n)$ | $O(\log n)$ |
 
-逆元のない可換な演算（`Min`・`Max` など）の `FenwickTree` では、先頭からの区間を集約する `prefix_fold` だけを使える。
+逆元のない可換な演算（`Min`・`Max` など）の `FenwickTree` では、先頭からの区間を集約する `prefix_fold`・`prefixFold` だけを使える。
 
 - ソース: [Rust](../../../src/collection.rs) · [Nim（`prefix_sums`）](../../../nim/src/competition/prefix_sums.nim) · [Nim（`segment_tree`）](../../../nim/src/competition/segment_tree.nim) · [Nim（`fenwick_tree`）](../../../nim/src/competition/fenwick_tree.nim)
 - 内部: [トレイト、設計の判断、検証](internals.md)
@@ -43,8 +43,9 @@ doAssert v.segmentTree(m).fold(1 ..< 3) == 5
 | 操作 | Rust | Nim | 返す値 |
 |---|---|---|---|
 | 区間の集約 | `a.fold(l..r)` | `a.fold(l ..< r)` | $a_l \cdot a_{l+1} \cdots a_{r-1}$ 。 $l = r$ なら $e$ |
+| 全体の集約 | `a.fold(..)` | `a.fold` | $a_0 \cdot a_1 \cdots a_{n-1}$ 。 $n = 0$ なら $e$ |
 
-- 区間は $0 \le l \le r \le n$ とする。それ以外では、Rust ではパニックし、Nim では `Defect` になる。
+- 区間は $0 \le l \le r \le n$ とする。それ以外では、Rust ではパニックし、Nim では `Defect` になる。Rust の `..=usize::MAX` のように、半開区間に直すと添字があふれる範囲でもパニックする。
 - 左にある要素を、必ず演算の左の引数に渡す。可換でない演算でも順序が保たれる。
 - **Rust:** `..`・`l..`・`..r`・`l..=r` も使える。`fold` は各データ構造の固有メソッドなので、`use` は要らない。データ構造の型を限定しない関数を書くときは、`FoldExt` を条件にする。`collection::fold(&a, l..r)` とも書ける。
 - **Nim:** `l .. r`（両端を含む）と、`l .. ^1` のように末尾から数えた範囲も使える。
@@ -66,4 +67,5 @@ fn fold(&self, range: impl RangeBounds<usize>) -> Self::Value;  // FoldExt
 ```nim
 # M は演算の型。FenwickTree・PrefixSums も同じ形
 proc fold*[M, A, B](a: SegmentTree[M]; range: HSlice[A, B]): Value(M)
+proc fold*[M](a: SegmentTree[M]): Value(M)
 ```

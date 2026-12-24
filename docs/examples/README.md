@@ -6,7 +6,7 @@
 
 | 例題 | 使うモジュール | 出典 |
 |---|---|---|
-| [行列のべき乗](library_checker_pow_of_matrix.md) | [モノイド](../modules/monoid/README.md)・[繰り返し二乗法](../modules/binary-power/README.md)・[素数を法とする有限体](../modules/prime-field/README.md) | Library Checker |
+| [行列のべき乗](library_checker_pow_of_matrix.md) | [モノイド](../modules/monoid/README.md)・[繰り返し二乗法](../modules/binary-power/README.md) | Library Checker |
 | [配列の総和・最小値・最大値](algebra_additive_min_max.md) | [代数構造](../modules/algebra/README.md)・[繰り返し二乗法](../modules/binary-power/README.md) | 自作 |
 | [約分と切り上げ](integer_gcd_ceil_div.md) | [整数の補助](../modules/integer/README.md) | 自作 |
 | [分数の和と傾きの種類数](rational_fraction_sum.md) | [有理数](../modules/rational/README.md) | 自作 |
@@ -20,12 +20,12 @@
 
 | 例題 | 使うモジュール | 出典 |
 |---|---|---|
-| [整数の k 乗根](library_checker_kth_root_integer.md) | [整数範囲の二分探索](../modules/binary-search/README.md)・[入力の読み取り](../modules/scanner/README.md) | Library Checker |
+| [整数の k 乗根](library_checker_kth_root_integer.md) | [整数範囲の二分探索](../modules/binary-search/README.md)・[入力の読み取り](../modules/scanner/README.md)（Nim） | Library Checker |
 | [区間に現れる値の種類数](library_checker_static_range_count_distinct.md) | [座標圧縮](../modules/coordinate-compression/README.md)・[カウントテーブル](../modules/count-table/README.md) | Library Checker |
 | [階段を上る最小費用](chmin_dp.md) | [chmin・chmax](../modules/chmin-chmax/README.md) | 自作 |
 | [3 つの整数の最大値と最小値の差](min_max_range.md) | [max・min](../modules/min-max/README.md) | 自作 |
 | [一次関数の区間合成](prefix_sums_composite.md) | [累積和](../modules/prefix-sums/README.md)・[モノイド](../modules/monoid/README.md)・[素数を法とする有限体](../modules/prime-field/README.md) | 自作 |
-| [文字の出現回数](prefix_sums_count.md) | [累積和](../modules/prefix-sums/README.md) | 自作 |
+| [文字の出現回数](prefix_sums_count.md) | [累積和](../modules/prefix-sums/README.md)・[遅延イテレータ](../modules/lazy-iterator/README.md)（Nim） | 自作 |
 | [静的な区間和](library_checker_static_range_sum.md) | [累積和](../modules/prefix-sums/README.md) | Library Checker |
 | [一点代入・区間の一次関数合成](library_checker_point_set_range_composite.md) | [セグメント木](../modules/segment-tree/README.md)・[モノイド](../modules/monoid/README.md)・[素数を法とする有限体](../modules/prime-field/README.md) | Library Checker |
 | [一点加算・区間和](library_checker_point_add_range_sum.md) | [セグメント木](../modules/segment-tree/README.md)・[Fenwick 木](../modules/fenwick-tree/README.md)・[代数構造](../modules/algebra/README.md) | Library Checker |
@@ -66,7 +66,7 @@
 | [最も近い病院までの距離](dijkstra_distances.md) | [Dijkstra 法](../modules/dijkstra/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
 | [最短路の復元（重み付き）](library_checker_shortest_path.md) | [Dijkstra 法](../modules/dijkstra/README.md)・[グラフ](../modules/graph/README.md) | Library Checker |
 | [8 方向で連結な塊の数](grid_components.md) | [グリッド](../modules/grid/README.md)・[深さ優先探索](../modules/dfs/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
-| [8 近傍の地雷の数](grid_mine_count.md) | [グリッド](../modules/grid/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
+| [8 近傍の地雷の数](grid_mine_count.md) | [グリッド](../modules/grid/README.md)・[入力の読み取り](../modules/scanner/README.md)・[遅延イテレータ](../modules/lazy-iterator/README.md)（Nim） | 自作 |
 | [囲まれた空きマスの数](grid_enclosed.md) | [グリッド](../modules/grid/README.md)・[幅優先探索](../modules/bfs/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
 | [壁を壊す回数の最小値](grid_wall_break.md) | [グリッド](../modules/grid/README.md)・[幅優先探索](../modules/bfs/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
 | [盤面の回転](grid_rotate.md) | [グリッド](../modules/grid/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |

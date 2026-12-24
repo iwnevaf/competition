@@ -172,7 +172,7 @@ proc competitionCountTableDense[X](it: X; size: int): seq[int] {.inline.} =
 proc countTableDense*[C](values: C; size: int): seq[int] {.inline.} =
   ## `0 ..< size` の値の出現回数を、長さ `size` の `seq` で返す。`w[x]` が `x` の回数になる。`O(n + size)`。
   ##
-  ## `0 ..< size` の外の値があれば `Defect`。
+  ## `0 ..< size` の外の値があるか、`size` が負なら `Defect`。
   ##
   ## ```nim
   ## doAssert [0, 2, 2, 1].countTableDense(3) == @[1, 1, 2]

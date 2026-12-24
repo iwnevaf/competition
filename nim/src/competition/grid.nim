@@ -40,7 +40,7 @@ const competitionDeltas: array[8, (int, int)] =
 proc initGrid*[T](height, width: int; cells: sink seq[T]): Grid[T] =
   ## 高さ `height`、幅 `width` と、左上から 1 行ずつ並べた値の列 `cells` から盤面を作る。`(r, c)` の値は `cells[r * width + c]` になる。
   ##
-  ## `cells` の長さが `height * width` と異なれば `Defect`。高さか幅が 0 でもよい。`O(1)`。
+  ## `cells` の長さが `height * width` と異なるか、高さか幅が負か、積が `int` に収まらなければ `Defect`。高さか幅が 0 でもよい。`O(1)`。
   doAssert height >= 0 and width >= 0, "高さか幅が負"
   doAssert width == 0 or height <= high(int) div width, "高さと幅の積が int に収まらない"
   doAssert cells.len == height * width, "要素数が高さと幅の積と一致しない"

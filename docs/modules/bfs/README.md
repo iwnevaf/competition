@@ -90,6 +90,9 @@ pub fn zero_one_bfs(&self, sources: impl IntoIterator<Item = usize>) -> Bfs;
 pub fn zero_one_bfs_distances(&self, sources: impl IntoIterator<Item = usize>) -> Vec<Option<usize>>;
 pub fn zero_one_bfs_to(&self, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<BfsGoal>;
 pub fn zero_one_bfs_distance(&self, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<usize>;
+
+// 自由関数。ほかの 7 つも、第 1 引数が g: &Graph<W> になるだけで同じ形
+pub fn bfs<W>(g: &Graph<W>, sources: impl IntoIterator<Item = usize>) -> Bfs;
 ```
 
 ```nim

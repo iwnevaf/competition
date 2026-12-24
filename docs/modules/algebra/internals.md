@@ -42,7 +42,7 @@
 - `Min`・`Max`: 各整数型で結合則・可換性・単位元。型の端の値、同じ値どうし、空の畳み込みが単位元になること。
 - 非可換な演算で、`op` の左右の順序が保たれること。
 
-Library Checker に対応する問題はない。[セグメント木](../segment-tree/internals.md#検証条件)・[Fenwick 木](../fenwick-tree/internals.md)・[Dijkstra 法](../dijkstra/internals.md)の問題で間接的に検証する。
+Library Checker に対応する問題はない。提出形は[例題](../../examples/algebra_additive_min_max.md)で確かめ、[セグメント木](../segment-tree/internals.md#検証条件)・[Fenwick 木](../fenwick-tree/internals.md)・[Dijkstra 法](../dijkstra/internals.md)の問題でも間接的に検証する。
 
 ## 検証の方法と結果
 

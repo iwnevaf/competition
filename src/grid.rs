@@ -56,7 +56,7 @@ pub struct Grid<T> {
 impl<T> Grid<T> {
     /// 高さ `height`、幅 `width` と、左上から 1 行ずつ並べた値の列 `cells` から盤面を作る。`(r, c)` の値は `cells[r * width + c]` になる。
     ///
-    /// `cells` の長さが `height * width` と異なればパニックする。高さか幅が 0 でもよい。`O(1)`。
+    /// `cells` の長さが `height * width` と異なるか、この積が `usize` に収まらなければパニックする。高さか幅が 0 でもよい。`O(1)`。
     pub fn from_vec(height: usize, width: usize, cells: Vec<T>) -> Self {
         let expected = height
             .checked_mul(width)

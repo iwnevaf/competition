@@ -63,7 +63,7 @@ proc collect*[X: Iter](it: X; C: typedesc[SortedSet]): SortedSet[IterItem(X)]
 | 空にする | `t.clear` | すべて消す | なし |
 | 集合への追加・削除 | `s.set(k, true)`・`s.set(k, false)` | $k$ を含む・含まないようにする | なし |
 
-- `clear` 以外は $O(\log n)$ 。戻り値は使わなくてもよい。
+- `clear` は $O(n)$ 、それ以外は $O(\log n)$ 。戻り値は使わなくてもよい。
 - `t[k] = v` では登録できない。登録には `set` を使う。
 - 集合では、`insertIfAbsent(k, true)` が追加、`erase(k)` が削除で、`erase` は含まれていれば `some(true)` を返す。`popFirst`・`popLast` は要素の `some` を返す。`addAt`・`chminAt`・`chmaxAt` はない。
 
@@ -125,7 +125,7 @@ proc last*[K](s: SortedSet[K]): Option[K]
 | 未満 | `t.rangeUntil(r)` | $k < r$ |
 | 以下 | `t.rangeThrough(r)` | $k \le r$ |
 
-- 作るのに $O(\log n)$ 、走査は 1 要素あたり償却 $O(1)$ 。
+- `iter` を作るのは $O(1)$ 、`range` 系を作るのは $O(\log n)$ 。走査は 1 要素あたり償却 $O(1)$ 。
 - `rev` を付けると降順になる。 $x$ 以上で最小は `t.rangeFrom(x).first`、 $x$ 以下で最大は `t.rangeThrough(x).rev.first` と書く。
 - 走査が終わるまで `t` を変更しない。
 - `range` は `l ..< r` ではなく、2 つの値で受ける。文字列や組のキーにも使える。

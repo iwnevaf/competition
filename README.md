@@ -19,6 +19,8 @@ fn solve(sc: &mut Scanner) {
 ```
 
 ```nim
+import competition
+
 proc solve(sc: Scanner) =
   let (h, _) = (sc.nextInt, sc.nextInt)
   let board = sc.readSeq(h, s => s.nextString).toGrid
@@ -64,7 +66,7 @@ contest/              解答用プロジェクト
 
 ## ツールの使い方
 
-解答の作成から提出までを `cpt` で行う。どのディレクトリからでも、問題名だけで呼べる。
+解答の作成から提出までを `cpt` で行う（Windows には対応しない）。どのディレクトリからでも、問題名だけで呼べる。
 
 | コマンド | すること |
 |---|---|

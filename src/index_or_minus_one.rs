@@ -34,7 +34,7 @@ impl_unsigned_to_signed!(
     u128 => i128,
 );
 
-/// 値 `i` があれば `i`、なければ `-1` を、同じ幅の符号付き整数で返す（`Option<usize>` なら `isize`）。
+/// 値 `i` があれば `i`、なければ `-1` を、同じ幅の符号付き整数で返す（`Option<usize>` なら `isize`）。O(1)。
 ///
 /// `i` が符号付き整数の最大値を超えるときはパニックする。
 ///
@@ -48,7 +48,7 @@ pub fn to_signed_or_minus_one<T: UnsignedToSigned>(value: Option<T>) -> T::Signe
     value.map_or_else(T::minus_one, T::to_signed)
 }
 
-/// 値 `i` があれば `i`、なければ `-1` の 10 進表記を返す。`Some(3)` は `"3"`、`None` は `"-1"`。
+/// 値 `i` があれば `i`、なければ `-1` の 10 進表記を返す。`Some(3)` は `"3"`、`None` は `"-1"`。桁数に比例する時間がかかる。
 ///
 /// `i` が符号付き整数の最大値を超えるときはパニックする。
 pub fn to_string_or_minus_one<T: UnsignedToSigned>(value: Option<T>) -> String {
@@ -67,11 +67,11 @@ pub fn to_string_or_minus_one<T: UnsignedToSigned>(value: Option<T>) -> String {
 pub trait IndexOrMinusOne {
     /// 同じ幅の符号付き整数型。
     type Signed;
-    /// 値 `i` があれば `i`、なければ `-1` を、同じ幅の符号付き整数で返す（`Option<usize>` なら `isize`）。
+    /// 値 `i` があれば `i`、なければ `-1` を、同じ幅の符号付き整数で返す（`Option<usize>` なら `isize`）。O(1)。
     ///
     /// `i` が符号付き整数の最大値を超えるときはパニックする。
     fn to_signed_or_minus_one(self) -> Self::Signed;
-    /// 値 `i` があれば `i`、なければ `-1` の 10 進表記を返す。`Some(3)` は `"3"`、`None` は `"-1"`。
+    /// 値 `i` があれば `i`、なければ `-1` の 10 進表記を返す。`Some(3)` は `"3"`、`None` は `"-1"`。桁数に比例する時間がかかる。
     ///
     /// `i` が符号付き整数の最大値を超えるときはパニックする。
     fn to_string_or_minus_one(self) -> String;
@@ -79,13 +79,13 @@ pub trait IndexOrMinusOne {
 
 impl<T: UnsignedToSigned> IndexOrMinusOne for Option<T> {
     type Signed = T::Signed;
-    /// 値 `i` があれば `i`、なければ `-1` を、同じ幅の符号付き整数で返す（`Option<usize>` なら `isize`）。
+    /// 値 `i` があれば `i`、なければ `-1` を、同じ幅の符号付き整数で返す（`Option<usize>` なら `isize`）。O(1)。
     ///
     /// `i` が符号付き整数の最大値を超えるときはパニックする。
     fn to_signed_or_minus_one(self) -> T::Signed {
         to_signed_or_minus_one(self)
     }
-    /// 値 `i` があれば `i`、なければ `-1` の 10 進表記を返す。`Some(3)` は `"3"`、`None` は `"-1"`。
+    /// 値 `i` があれば `i`、なければ `-1` の 10 進表記を返す。`Some(3)` は `"3"`、`None` は `"-1"`。桁数に比例する時間がかかる。
     ///
     /// `i` が符号付き整数の最大値を超えるときはパニックする。
     fn to_string_or_minus_one(self) -> String {

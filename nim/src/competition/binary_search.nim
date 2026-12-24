@@ -57,6 +57,7 @@ template firstTrue*[A, B: SomeInteger](range: HSlice[A, B]; f: untyped): untyped
   ##
   ## `f` は `x => 条件` の形で書く。範囲の中で偽から真へ一度だけ切り替わる（全部が偽、全部が真でもよい）こと。
   ## 空の範囲では `f` を呼ばない。始端が終端より大きい範囲と、`l .. high(T)` で該当する値がない場合は `Defect`。
+  ## 範囲の両端は同じ整数型にする（`int` と `int64` は混ぜてよい）。
   ## 判定は `O(log(n + 1))` 回（`n` は範囲の長さ）。
   ##
   ## ```nim
@@ -71,6 +72,7 @@ template lastTrue*[A, B: SomeInteger](range: HSlice[A, B]; f: untyped): untyped 
   ##
   ## `f` は `x => 条件` の形で書く。範囲の中で真から偽へ一度だけ切り替わる（全部が真、全部が偽でもよい）こと。
   ## 空の範囲では `f` を呼ばずに `none` を返す。始端が終端より大きい範囲は `Defect`。
+  ## 範囲の両端は同じ整数型にする（`int` と `int64` は混ぜてよい）。
   ## 判定は `O(log(n + 1))` 回（`n` は範囲の長さ）。
   ##
   ## ```nim

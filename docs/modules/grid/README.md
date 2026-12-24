@@ -59,7 +59,7 @@ doAssert g.bfsDistance([board.id((0, 0))], board.id((1, 2))) == some(3)
 | `Grid::from_vec(h, w, cells)` | `initGrid(h, w, cells)` | $a_{r,c} = \mathrm{cells}[rw + c]$ | $O(1)$ |
 
 - `from_rows` の幅は、最初の行の長さになる。行がなければ $0 \times 0$ 。
-- **前提:** `from_rows` では、すべての行の長さが等しい。`from_vec` では、`cells` の長さが $hw$ に等しい。それ以外なら、Rust ではパニックし、Nim では `Defect` になる。
+- **前提:** `from_rows` では、すべての行の長さが等しい。`from_vec` では、 $hw$ が `usize`・`int` に収まり、`cells` の長さが $hw$ に等しい。Nim では $h, w$ は負でない。満たさなければ、Rust ではパニックし、Nim では `Defect` になる。
 - 入力から作るには、Rust では `Grid::from_rows(sc.vec(h, Scanner::bytes))` と書き、値は `u8`（`b'#'` など）になる。Nim では `sc.readSeq(h, s => s.nextString).toGrid` と書き、値は `char` になる。
 
 ```rust
@@ -134,12 +134,16 @@ proc `[]=`*[T](g: var Grid[T]; p: Pos; x: sink T)
 - `rows` の行は、Rust では `&[T]`、Nim では読み取り専用のビューで、盤面を参照する。Nim で文字の行を出力するには、`row.collect(string)` で文字列にする。
 
 ```rust
+pub enum Dirs { Four, Eight }
+
 pub fn positions(&self) -> impl Iterator<Item = Pos> + use<T>;
 pub fn rows(&self) -> impl ExactSizeIterator<Item = &[T]> + '_;
 pub fn neighbors(&self, p: Pos, dirs: Dirs) -> impl Iterator<Item = Pos> + use<T>;
 ```
 
 ```nim
+type Dirs* {.pure.} = enum Four, Eight
+
 proc positions*[T](g: Grid[T]): auto
 template rows*[T](g: Grid[T]): untyped
 proc neighbors*[T](g: Grid[T]; p: Pos; dirs: Dirs): auto
@@ -159,7 +163,7 @@ proc neighbors*[T](g: Grid[T]; p: Pos; dirs: Dirs): auto
 - 探索には `g.id(p)` を渡し、結果の頂点は `g.pos(id)` で座標に戻す。
 - `edge` は、 $p$ を番号の昇順に、 $q$ を `neighbors(p, dirs)` の順に見て、それぞれ 1 回ずつ呼ぶ。辺の添字は、加えた順に $0$ から付く。
 - **前提:** `passable` は、同じマスに対していつも同じ結果を返す。呼ぶ回数と順は決めていない。
-- 時間は $O(n)$ 。 $1000 \times 1000$ の全マスを通れる盤面では、Rust 版で 4 方向が約 100 MiB、8 方向が約 200 MiB のメモリを使う（[計測](internals.md#メモリ量の見積もり)）。
+- 時間は $O(n)$ 。 $1000 \times 1000$ の全マスを通れる盤面では、Rust 版で 4 方向が約 100 MiB、8 方向が約 200 MiB のメモリを使う（[計測](internals.md#メモリ量の見積もり)）。Nim 版は、壁の数によらず、1 マスあたり 4 本（8 方向では 8 本）の辺の領域を先に確保する。
 
 ```rust
 pub fn to_graph(&self, dirs: Dirs, passable: impl Fn(&T) -> bool) -> Graph<()>;

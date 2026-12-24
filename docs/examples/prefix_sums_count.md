@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `prefix_sums_count`）
 
-使うモジュール: [累積和](../modules/prefix-sums/README.md)
+使うモジュール: [累積和](../modules/prefix-sums/README.md)、[遅延イテレータ](../modules/lazy-iterator/README.md)（Nim）
 
 ## 問題文
 

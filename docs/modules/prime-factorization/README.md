@@ -126,7 +126,8 @@ proc primesUpTo*(limit: int): seq[int]
 | 約数 | `s.divisors(n)` | `s.divisors(n)` | 約数の列 |
 
 - **範囲:** どの照会も $n \le N^2$ まで使える。 $N = \lceil \sqrt{\max n} \rceil$ として作れば足りるが、 $n > N$ の照会は遅くなる。
-- `SpfSieve` の上限は $N < 2^{32}$ とする。
+- 照会の範囲は、 $n$ が $0$ や $1$ のときも調べる。 $n > N^2$ なら、Rust ではパニックし、Nim では `Defect` になる。Nim では負の $n$ も `Defect` になる。
+- `SpfSieve` の上限は $N < 2^{32}$ とする。 $N \ge 2^{32}$ なら、Rust ではパニックし、Nim では `Defect` になる。Nim では、どちらの篩も負の $N$ で `Defect` になる。
 - 篩は $N = 10^7$ で、素数の列が約 5.3 MB、表が `BitSieve` で約 0.6 MB、`SpfSieve` で約 10 MB になる。
 
 | 照会の計算量 | `BitSieve` | `SpfSieve` |
@@ -139,7 +140,10 @@ proc primesUpTo*(limit: int): seq[int]
 | `divisors` | `factorize` $+ O(\tau \log \tau)$ | `factorize` $+ O(\tau \log \tau)$ |
 
 ```rust
-// BitSieve も同じ
+pub struct BitSieve { /* 非公開 */ }
+pub struct SpfSieve { /* 非公開 */ }
+
+// どちらの篩も同じ
 pub fn new(limit: usize) -> Self;
 pub fn limit(&self) -> usize;
 pub fn primes(&self) -> &[usize];
@@ -150,6 +154,8 @@ pub fn divisors(&self, n: usize) -> Vec<usize>;
 ```
 
 ```nim
+type BitSieve* = object
+type SpfSieve* = object
 proc initBitSieve*(limit: int): BitSieve
 proc initSpfSieve*(limit: int): SpfSieve
 proc limit*(s: BitSieve | SpfSieve): int

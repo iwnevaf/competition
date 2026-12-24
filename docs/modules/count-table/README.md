@@ -10,7 +10,7 @@
 | 例題 | 使う操作 |
 |---|---|
 | [区間に現れる値の種類数](../../examples/library_checker_static_range_count_distinct.md) | `count_table` |
-| [回数の直接指定](../../examples/set_counts.md) | `set`・`total`・`distinct` |
+| [在庫数の上書き](../../examples/set_counts.md) | `set`・`total`・`distinct` |
 
 ```rust
 use competition::{CountTable, count_table, count_table_dense};
@@ -60,7 +60,7 @@ $$
 | 配列で数える | `count_table_dense(v, m)`、`v.into_iter().count_table_dense(m)` | `v.countTableDense(m)` | 長さ $m$ の列 $w$ 。 $w_x = \lvert \lbrace i \mid v_i = x \rbrace \rvert$ | $O(n + m)$ |
 
 - $n$ は列 $v$ の長さとする。
-- `count_table_dense` は、 $0 \le v_i < m$ でない値があると、Rust ではパニックし、Nim では `Defect` になる。返すのは普通の `Vec`・`seq` なので、その後の更新は `w[x] += 1` と書く。
+- `count_table_dense` は、 $0 \le v_i < m$ でない値があると、Rust ではパニックし、Nim では `Defect` になる。返すのは普通の `Vec`・`seq` なので、その後の更新は `w[x] += 1` と書く。Nim で $m$ が負なら `Defect` になる。
 - **Rust:** メソッドの形で呼ぶには `use competition::CountTableExt;` が要る。
 - **Nim:** 型の名前は、標準ライブラリの `CountTable` と区別するため `SortedCountTable` とする。
 
@@ -135,7 +135,7 @@ proc clear*[K](t: var SortedCountTable[K])
 | 最頻値 | `t.mode()` | `t.mode` | $t(x)$ が最大のキー $x$ と $t(x)$ の組。同数なら最小の $x$ 。空なら `None`・`none` | $O(d)$ |
 | 走査 | `t.iter()` | `t.iter` | $(x, t(x))$ を $x$ の昇順に。 $t(x) > 0$ のものだけ | 全体で $O(d)$ |
 
-- `t.entries()`（Rust では `use competition::EntriesExt;`、Nim では `t.entries`）は、`iter` と同じ組を同じ順に返す。
+- `t.entries()`（Rust では `use competition::EntriesExt;`、Nim では `t.entries`）は、`iter` と同じ組を同じ順に返す。Rust の `iter` は回数を値で、`entries` は回数も参照で返す。
 - `==` は、すべてのキーの回数が等しいかを返す。作った順序にはよらない。
 - **Rust:** `lookup`・`has_key`・`len` には、それぞれ `use competition::LookupExt;`・`HasKeyExt`・`LenExt` が要る。`for (x, k) in t` と書くと、キーを所有して昇順に走査する。`String` のキーは `t.count("a")`・`t.remove("a")` のように `&str` で引ける（`lookup`・`has_key`・`erase` は `&String` で渡す）。
 - **Nim:** `t.iter` は `rev` で降順にも走査できる。`$` と `hash` も使える。

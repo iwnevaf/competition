@@ -1,4 +1,4 @@
-/// `true` なら `"Yes"`、`false` なら `"No"` を返す。
+/// `true` なら `"Yes"`、`false` なら `"No"` を返す。O(1)。
 ///
 /// ```
 /// use competition::yes_no;
@@ -11,7 +11,7 @@ pub fn yes_no(value: bool) -> &'static str {
 
 /// 真偽値を出力用の文字列に変えるメソッド `b.yes_no()`。使うには `use competition::YesNo;` が要る。
 pub trait YesNo {
-    /// `true` なら `"Yes"`、`false` なら `"No"` を返す。
+    /// `true` なら `"Yes"`、`false` なら `"No"` を返す。O(1)。
     ///
     /// ```
     /// use competition::YesNo;
@@ -22,7 +22,7 @@ pub trait YesNo {
 }
 
 impl YesNo for bool {
-    /// `true` なら `"Yes"`、`false` なら `"No"` を返す。
+    /// `true` なら `"Yes"`、`false` なら `"No"` を返す。O(1)。
     fn yes_no(self) -> &'static str {
         yes_no(self)
     }

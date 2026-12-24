@@ -10,7 +10,7 @@ Rust の `Iterator` と同じ感覚で、列の処理をつなげて書く。途
 | 例題 | 使う操作 |
 |---|---|
 | [昇順かどうかの判定](../../examples/yes_no_sorted.md) | `windows`・`all` |
-| [範囲中の文字数](../../examples/prefix_sums_count.md) | `iter`・`map` |
+| [文字の出現回数](../../examples/prefix_sums_count.md) | `iter`・`map` |
 | [条件を満たす最初の位置](../../examples/first_index_or_minus_one.md) | `position` |
 | [値の位置の照会](../../examples/queries_or_minus_one.md) | `map`・`position`・`collect` |
 | [8 近傍の地雷の数](../../examples/grid_mine_count.md) | `filter`・`count` |
@@ -84,7 +84,7 @@ for (i, x) in a.iter.enumerate.take(2):
 
 - `zip`・`chain` の引数と、`flatMap`・`flatten` の内側には、`iter` を呼べる値なら何でも渡せる。`chain` でつなげる列の要素は、同じ型でなければならない。
 - `take`・`skip` に負の値、`stepBy` に $0$ 以下の値を渡すと `Defect` になる。
-- **`rev` を使える列:** 範囲、`seq` などの列、`Deque`、`Option`、`once`、`windows`・`chunks` と、それらに `map`・`filter`・`filterMap`・`inspect`・`chain`・`rev` をつなげたもの。長さが分かるものは、`enumerate`・`zip`・`take`・`skip`・`stepBy` の後でも使える。それ以外ではコンパイルエラーになる。個数が `high(int)` 以上の範囲では、`enumerate`・`zip`・`stepBy` などの後の `rev` は `Defect` になる。
+- **`rev` を使える列:** 範囲、`seq` などの列、`Deque`、`Option`、[`SortedTable`・`SortedSet`](../sorted-table/README.md)、`once`、`windows`・`chunks` と、それらに `map`・`filter`・`filterMap`・`inspect`・`chain`・`rev` をつなげたもの。長さが分かるものは、`enumerate`・`zip`・`take`・`skip`・`stepBy` の後でも使える。それ以外ではコンパイルエラーになる。個数が `high(int)` 以上の範囲では、`enumerate`・`zip`・`stepBy` などの後の `rev` は `Defect` になる。
 - `mapWhile`・`scan` は、`none` になった後も `next` を呼び続けると、残りの要素を処理する（`takeWhile` は終わったままになる）。`for` や結果を取り出す操作では、`none` で終わる。
 - **計算量:** 作る操作は $O(1)$ で、要素を取り出すたびに、つなげた操作の数に比例する時間がかかる（ラムダの計算は別）。範囲と `seq` などの列に対する `skip`・`stepBy` は、飛ばす個数によらず $O(1)$ で進む。`map`・`filter` などの後では、1 つずつ進める。`filter` などは、条件に合う要素まで進める。
 
@@ -164,6 +164,7 @@ doAssert it.collect == @[5]
 - `import competition` した後に、`system` の `once:` ブロックを使う。同じ名前の `once(x)` と衝突する。
 - 2 重以上のラムダの内側で、本体で別のクロージャを作る（`x => (0 .. x).iter.map(y => (…; a.sort(proc …); …))`）。`inconsistent environment type` というエラーになる。内側の処理を手続きに切り出して呼ぶ。
 - 2 重以上のラムダの内側で、外側の手続きの `result` を使う。変数に入れてから使う。
+- 同じ名前で多重定義した局所的な手続きのうち、一方だけをラムダの中で呼ぶ。`ambiguous identifier` というエラーになる。手続きの名前を変える。
 - 局所的なテンプレートが使う外側の変数を、同じラムダの中で直接も使う。コンパイルエラー（`illegal capture`）になるので、テンプレートを手続きにする。
 
 `std/sugar` を同時に `import` すると、sugar の `collect(for …)`（引数 1 つの形）はイテレータの `collect` と衝突して使えない。`collect(initHashSet()): …` のように、初期化の呼び出しを渡す形も使えない。`collect(newSeq, for …)` は使える。

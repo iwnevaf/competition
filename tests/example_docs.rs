@@ -39,7 +39,9 @@ fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<Str
                     index + 1
                 ));
             }
-            samples |= line == "## サンプル";
+            if line.starts_with("## ") {
+                samples = line == "## サンプル";
+            }
             if !line.trim().is_empty() {
                 without_block(previous)?;
                 previous = line;
@@ -201,9 +203,9 @@ fn every_source_is_documented() {
             let crlf = path
                 .extension()
                 .is_some_and(|extension| extension == "in" || extension == "out")
-                && fs::read(path.with_extension("in"))
-                    .unwrap()
-                    .contains(&b'\r');
+                && [path.clone(), path.with_extension("in")]
+                    .iter()
+                    .any(|file| fs::read(file).is_ok_and(|bytes| bytes.contains(&b'\r')));
             assert!(
                 !listed
                     || embedded.contains(&target)

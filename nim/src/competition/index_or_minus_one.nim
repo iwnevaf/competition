@@ -10,7 +10,7 @@ template competitionSigned(T: typedesc[SomeInteger]): typedesc =
   else: T
 
 proc orMinusOne*[T: SomeInteger | system.range](value: Option[T]): auto =
-  ## 値 `i` があれば `i`、なければ `-1` を返す。整数の `Option` に使える。
+  ## 値 `i` があれば `i`、なければ `-1` を返す。整数の `Option` に使える。`O(1)`。
   ##
   ## 符号なし整数は、同じ幅の符号付き整数にして返す。収まらない値なら `Defect`。`Natural` などの範囲型は、元の整数型で返す。
   ##

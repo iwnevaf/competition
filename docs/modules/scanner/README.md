@@ -15,7 +15,7 @@
 | [盤面への照会](../../examples/scanner_grid_query.md) | `vec`・`chars`・`usize1` |
 | [整数の総和](../../examples/scanner_signed_sum.md) | `i64s`・`ints` |
 | [数当て](../../examples/scanner_guess_number.md) | `interactive`・`string` |
-| [整数の k 乗根](../../examples/library_checker_kth_root_integer.md) | `u64`・`nextUint64` |
+| [整数の k 乗根](../../examples/library_checker_kth_root_integer.md) | `read(uint64)`（Nim のみ） |
 
 [盤面](../grid/README.md)の例題でも、盤面の読み取りに使う。
 
@@ -64,6 +64,7 @@ doAssert sc.nextString == "abc"
 - **インタラクティブ問題の出力:** 1 行ごとに送り出す必要がある。Rust の `println!` と Nim の `echo` は、行ごとに送り出す。Nim の `stdout.writeLine` は送り出さないので、使わない。
 
 ```rust
+pub struct Scanner { /* 非公開 */ }
 pub fn new(input: impl Into<String>) -> Self;
 pub fn from_reader(reader: impl BufRead + 'static) -> Self;
 pub fn interactive() -> Self;
@@ -129,7 +130,7 @@ proc chars*(sc: Scanner): seq[char]
 | 整数を $n$ 個 | `sc.usizes(n)`・`sc.i64s(n)` など、整数型の名前に `s` を付けたメソッド | `sc.ints(n)` |
 | `f` で $n$ 回読んだ値 | `sc.vec(n, f)` | `sc.readSeq(n, f)` |
 
-- `f` は `sc` を受け取って値を 1 つ返す関数で、 $n$ 回、順に呼ぶ。結果を呼んだ順に並べて返す。 $n = 0$ なら何も読まない。
+- `f` は `sc` を受け取って値を 1 つ返す関数で、 $n$ 回、順に呼ぶ。結果を呼んだ順に並べて返す。 $n = 0$ なら何も読まない。Nim で $n$ が負なら `Defect` になる。
 - 盤面は `sc.vec(h, Scanner::bytes)`・`sc.readSeq(h, s => s.nextString)`、組の列は `sc.vec(m, |sc| (sc.usize1(), sc.usize1()))`・`sc.readSeq(m, s => (s.nextInt1, s.nextInt1))` と書く。
 - Rust の `u8s(n)` は、数値を $n$ 個読む。1 つのトークンをバイト列にするのは `bytes()` である。
 

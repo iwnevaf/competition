@@ -42,7 +42,7 @@ macro_rules! impl_sequence {
             where
                 Self: 'a;
 
-            /// `(添字, 要素への参照)` を添字の昇順に返す。
+            /// `(添字, 要素への参照)` を添字の昇順に返す。全体の走査は O(n)。
             fn entries(&self) -> impl Iterator<Item = (usize, &T)> {
                 self.iter().enumerate()
             }

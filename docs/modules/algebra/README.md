@@ -33,6 +33,10 @@ doAssert a.iter.fold(identity(smaller), (x, y) => op(smaller, x, y)) == -1
 doAssert identity(Max[int]()) == low(int)
 ```
 
+## 値
+
+`Additive`・`Min`・`Max` の値 $m$ は、型 `T` の値の二項演算 $\cdot$ と、その単位元 $e$ を表す。すべての $x$ で $e \cdot x = x \cdot e = x$ が成り立つ。 $x \cdot y = y \cdot x = e$ となる $y$ を $x$ の**逆元**と呼ぶ。
+
 ## 用意している演算
 
 `i64`・`int` は例で、組み込みの整数型すべてで使える。
@@ -43,9 +47,9 @@ doAssert identity(Max[int]()) == low(int)
 | `Min::<i64>::new()` | `Min[int]()` | $\min(x, y)$ | 型の最大値 | なし | はい |
 | `Max::<i64>::new()` | `Max[int]()` | $\max(x, y)$ | 型の最小値 | なし | はい |
 
-- 演算を直接使うには、Rust では `use competition::Monoid;` を添えて `m.op(&x, &y)`・`m.identity()`、Nim では `op(m, x, y)`・`identity(m)` と書く。どれも $O(1)$ 。
+- 演算を直接使うには、Rust では `use competition::Monoid;` を添えて `m.op(&x, &y)`・`m.identity()`、Nim では `op(m, x, y)`・`identity(m)` と書く。逆元は、Rust では `use competition::Group;` を添えて `m.inv(&x)`、Nim では `inv(m, x)` で求める。どれも $O(1)$ 。
 - **あふれ:** `Additive` で値があふれたときの挙動は、値の型の加算に従う。符号付き整数の最小値の逆元は型に収まらないので、使わない。符号なし整数には逆元がない。
-- 浮動小数点数は、和の結合則が丸めで成り立たないため、対象外とする。
+- 浮動小数点数は、和の結合則が丸めで成り立たないため、対象外とする。Nim の `zero(float)` は使えるが、`Additive[float]` は対象外である。
 - `Additive` は、[有限体](../prime-field/README.md)と[有理数](../rational/README.md)でも使える。
 - 大小が等しくても区別できる値では、`Min` は左の値、`Max` は右の値を返す。
 

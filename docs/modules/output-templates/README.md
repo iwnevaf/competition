@@ -64,7 +64,7 @@ proc yesNo*(value: bool): string
 | `x.to_signed_or_minus_one()`（`IndexOrMinusOne`）・`to_signed_or_minus_one(x)` | `x.orMinusOne` | 値 $i$ があれば $i$ 、なければ $-1$ 。型は、同じ幅の符号付き整数 |
 | `x.to_string_or_minus_one()`（`IndexOrMinusOne`）・`to_string_or_minus_one(x)` | `$x.orMinusOne` | 上の値の 10 進表記 |
 
-- **使える型:** Rust では符号なし整数（`usize`・`u64` など）の `Option`。符号付き整数の `Option` には、`x.unwrap_or(-1)` を使う。Nim では、すべての整数型の `Option`。
+- **使える型:** Rust では符号なし整数（`usize`・`u64` など）の `Option`。符号付き整数の `Option` には、`x.unwrap_or(-1)` を使う。Nim では、すべての整数型の `Option`。`Natural` などの範囲型は、元の整数型で返す。
 - **前提:** 値は、同じ幅の符号付き整数で表せる。表せなければ、Rust ではパニックし、Nim では `Defect` になる。
 - 1 始まりの位置を答えるときは、先に `x.map(|i| i + 1)` で 1 を足す。
 

@@ -142,8 +142,8 @@ fn swap(&mut self, i: usize, j: usize);
 # seq・配列の場合。表では i: int が key: sink K になる
 proc set*[T](a: var openArray[T]; i: int; val: sink T)
 proc addAt*[T](a: var openArray[T]; i: int; delta: sink T)
-proc chminAt*[T](a: var openArray[T]; i: int; val: sink T): bool
-proc chmaxAt*[T](a: var openArray[T]; i: int; val: sink T): bool
+proc chminAt*[T](a: var openArray[T]; i: int; val: sink T): bool {.discardable.}
+proc chmaxAt*[T](a: var openArray[T]; i: int; val: sink T): bool {.discardable.}
 proc swap*[T](a: var openArray[T]; i, j: int)
 ```
 
@@ -158,6 +158,7 @@ proc swap*[T](a: var openArray[T]; i, j: int)
 - 集合の `insert_if_absent(k, false)` と、回数表の `insert_if_absent(k, 0)` は、何も登録せず偽を返す。
 - 回数表の `erase` は、そのキーを全件消して、消す前の回数を返す。1 件だけ減らすには `remove` を使う。
 - `clear` は $O(n)$ （ハッシュ表では容量に比例する）。
+- **Nim:** `insertIfAbsent` と `erase` の戻り値は使わなくてもよい。
 
 ```rust
 fn insert_if_absent(&mut self, key: Self::Key, value: Self::Value) -> bool;
@@ -167,8 +168,8 @@ fn clear(&mut self);
 
 ```nim
 # 表の場合。集合では値の型が bool になる。clear は、表と集合では標準のものを使う
-proc insertIfAbsent*[K, V](t: var Table[K, V]; key: sink K; val: sink V): bool
-proc erase*[K, V](t: var Table[K, V]; key: K): Option[V]
+proc insertIfAbsent*[K, V](t: var Table[K, V]; key: sink K; val: sink V): bool {.discardable.}
+proc erase*[K, V](t: var Table[K, V]; key: K): Option[V] {.discardable.}
 proc clear*[T](a: var seq[T])
 ```
 
@@ -183,7 +184,7 @@ proc clear*[T](a: var seq[T])
 | 途中に挿入 | `a.insert_at(i, v)` | `a.insertAt(i, v)` | 位置 $i$ に $v$ を入れ、 $i$ 以降を 1 つ右にずらす | なし | $O(n)$ | `InsertAtExt` |
 | 途中を削除 | `a.remove_at(i)` | `a.removeAt(i)` | 位置 $i$ を除き、後ろを 1 つ左に詰める | 除いた値 | $O(n)$ | `RemoveAtExt` |
 
-`insert_at` は $0 \le i \le n$ 、`remove_at` は $0 \le i < n$ でなければ、何も変えずに Rust ではパニックし、Nim では `Defect` になる。
+`insert_at` は $0 \le i \le n$ 、`remove_at` は $0 \le i < n$ でなければ、何も変えずに Rust ではパニックし、Nim では `Defect` になる。Nim の `removeAt` の戻り値は使わなくてもよい。
 
 ```rust
 fn push(&mut self, value: Self::Value);
@@ -194,7 +195,7 @@ fn remove_at(&mut self, index: usize) -> Self::Value;
 
 ```nim
 proc insertAt*[T](a: var seq[T]; i: int; val: sink T)
-proc removeAt*[T](a: var seq[T]; i: int): T
+proc removeAt*[T](a: var seq[T]; i: int): T {.discardable.}
 ```
 
 ## 型を限定しない関数

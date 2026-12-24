@@ -10,7 +10,6 @@
 | 例題 | 使う操作 |
 |---|---|
 | [行列の積](../../examples/library_checker_matrix_product.md) | `+=`・`*` |
-| [行列の累乗](../../examples/library_checker_pow_of_matrix.md) | `Fp` を成分とする行列のモノイド |
 | [一次関数の区間合成](../../examples/prefix_sums_composite.md) | `inv`、四則 |
 | [一点代入・区間の一次関数合成](../../examples/library_checker_point_set_range_composite.md) | 四則 |
 
@@ -68,6 +67,10 @@ pub fn new<T>(value: T) -> Self
 where
     Self: From<T>;
 pub const fn value(self) -> u32;
+
+pub const MODULUS: u32;
+pub const ZERO: Self;
+pub const ONE: Self;
 ```
 
 ```nim
@@ -75,6 +78,8 @@ type Fp*[P: static int] = object
 proc init*[P: static int](t: typedesc[Fp[P]]; x: SomeInteger): Fp[P]
 proc value*[P: static int](x: Fp[P]): int
 proc modulus*[P: static int](t: typedesc[Fp[P]]): int
+proc zero*[P: static int](t: typedesc[Fp[P]]): Fp[P]
+proc one*[P: static int](t: typedesc[Fp[P]]): Fp[P]
 proc parse*[P: static int](t: typedesc[Fp[P]]; s: openArray[char]): Fp[P]
 ```
 

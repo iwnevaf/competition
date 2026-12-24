@@ -118,7 +118,6 @@ proc parse*[T: SomeFloat](t: typedesc[T]; s: openArray[char]): T =
     for i, c in s: token[i] = c
     competitionStrtof(token.cstring, nil)
   else:
-    ## 標準の手続きは `infinity` を読めない。
     if s[^1] in {'y', 'Y'}: return if s[0] == '-': -Inf else: Inf
     var x: BiggestFloat
     discard parseBiggestFloat(s, x)
@@ -166,7 +165,7 @@ proc competitionReadSeq[F](sc: Scanner; n: int; f: F): auto =
   for _ in 0 ..< n: result.add f.call(sc)
 
 template readSeq*(sc: Scanner; n: int; f: untyped): untyped =
-  ## `f(sc)` を `n` 回呼び、戻り値を呼んだ順に並べた `seq` を返す。`n = 0` なら何も読まない。
+  ## `f(sc)` を `n` 回呼び、戻り値を呼んだ順に並べた `seq` を返す。`n = 0` なら何も読まず、`n` が負なら `Defect`。
   ##
   ## ```nim
   ## let sc = initScanner("ab cd 1 2 2 3")
@@ -198,7 +197,7 @@ proc nextString*(sc: Scanner): string =
   sc.nextToken
 
 proc ints*(sc: Scanner; n: int): seq[int] =
-  ## 次の `n` 個のトークンを `int` として読み、順に並べて返す。トークンが足りないか、変換できなければ `Defect`。
+  ## 次の `n` 個のトークンを `int` として読み、順に並べて返す。トークンが足りないか、変換できないか、`n` が負なら `Defect`。
   sc.readSeq(n, s => s.nextInt)
 
 proc chars*(sc: Scanner): seq[char] =

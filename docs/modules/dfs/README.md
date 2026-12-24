@@ -9,9 +9,9 @@
 
 | 例題 | 使う操作 |
 |---|---|
-| [訪問順](../../examples/dfs_order.md) | `dfs` のすべてのフィールド |
+| [DFS の訪問順](../../examples/dfs_order.md) | `dfs` のすべてのフィールド |
 | [部分木の大きさ](../../examples/dfs_subtree_size.md) | `postorder`・`parent` |
-| [木 DP（独立集合）](../../examples/dfs_independent_set.md) | `postorder`・`parent` |
+| [木の最大重み独立集合](../../examples/dfs_independent_set.md) | `postorder`・`parent` |
 | [連結成分の列挙](../../examples/dfs_connected_components.md) | `preorder`・`parent` |
 | [二部グラフの判定](../../examples/dfs_bipartite.md) | `depth` |
 | [木の直径](../../examples/library_checker_tree_diameter.md) | `preorder`・`parent_edge`・`path_to` |
@@ -76,6 +76,7 @@ doAssert size == @[4, 2, 1, 1]
 
 ```rust
 pub fn dfs(&self, roots: impl IntoIterator<Item = usize>) -> Dfs;
+pub fn dfs<W>(g: &Graph<W>, roots: impl IntoIterator<Item = usize>) -> Dfs;  // 自由関数
 ```
 
 ```nim

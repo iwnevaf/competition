@@ -115,7 +115,7 @@ proc competitionGraphOf*[W](start: sink seq[int]; adj: sink seq[Edge[W]]): Graph
 proc directed*[E](G: typedesc[Graph]; n: int; edges: E): auto =
   ## 頂点数 `n` と辺の列を受け取り、有向グラフを返す。`i` 番目の辺 `(u, v)` か `(u, v, w)` は、`u` から `v` への添字 `i` の辺になる。
   ##
-  ## 端点は `0 ..< n` とし、それ以外があれば `Defect`。`edges` は 1 回だけ先頭から読む。`O(n + m)`。
+  ## 端点は `0 ..< n` とし、それ以外があれば `Defect`。`n` が負か `high(int)` でも `Defect`。`edges` は 1 回だけ先頭から読む。`O(n + m)`。
   ## 辺がないときは `newSeq[(int, int)]()` のように型を書いて渡す（`[]` は型が決まらない）。
   ##
   ## ```nim
@@ -130,7 +130,7 @@ proc undirected*[E](G: typedesc[Graph]; n: int; edges: E): auto =
   ## 頂点数 `n` と辺の列を受け取り、無向グラフを返す。`i` 番目の辺 `(u, v)` か `(u, v, w)` は、`u` から `v` と `v` から `u` の両方の辺になり、どちらも添字 `i` を持つ。
   ##
   ## 自己ループは、同じ頂点から出る辺として 2 回続けて現れる。
-  ## 端点は `0 ..< n` とし、それ以外があれば `Defect`。`edges` は 1 回だけ先頭から読む。`O(n + m)`。
+  ## 端点は `0 ..< n` とし、それ以外があれば `Defect`。`n` が負か `high(int)` でも `Defect`。`edges` は 1 回だけ先頭から読む。`O(n + m)`。
   ## 辺がないときは `newSeq[(int, int)]()` のように型を書いて渡す（`[]` は型が決まらない）。
   ##
   ## ```nim
@@ -178,6 +178,7 @@ template edges*[W](g: Graph[W]; u: int): untyped =
 template neighbors*[W](g: Graph[W]; u: int): untyped =
   ## 頂点 `u` から出ていく辺の行き先を、`edges` と同じ順に返す遅延イテレータ。並行辺があれば、同じ頂点が複数回現れる。
   ##
+  ## `g` が変数なら参照するので、`g` より長く使えない。
   ## `u` が `0 ..< n` の外なら `Defect`。最後まで回して `O(degree(u))`。
   competitionGraphView(g, u, competitionNeighbors)
 

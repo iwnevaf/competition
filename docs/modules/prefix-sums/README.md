@@ -110,7 +110,7 @@ proc initPrefixSums*[C, M](values: C; m: M): PrefixSums[M]
 | 区間 | `a.fold(l..r)` | `a.fold(l ..< r)` | $v_l \cdot v_{l+1} \cdots v_{r-1}$ 。 $l = r$ なら $e$ | $O(1)$ |
 | 全体 | `a.fold(..)` | `a.fold` | $v_0 \cdots v_{n-1}$ | $O(1)$ |
 
-- 区間は $0 \le l \le r \le n$ とする。それ以外では、Rust ではパニックし、Nim では `Defect` になる。
+- 区間は $0 \le l \le r \le n$ とする。それ以外では、Rust ではパニックし、Nim では `Defect` になる。Rust の `..=usize::MAX` のように、半開区間に直すと添字があふれる範囲でもパニックする。
 - Rust では `l..`・`..r`・`l..=r`、Nim では `l .. r`（両端を含む）・`l .. ^1` なども使える。
 
 ```rust

@@ -16,7 +16,7 @@
 
 先頭 $k$ 個の和を $s_k$ とすると、区間の和は $s_r - s_l$ になる。 $s$ を先に $O(N)$ で求めておけば、各区間に $O(1)$ で答えられる。和は最大 $5 \times 10^{14}$ なので、`i64`・`int` に収まる。
 
-## 累積和の列を使う解法
+## 解法 1: 累積和の列
 
 `prefix_sums` が返す列から、差を自分で求める。
 
@@ -74,7 +74,7 @@ proc solve(sc: Scanner) =
 solve(initScanner(stdin.readAll))
 ```
 
-## `PrefixSums` を使う解法
+## 解法 2: `PrefixSums`
 
 差を書かずに、`fold(l..r)` で区間を指定する。符号なし整数で読んだ列を `from_unsigned` に渡す。
 

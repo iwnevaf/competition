@@ -11,7 +11,7 @@
 |---|---|
 | [区間に現れる値の種類数](../../examples/library_checker_static_range_count_distinct.md) | `compress`・`len` |
 | [転倒数](../../examples/fenwick_inversion.md) | `compress`・`len` |
-| [増加部分列の和の最大値](../../examples/fenwick_max_increasing_sum.md) | `compress`・`len` |
+| [増加部分列の重みの最大値](../../examples/fenwick_max_increasing_sum.md) | `compress`・`len` |
 
 ```rust
 use competition::compress;
@@ -85,7 +85,7 @@ proc compress*[C](values: C): auto                     # (seq[int], CoordinateCo
 | $x$ より大きい最初 | `c.upper_bound(&x)` | `c.upperBound(x)` | $\min \lbrace r \mid c_r > x \rbrace$ 。なければ $k$ | $O(\log k)$ |
 
 - `lower_bound`・`upper_bound` には、表にない値も渡せる。 $lo \le x \le hi$ を満たす値の順位は、`lower_bound(lo)` 以上 `upper_bound(hi)` 未満になる。
-- `value` は、 $r \ge k$ なら Rust ではパニックし、Nim では `Defect` になる。
+- `value` は $0 \le r < k$ とする。それ以外では、Rust ではパニックし、Nim では `Defect` になる。
 - **Rust:** `String` の表は、`c.rank("fig")` のように `&str` で引ける。
 
 ```rust

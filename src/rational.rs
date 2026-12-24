@@ -13,7 +13,7 @@ use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssi
 /// | `Q::new(a, b)` | `a / b`。`b == 0` ならパニックする |
 /// | `Q::from(n)` | 整数 `n` |
 /// | `x + y`・`x - y`・`x * y`・`x / y` | 四則。右辺は整数でもよい。O(log) |
-/// | `x < y`・`x == y` | 数としての比較。桁あふれしない。O(log) |
+/// | `x < y`・`x == y` | 数としての比較。桁あふれしない。大小は O(log)、`==` は O(1) |
 /// | `x.numer()`・`x.denom()` | 既約の分子・分母（分母は正） |
 /// | `x.floor()`・`x.ceil()`・`x.abs()`・`x.recip()` | 切り捨て・切り上げ・絶対値・逆数 |
 ///

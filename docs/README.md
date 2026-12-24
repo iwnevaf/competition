@@ -12,7 +12,7 @@
 - [整数の補助（GCD・LCM・除算）](modules/integer/README.md)
 - [有理数](modules/rational/README.md)
 - [素数を法とする有限体](modules/prime-field/README.md)
-- [素数の篩・素因数分解・約数列挙](modules/prime-factorization/README.md)
+- [素数の篩・素因数分解・約数の列挙](modules/prime-factorization/README.md)
 
 ## 列と区間
 
@@ -23,11 +23,11 @@
 - [累積和](modules/prefix-sums/README.md)
 - [セグメント木](modules/segment-tree/README.md)
 - [Fenwick 木](modules/fenwick-tree/README.md)
-- [区間集約トレイト（FoldExt）](modules/fold/README.md)
+- [区間の集約（fold）](modules/fold/README.md)
 
 ## コレクション
 
-- [コレクションの操作別トレイト](modules/collection/README.md)
+- [コレクションの共通操作](modules/collection/README.md)
 - [カウントテーブル](modules/count-table/README.md)
 - [Union Find](modules/union-find/README.md)
 - [順序付きの表と集合（SortedTable・SortedSet、Nim）](modules/sorted-table/README.md)

@@ -132,7 +132,7 @@ proc chmaxAt*[T](a: var FenwickTree[Max[T]]; i: int; x: T): bool {.discardable.}
 | 区間 | `a.fold(l..r)` | `a.fold(l ..< r)` | $a_l \cdot a_{l+1} \cdots a_{r-1}$ 。 $l = r$ なら $e$ | 逆元のあるもの |
 
 - `prefix_fold` の引数は個数である。 $a_r$ は含まない。先頭から位置 $i$ までを集約するには `prefix_fold(i + 1)` と書く。
-- $0 \le l \le r \le n$ とする。それ以外では、Rust ではパニックし、Nim では `Defect` になる。
+- $0 \le l \le r \le n$ とする。それ以外では、Rust ではパニックし、Nim では `Defect` になる。Rust の `..=usize::MAX` のように、半開区間に直すと添字があふれる範囲でもパニックする。
 - 範囲は、Rust では `..`・`l..`・`..r`・`l..=r`、Nim では `l .. r`（両端を含む）・`l .. ^1` でも指定できる。Nim の引数なしの `a.fold` は、列の全体を集約する。
 
 ```rust

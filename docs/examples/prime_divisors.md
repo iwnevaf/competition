@@ -68,7 +68,7 @@ solve(initScanner(stdin.readAll))
 
 ### `all_nines`
 
-上限 − 1。
+上限より $1$ 小さい値。
 
 入力
 
@@ -509,7 +509,7 @@ solve(initScanner(stdin.readAll))
 
 ### `two_large_primes`
 
-√付近の 2 素数。
+$\sqrt{\text{上限}}$ 付近の 2 素数。
 
 入力
 

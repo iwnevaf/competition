@@ -27,6 +27,8 @@ macro_rules! impl_set {
             type KeyRef<'a> = &'a K where Self: 'a;
 
             /// すべての要素を `(要素, true)` の形で返す。`BTreeSet` は昇順、`HashSet` は順不同。
+            ///
+            /// 全体の走査は O(n)（`HashSet` では確保している容量に比例する）。
             fn entries(&self) -> impl Iterator<Item = (&K, &bool)> {
                 self.iter().map(|key| (key, &true))
             }

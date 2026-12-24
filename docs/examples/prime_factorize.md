@@ -368,7 +368,7 @@ solve(initScanner(stdin.readAll))
 
 ### `semiprime`
 
-大きい余因子、√上限付近の 2 素数。
+大きい余因子、 $\sqrt{\text{上限}}$ 付近の 2 素数。
 
 入力
 

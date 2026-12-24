@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `grid_mine_count`）
 
-使うモジュール: [グリッド](../modules/grid/README.md)、[Scanner](../modules/scanner/README.md)
+使うモジュール: [グリッド](../modules/grid/README.md)、[Scanner](../modules/scanner/README.md)、[遅延イテレータ](../modules/lazy-iterator/README.md)（Nim）
 
 ## 問題文
 

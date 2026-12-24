@@ -31,7 +31,7 @@ Library Checker に対応する問題がない場合や、代表的な使い方�
 サンプルとコードは、ファイルへのリンクだけを書いた行の直後にコードブロックを置いて、ファイルの全体を載せる。
 
 ````markdown
-[`examples/segment_tree_range_min.rs`](../../../examples/segment_tree_range_min.rs)
+[`examples/segment_tree_range_min.rs`](../../examples/segment_tree_range_min.rs)
 
 ```rust
 ```

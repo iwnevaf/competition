@@ -125,10 +125,18 @@ pub trait BinarySearchRangeExt {
 impl<T: BinarySearchInteger> BinarySearchRangeExt for Range<T> {
     type Integer = T;
 
+    /// 範囲 `l..r` の中で `predicate` が初めて真になる値を返す。なければ `r`。
+    ///
+    /// 範囲の中で偽から真へ一度だけ切り替わる（全部が偽、全部が真でもよい）こと。`l > r` ならパニックする。
+    /// 判定は O(log(r - l + 1)) 回。
     fn first_true(self, predicate: impl FnMut(T) -> bool) -> T {
         first_true(self, predicate)
     }
 
+    /// 範囲 `l..r` の中で `predicate` が最後に真になる値を `Some` で返す。なければ `None`。
+    ///
+    /// 範囲の中で真から偽へ一度だけ切り替わる（全部が真、全部が偽でもよい）こと。`l > r` ならパニックする。
+    /// 判定は O(log(r - l + 1)) 回。
     fn last_true(self, predicate: impl FnMut(T) -> bool) -> Option<T> {
         last_true(self, predicate)
     }

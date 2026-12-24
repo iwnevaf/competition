@@ -85,7 +85,7 @@ solve(initScanner(stdin.readAll))
 
 ## サンプル
 
-`crlf` は、`basic` と同じ内容で改行を `\r\n` にしたものである。文書では区別できないので、ファイル（[入力](../../tests/problems/scanner_grid_query/crlf.in)・[出力](../../tests/problems/scanner_grid_query/crlf.out)）だけを示す。
+`crlf` は、`basic` と同じ内容で、入力の改行を `\r\n` にしたものである。文書では区別できないので、ファイル（[入力](../../tests/problems/scanner_grid_query/crlf.in)・[出力](../../tests/problems/scanner_grid_query/crlf.out)）だけを示す。
 
 ### `basic`
 

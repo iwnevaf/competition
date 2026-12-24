@@ -1,6 +1,6 @@
 /// `*target` を、`value` の方が小さければ `value` に置き換え、置き換えたかを返す。
 ///
-/// 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。
+/// 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。比較は 1 回だけ行う。
 ///
 /// 同じ配列の要素から求めた値で更新するなら、マクロの [`chmin!`](macro@crate::chmin) を使う。
 ///
@@ -21,7 +21,7 @@ pub fn chmin<T: PartialOrd>(target: &mut T, value: T) -> bool {
 
 /// `*target` を、`value` の方が大きければ `value` に置き換え、置き換えたかを返す。
 ///
-/// 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。
+/// 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。比較は 1 回だけ行う。
 ///
 /// 同じ配列の要素から求めた値で更新するなら、マクロの [`chmax!`](macro@crate::chmax) を使う。
 ///
@@ -44,7 +44,7 @@ pub fn chmax<T: PartialOrd>(target: &mut T, value: T) -> bool {
 pub trait ChminChmax: PartialOrd + Sized {
     /// 自分を、`value` の方が小さければ `value` に置き換え、置き換えたかを返す。
     ///
-    /// 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。
+    /// 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。比較は 1 回だけ行う。
     /// `dp[i].chmin(dp[j] + cost)` のように同じ配列を読む形はコンパイルできないので、マクロの `chmin!` を使う。
     fn chmin(&mut self, value: Self) -> bool {
         chmin(self, value)
@@ -52,7 +52,7 @@ pub trait ChminChmax: PartialOrd + Sized {
 
     /// 自分を、`value` の方が大きければ `value` に置き換え、置き換えたかを返す。
     ///
-    /// 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。
+    /// 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。比較は 1 回だけ行う。
     /// `dp[i].chmax(dp[j] + cost)` のように同じ配列を読む形はコンパイルできないので、マクロの `chmax!` を使う。
     fn chmax(&mut self, value: Self) -> bool {
         chmax(self, value)
@@ -64,7 +64,7 @@ impl<T: PartialOrd> ChminChmax for T {}
 /// `chmin!(target, value)` は、`target` を、`value` の方が小さければ `value` に置き換え、置き換えたかを返す。
 ///
 /// `chmin!(dp[i], dp[j] + cost)` のように、更新先と同じ配列を `value` で読める。
-/// `value`、`target` の順に、各式を 1 回だけ評価する。等しいときや比較できないときは変えずに `false` を返す。
+/// `value`、`target` の順に、各式を 1 回だけ評価する。等しいときや比較できないときは変えずに `false` を返す。比較は 1 回だけ行う。
 ///
 /// ```
 /// use competition::chmin;
@@ -83,7 +83,7 @@ macro_rules! chmin {
 /// `chmax!(target, value)` は、`target` を、`value` の方が大きければ `value` に置き換え、置き換えたかを返す。
 ///
 /// `chmax!(dp[i], dp[j] + cost)` のように、更新先と同じ配列を `value` で読める。
-/// `value`、`target` の順に、各式を 1 回だけ評価する。等しいときや比較できないときは変えずに `false` を返す。
+/// `value`、`target` の順に、各式を 1 回だけ評価する。等しいときや比較できないときは変えずに `false` を返す。比較は 1 回だけ行う。
 ///
 /// ```
 /// use competition::chmax;

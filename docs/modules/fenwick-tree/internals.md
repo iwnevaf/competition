@@ -12,7 +12,7 @@
 | `M = Min<T>` | `ChminAtExt` | 現在値より小さいときだけ置き換えて `true` |
 | `M = Max<T>` | `ChmaxAtExt` | 現在値より大きいときだけ置き換えて `true` |
 
-トレイトと同名の固有メソッドは実装を共有する。`add_at`・`chmin_at`・`chmax_at` と `lookup` はトレイトを `use` して呼ぶ。`add_at` を `Additive<T>` に限る理由は [`SegmentTree`](../segment-tree/internals.md#add_at-を加法に限る理由) と同じ。任意の可換モノイドの更新には `op_at` を使う。
+トレイトと同名の固有メソッドは実装を共有する。`add_at`・`chmin_at`・`chmax_at` と `lookup`・`has_key`・`entries` はトレイトを `use` して呼ぶ。`add_at` を `Additive<T>` に限る理由は [`SegmentTree`](../segment-tree/internals.md#add_at-を加法に限る理由) と同じ。任意の可換モノイドの更新には `op_at` を使う。
 
 `IndexMut`・可変スライス・`Deref` は実装しない。
 
@@ -61,7 +61,7 @@ $h$ を $n$ の 2 進表記の桁数（`n = 0` なら 0）とする。
 - **空の列:** `len() == 0`、`prefix_fold(0)` が単位元、群では `fold(..)` も単位元、`a[0]` と更新がパニック、`lookup(&0)` が `None`。
 - **境界:** 両端、同じ添字の反復更新、`i == n`、`r == n + 1`、`usize::MAX` のパニック。パニック後も内容が変わらないこと。
 - **型:** `Clone` のない値で構築・`op_at`・`set`・`swap`・`prefix_fold`・`fold` ができる。非可換な演算を渡すこと、逆元のないモノイドで `set`・`fold` を呼ぶこと、`a[i] = x` と `a[i] += x` が `compile_fail` になる（通る通常例と対にする）。
-- **構築と差し替え:** `new`・`fenwick_tree`・`.fenwick_tree(m)` が同じ結果になる。同じトレイト境界の関数に `SegmentTree` と `FenwickTree` を渡して結果が一致する（`SegmentTree` の実装が先にある場合）。
+- **構築と差し替え:** `new`・`fenwick_tree`・`.fenwick_tree(m)` が同じ結果になる。同じトレイト境界の関数に `SegmentTree` と `FenwickTree` を渡して結果が一致する。
 - **演算の回数:** 呼び出しを数える演算で、[表の上限](#正しさと計算量)を超えないことを確かめる。
 - **展開の依存先:** `fenwick_tree` を指定した提出形が単体でコンパイルできるように、依存先（`collection`・`chmin_chmax`・`algebra`・`monoid`・`prime_field` など）を[展開処理](../../../tests/support/expand.rs)が補うか、テストの指定に明示する。
 - **提出形:** `point_add_range_sum` の全公式ケース、自作 3 問の全サンプルと愚直解との乱択比較。上限の入力（ $N = Q = 5 \times 10^5$、転倒数と部分列は $N = 5 \times 10^5$）を release ビルドで 1 ケース 5 秒以内（debug の停止検知は 15 秒）。`rustc --edition=2024 -O` でコンパイルし、入力条件・ビルド設定・実行環境・実測値を記録する。
@@ -79,7 +79,7 @@ nim r --hints:off nim/tests/run.nim test_fenwick_tree
 LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/library_checker.nim point_add_range_sum
 ```
 
-以下は Rust 版の結果である。
+Nim 版では、`PrefixSums`・`SegmentTree`・`FenwickTree` の提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力だった（2026-12-23、Linux、GCC 15、`-d:release`、他の処理と並行）。以下は Rust 版の結果である。
 
 環境は Ubuntu 26.04.1 LTS、Intel Core Ultra 7 155H（22 スレッド）、メモリ 30 GiB、rustc 1.99.1。提出形はすべて `rustc --edition=2024 -O` でコンパイルし、ケースを直列に実行した。表は起動から終了の確認（約 5 ms 間隔）までの経過時間。
 

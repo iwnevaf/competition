@@ -2,7 +2,7 @@
 
 [Library Checker: Kth Root (Integer)](https://judge.yosupo.jp/problem/kth_root_integer)（問題 ID `kth_root_integer`）
 
-使うモジュール: [整数範囲の二分探索](../modules/binary-search/README.md)、[入力の読み取り](../modules/scanner/README.md)
+使うモジュール: [整数範囲の二分探索](../modules/binary-search/README.md)、[入力の読み取り](../modules/scanner/README.md)（Nim）
 
 ## 問題の要約
 

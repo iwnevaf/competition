@@ -126,6 +126,7 @@ cargo test --doc
 # Nim
 nim r --hints:off nim/tests/run.nim test_collection
 nim r --hints:off nim/tests/run.nim asan test_collection
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/library_checker.nim associative_array
 ```
 
 ### 提出形の計測結果

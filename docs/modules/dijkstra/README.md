@@ -73,6 +73,9 @@ pub fn dijkstra(&self, sources: impl IntoIterator<Item = usize>) -> Dijkstra<W>;
 pub fn dijkstra_distances(&self, sources: impl IntoIterator<Item = usize>) -> Vec<Option<W>>;
 pub fn dijkstra_to(&self, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<DijkstraGoal<W>>;
 pub fn dijkstra_distance(&self, sources: impl IntoIterator<Item = usize>, t: usize) -> Option<W>;
+
+// 自由関数。ほかの 3 つも、第 1 引数が g: &Graph<W> になるだけで同じ形
+pub fn dijkstra<W: DijkstraWeight>(g: &Graph<W>, sources: impl IntoIterator<Item = usize>) -> Dijkstra<W>;
 ```
 
 ```nim
