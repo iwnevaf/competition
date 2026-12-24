@@ -24,8 +24,8 @@
 ### 制約
 
 - $1 \le N, Q \le 5 \times 10^5$
-- $\lvert a_i \rvert \le 10^9$、$\lvert x \rvert \le 10^9$
-- $0 \le p < N$、$0 \le l < r \le N$
+- $\lvert a_i \rvert \le 10^9$、 $\lvert x \rvert \le 10^9$
+- $0 \le p < N$ 、 $0 \le l < r \le N$
 - 実行時間は 1 ケース 5 秒以内
 
 答えは一意なので、出力をそのまま比べる。

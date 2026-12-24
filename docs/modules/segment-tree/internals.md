@@ -51,7 +51,7 @@ impl<I: Iterator> SegmentTreeExt for I {}
 
 葉数 $s$ を $\max(1, n)$ 以上で最小の 2 のべきとし、完全二分木を配列で持つ。葉は要素を左から順に並べ、余りは単位元で埋める。内部の節点は左の子と右の子をこの順に演算した値を持つ。結合則により、区間を $O(\log n)$ 個の節点に分けて左から順に演算すれば、区間の値になる。更新では葉から根までの祖先を作り直す。非可換な演算のため、区間の左側と右側の集約値を別々に作り、最後に左・右の順で演算する。
 
-$h = \log_2 s$ とする。演算の回数の上限は両方の言語に共通で、Rust 版ではテストで確かめている。
+$h = \log_2 s$ とする。演算の回数の上限は両方の言語に共通で、どちらもテストで確かめている。
 
 | 操作（Rust の名前） | `op` の回数の上限 | 時間 |
 |---|---|---|
@@ -112,12 +112,13 @@ Rust 版の名前で書く。「（Rust）」と付けたもの以外は、Nim �
 - **`FoldExt` の契約テスト:** [fold.md の検査関数](../../fold.md#契約テスト)を、`Additive<i64>` と非可換な一次関数の合成に適用する。更新を挟んだ後にも適用する。
 - **空の列:** `len() == 0`、`fold(..)`・`fold(0..0)`・`fold_all()` が単位元、`a[0]` と `set(0, x)` がパニック、`lookup(&0)` が `None`。
 - **境界:** 両端の更新、同じ添字の反復更新、`i == n`、`i == s - 1`（余分な葉）、`usize::MAX` のパニック。パニック後も内容が変わらないこと。
-- **型（Rust）:** `Clone` のない値で構築・`set`・`op_at`・`swap`・`fold` ができる。`a[i] = x` と `a[i] += x` が `compile_fail` になる（通る通常例と対にする）。
+- **型:** 複製できない値で構築・`set`・`op_at`・`swap`・`fold` ができる。`a[i] = x` がコンパイルエラーになる。Rust では `a[i] += x` も `compile_fail` の doctest（`src/lib.rs`）で確かめる。
 - **構築:** `new`・`segment_tree`・`.segment_tree(m)` が同じ結果になり、`with_len` が単位元で埋まる。
-- **トレイト（Rust）:** 各トレイトを境界にしたジェネリックな関数に渡し、`Vec` と同じ結果になる。自由関数 `collection::*` も確かめる。
-- **演算の回数（Rust）:** 呼び出しを数えるモノイドで、[表の上限](#正しさと計算量)を超えないことを確かめる。
+- **差し替え:** 列（`Vec`・`seq`）と同じジェネリックな関数に渡し、同じ結果になる。Rust では各トレイトを境界にし、自由関数 `collection::*` も確かめる。
+- **演算の回数:** 呼び出しを数えるモノイドで、[表の上限](#正しさと計算量)を超えないことを確かめる。
 - **展開の依存先（Rust）:** `segment_tree` を指定した提出形が単体でコンパイルできるように、依存先（`collection`・`chmin_chmax`・`algebra`・`monoid`・`prime_field` など）を[展開処理](../../../tests/support/expand.rs)が補うか、テストの指定に明示する。
-- **提出形:** `point_add_range_sum` と `point_set_range_composite` の全公式ケース、`segment_tree_range_min` の全サンプルと愚直解との乱択比較。上限の入力（$N = Q = 5 \times 10^5$）を release ビルドで 1 ケース 5 秒以内（debug の停止検知は 15 秒）。`rustc --edition=2024 -O` でコンパイルし、入力条件・ビルド設定・実行環境・実測値を記録する。
+- **提出形（Rust）:** `point_add_range_sum` と `point_set_range_composite` の全公式ケース、`segment_tree_range_min` の全サンプルと愚直解との乱択比較。上限の入力（ $N = Q = 5 \times 10^5$ ）を release ビルドで 1 ケース 5 秒以内（debug の停止検知は 15 秒）。`rustc --edition=2024 -O` でコンパイルし、入力条件・ビルド設定・実行環境・実測値を記録する。
+- **提出形（Nim）:** 自作例題のサンプル、公式ケース、Rust 版との乱択入力での比較。長さ・操作とも 50 万の時間は、単体テストで確かめる（release で 5 秒、ASan 付きのデバッグビルドで 60 秒以内）。
 
 ## 検証の方法と結果
 
@@ -134,6 +135,8 @@ Rust 版の[単体テスト](../../../tests/segment_tree.rs)は `cargo test --te
 Nim 版は次のコマンドで検証する。実測値は [Nim 版のモジュールの対応](../../nim/modules.md#探索列)にある。
 
 ```bash
-nim r --hints:off nim/tests/run.nim test_segment_tree           # 単体テスト
-nim r --hints:off nim/tests/submission.nim segment_tree_range_min   # 提出形
+nim r --hints:off nim/tests/run.nim test_segment_tree              # 単体テスト
+nim r --hints:off nim/tests/submission.nim segment_tree_range_min  # サンプル
+nim r --hints:off nim/tests/compare_rust.nim segment_tree_range_min  # Rust 版との比較
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/library_checker.nim point_add_range_sum point_set_range_composite  # 公式ケース
 ```

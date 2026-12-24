@@ -10,6 +10,8 @@ pub trait Monoid {
 }
 ```
 
+例題: [一点代入・区間の一次関数合成](examples/library_checker_point_set_range_composite.md)
+
 ## 契約
 
 `Value` のうち、`m` の文脈で有効な値だけを扱う。たとえば下の `MatMul { size }` では、長さが `size * size` の `Vec<u64>` だけが有効な値で、それ以外の長さの値を渡したときの挙動は定めない。利用側は有効な値だけを渡し、実装側は `identity` と `op` の結果として有効な値を返す。
