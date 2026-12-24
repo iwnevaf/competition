@@ -18,6 +18,68 @@ mod chmin_chmax;
 /// ```
 pub mod collection;
 mod coordinate_compression;
+/// 回数表では、最小値・最大値での更新と列の操作が使えないことを確かめる。
+///
+/// ```
+/// use competition::*;
+/// let _ = CountTable::<usize>::new();
+/// fn chminatext<C: ChminAtExt + ?Sized>() {}
+/// chminatext::<Vec<usize>>();
+/// fn chmaxatext<C: ChmaxAtExt + ?Sized>() {}
+/// chmaxatext::<Vec<usize>>();
+/// fn swapext<C: SwapExt + ?Sized>() {}
+/// swapext::<Vec<usize>>();
+/// fn pushext<C: PushExt + ?Sized>() {}
+/// pushext::<Vec<usize>>();
+/// fn popext<C: PopExt + ?Sized>() {}
+/// popext::<Vec<usize>>();
+/// fn insertatext<C: InsertAtExt + ?Sized>() {}
+/// insertatext::<Vec<usize>>();
+/// fn removeatext<C: RemoveAtExt + ?Sized>() {}
+/// removeatext::<Vec<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::ChminAtExt;
+/// fn require<C: ChminAtExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::ChmaxAtExt;
+/// fn require<C: ChmaxAtExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::SwapExt;
+/// fn require<C: SwapExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::PushExt;
+/// fn require<C: PushExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::PopExt;
+/// fn require<C: PopExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::InsertAtExt;
+/// fn require<C: InsertAtExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::RemoveAtExt;
+/// fn require<C: RemoveAtExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
 mod count_table;
 mod depth_first_search;
 mod dijkstra;
@@ -42,6 +104,13 @@ mod index_or_minus_one;
 mod integer;
 mod min_max;
 mod monoid;
+/// 自由関数 `fold` は、`use competition::*;` では入らないことを確かめる。
+///
+/// ```compile_fail,E0425
+/// use competition::*;
+/// let a = PrefixSums::from_unsigned([2_u64, 3, 5]);
+/// fold(&a, 1..);
+/// ```
 mod prefix_sums;
 mod prime_field;
 mod prime_sieve;

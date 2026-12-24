@@ -1,12 +1,20 @@
 type UnionFind* = object
-  ## `0 ..< n` の要素を併合し、同じ集合に属するかを判定する。メモリ使用量は `O(n)`。
+  ## `0 ..< n` の要素をグループに分け、グループの併合と、同じグループかの判定を行う。
+  ##
+  ## `initUnionFind` で作り、`unite` で併合し、`same` で判定する。
+  ##
+  ## ```nim
+  ## var uf = initUnionFind(4)
+  ## uf.unite(0, 1)
+  ## uf.unite(1, 2)
+  ## doAssert uf.same(0, 2)
+  ## doAssert not uf.same(0, 3)
+  ## ```
   parent: seq[int]
   size: seq[int]
 
 proc initUnionFind*(n: int): UnionFind =
-  ## `n` 個の要素をそれぞれ単独の集合として初期化する。`O(n)`。
-  ##
-  ## `n = 0` なら要素を持たない。負なら `Defect`。
+  ## `0 ..< n` の `n` 個の要素が、それぞれ 1 個だけのグループをなす状態で作る。負の `n` は `Defect`。`O(n)`。
   doAssert n >= 0, "要素数が負です"
   result.parent = newSeq[int](n)
   result.size = newSeq[int](n)
@@ -22,9 +30,9 @@ proc competitionRoot(uf: var UnionFind; vertex: int): int =
     result = uf.parent[result]
 
 proc unite*(uf: var UnionFind; a, b: int) =
-  ## `a` と `b` の集合を併合する。同じ集合なら連結関係は変わらない。償却 `O(α(n))`。
+  ## `a` のグループと `b` のグループを 1 つにする。すでに同じなら何も変わらない。償却 `O(α(n))`。
   ##
-  ## `a` か `b` が `0 ..< n` の範囲外なら `Defect`。
+  ## `a` か `b` が `0 ..< n` の外なら `Defect`。
   var a = uf.competitionRoot(a)
   var b = uf.competitionRoot(b)
   if a == b: return
@@ -33,7 +41,7 @@ proc unite*(uf: var UnionFind; a, b: int) =
   uf.size[a] += uf.size[b]
 
 proc same*(uf: var UnionFind; a, b: int): bool =
-  ## `a` と `b` が同じ集合に属するかを返す。経路圧縮のために `var` で受ける。償却 `O(α(n))`。
+  ## `a` と `b` が同じグループに属するかを返す。償却 `O(α(n))`。
   ##
-  ## `a` か `b` が `0 ..< n` の範囲外なら `Defect`。
+  ## 内部の木を組み替えるので、`var` で受ける。`a` か `b` が `0 ..< n` の外なら `Defect`。
   uf.competitionRoot(a) == uf.competitionRoot(b)

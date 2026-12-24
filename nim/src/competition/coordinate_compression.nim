@@ -4,9 +4,17 @@ import competition/lazy_iterator
 import competition/sorted_table
 
 type CoordinateCompression*[T] = object
-  ## 昇順・重複なしに並べた値の表。値と順位 `0 ..< len` を対応づける。
+  ## 値の列に現れる異なる値を、昇順に並べた表。値と順位 `0 ..< len` を互いに変換する。
   ##
-  ## `a < b` でも `b < a` でもない値は 1 つにまとめる。値の閉区間 `[lo, hi]` に入る順位は `lowerBound(lo) ..< upperBound(hi)`。
+  ## `compress`（順位の列も返す）か `initCoordinateCompression`（表だけ）で作る。
+  ## 順位から値は `value`・`values`、値から順位は `rank`・`lowerBound`・`upperBound` で求める。
+  ## `lo` 以上 `hi` 以下の値の順位は `lowerBound(lo) ..< upperBound(hi)`。
+  ##
+  ## ```nim
+  ## let (ranks, table) = [30, 10, 20, 10].compress
+  ## doAssert ranks == @[2, 0, 1, 0]
+  ## doAssert table.values == @[10, 20, 30]
+  ## ```
   table: seq[T]
 
 template competitionStableSort(a: untyped; x, y, less: untyped) =
@@ -91,46 +99,55 @@ proc competitionCompress[X](it: X): (seq[int], CoordinateCompression[IterItem(X)
     result[0][i] = table.len - 1
 
 proc initCoordinateCompression*[C](values: C): auto {.inline.} =
-  ## `values` から表を作る。同じ値が複数あれば、最初のものを残す。`O(n log n)`。
+  ## `values` に現れる異なる値を昇順に並べた表を返す。空の列なら空の表。`O(n log n)`。
+  ##
+  ## 大小が等しい値は 1 つにまとめ、最初に現れたものを残す。各要素の順位も欲しいなら `compress` を使う。
   mixin iter
   competitionCompression(values.iter)
 
 proc compress*[C](values: C): auto {.inline.} =
-  ## 各要素の順位の `seq` と、順位の表の組を返す。`O(n log n)`。
+  ## `values` の各要素の順位の列と、順位の表の組を返す。`O(n log n)`。
   ##
-  ## 順位は入力と同じ順に並ぶ。表は `initCoordinateCompression` で作るものと同じ。
+  ## 順位は、`values` に現れる異なる値を昇順に並べたときの位置（0 始まり）。返す `(ranks, table)` は
+  ## `table.value(ranks[i]) == values[i]` を満たす。同じ値を区別したいときは `(値, 番号)` の組にして渡す。
+  ##
+  ## ```nim
+  ## let (ranks, table) = [30, 10, 20, 10].compress
+  ## doAssert ranks == @[2, 0, 1, 0]
+  ## doAssert table.len == 3
+  ## ```
   mixin iter
   competitionCompress(values.iter)
 
 proc len*[T](cc: CoordinateCompression[T]): int {.inline.} =
-  ## 異なる値の個数。
+  ## 異なる値の個数を返す。順位は 0 以上 `len` 未満。`O(1)`。
   cc.table.len
 
 proc isEmpty*[T](cc: CoordinateCompression[T]): bool {.inline.} =
-  ## 表が空か。
+  ## 表が空かを返す。`O(1)`。
   cc.table.len == 0
 
 proc value*[T](cc: CoordinateCompression[T]; rank: int): lent T {.inline.} =
-  ## 順位 `rank` の値。範囲外なら `Defect`。`O(1)`。
+  ## 順位が `rank` の値、つまり `rank + 1` 番目に小さい値を返す。`0 ..< len` の外なら `Defect`。`O(1)`。
   cc.table[rank]
 
 proc values*[T](cc: CoordinateCompression[T]): lent seq[T] {.inline.} =
-  ## 昇順・重複なしの値の列。
+  ## 異なる値を昇順に並べた列を返す。`O(1)`。
   cc.table
 
 template competitionValues(cc: untyped): untyped =
   cast[ptr UncheckedArray[typeof(cc.table[0])]](if cc.table.len > 0: unsafeAddr cc.table[0] else: nil)
 
 proc lowerBound*[T](cc: CoordinateCompression[T]; value: T): int {.inline.} =
-  ## `value` 以上の最小の順位。なければ `len`。表にない値も使える。`O(log n)`。
+  ## `value` 以上の最小の値の順位を返す。なければ `len`。表にない値も渡せる。`O(log len)`。
   competitionLowerIn(competitionValues(cc), cc.table.len, value)
 
 proc upperBound*[T](cc: CoordinateCompression[T]; value: T): int {.inline.} =
-  ## `value` より大きい最小の順位。なければ `len`。表にない値も使える。`O(log n)`。
+  ## `value` より大きい最小の値の順位を返す。なければ `len`。表にない値も渡せる。`O(log len)`。
   competitionUpperIn(competitionValues(cc), cc.table.len, value)
 
 proc rank*[T](cc: CoordinateCompression[T]; value: T): Option[int] =
-  ## `value` の順位。表になければ `none`。`O(log n)`。
+  ## `value` の順位、つまり表の中で `value` より小さい値の個数を返す。表になければ `none`。`O(log len)`。
   mixin `<`
   let i = cc.lowerBound(value)
   if i < cc.table.len and not (value < cc.table[i]): result = some(i)

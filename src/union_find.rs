@@ -1,15 +1,24 @@
-/// `0..n` の要素を併合し、同じ集合に属するかを判定する。
+/// `0..n` の要素をグループに分け、グループの併合と、同じグループかの判定を行う。
 ///
-/// メモリ使用量は `O(n)`。
+/// - 作る: [`new`](UnionFind::new)
+/// - 併合する: [`unite`](UnionFind::unite)
+/// - 判定する: [`same`](UnionFind::same)
+///
+/// ```
+/// use competition::UnionFind;
+/// let mut uf = UnionFind::new(4);
+/// uf.unite(0, 1);
+/// uf.unite(1, 2);
+/// assert!(uf.same(0, 2));
+/// assert!(!uf.same(0, 3));
+/// ```
 pub struct UnionFind {
     parent: Vec<usize>,
     size: Vec<usize>,
 }
 
 impl UnionFind {
-    /// `n` 個の要素をそれぞれ単独の集合として初期化する。
-    ///
-    /// `n = 0` なら要素を持たない。時間計算量は `O(n)`。
+    /// `0..n` の `n` 個の要素が、それぞれ 1 個だけのグループをなす状態で作る。O(n)。
     pub fn new(n: usize) -> Self {
         Self {
             parent: (0..n).collect(),
@@ -17,13 +26,9 @@ impl UnionFind {
         }
     }
 
-    /// `a` と `b` の集合を併合する。同じ集合なら連結関係は変わらない。
+    /// `a` のグループと `b` のグループを 1 つにする。すでに同じなら何も変わらない。償却 O(α(n))。
     ///
-    /// 時間計算量は償却 `O(α(n))`。
-    ///
-    /// # パニック
-    ///
-    /// `a` または `b` が `0..n` の範囲外ならパニックする。
+    /// `a >= n` か `b >= n` ならパニックする。
     pub fn unite(&mut self, a: usize, b: usize) {
         let mut a_root = self.root(a);
         let mut b_root = self.root(b);
@@ -38,13 +43,9 @@ impl UnionFind {
         self.size[a_root] += self.size[b_root];
     }
 
-    /// `a` と `b` が同じ集合に属するかを返す。
+    /// `a` と `b` が同じグループに属するかを返す。償却 O(α(n))。
     ///
-    /// 経路圧縮のために可変借用する。時間計算量は償却 `O(α(n))`。
-    ///
-    /// # パニック
-    ///
-    /// `a` または `b` が `0..n` の範囲外ならパニックする。
+    /// 内部の木を組み替えるので、`&mut self` を取る。`a >= n` か `b >= n` ならパニックする。
     pub fn same(&mut self, a: usize, b: usize) -> bool {
         self.root(a) == self.root(b)
     }
