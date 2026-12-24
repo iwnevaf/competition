@@ -144,12 +144,15 @@ impl Workspace {
         let _ = fs::remove_dir_all(&dir);
         let library = dir.join("competition");
         copy(&root().join("src"), &library.join("src"));
+        copy(&root().join("nim/src"), &library.join("nim/src"));
         fs::copy(root().join("Cargo.toml"), library.join("Cargo.toml")).unwrap();
         fs::write(library.join(".gitignore"), "/target/\nCargo.lock\n").unwrap();
         let manifest = fs::read_to_string(library.join("Cargo.toml")).unwrap();
         let package = manifest.split("\n[workspace]").next().unwrap();
         fs::write(library.join("Cargo.toml"), package).unwrap();
         copy(&root().join("cpt/template"), &dir.join("contest"));
+        // 雛形には両方の言語の解答がある。問題名だけで Rust の解答を指せるようにする。
+        fs::remove_dir_all(dir.join("contest/nim")).unwrap();
         let workspace = Self(dir);
         for args in [
             &["init", "--quiet"][..],

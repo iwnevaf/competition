@@ -7,17 +7,20 @@ use std::io::{self, IsTerminal, Read, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: cpt add [-f] <NAME> [<CASE>]";
+const USAGE: &str = "usage: cpt add [-f] [--lang <rust|nim>] <NAME> [<CASE>]";
 
 pub(super) fn run(args: Vec<OsString>) -> Result<ExitCode, String> {
     let mut force = false;
     let mut names = Vec::new();
-    for arg in args {
+    let mut language = None;
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
         let arg = arg
             .into_string()
             .map_err(|arg| format!("使えない名前: {}", arg.display()))?;
         match arg.as_str() {
             "-f" => force = true,
+            "--lang" => language = Some(super::language(args.next(), USAGE)?),
             "-h" | "--help" => {
                 println!("{USAGE}");
                 return Ok(ExitCode::SUCCESS);
@@ -35,10 +38,7 @@ pub(super) fn run(args: Vec<OsString>) -> Result<ExitCode, String> {
         return Err(format!("ケース名は 1 つまで指定できる\n{USAGE}"));
     }
     let contest = project::contest_dir(&super::installed_library());
-    let solution = project::solution_of(&contest, name);
-    if !solution.is_file() {
-        return Err(format!("解答 {} がない", solution.display()));
-    }
+    project::solutions_of(&contest, name, language)?;
     let dir = contest.join("cases").join(name);
     let base = match names.get(1) {
         Some(case) => {

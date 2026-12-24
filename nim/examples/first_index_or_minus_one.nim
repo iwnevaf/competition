@@ -1,10 +1,7 @@
 import competition
-import std/strutils
 
-proc solve(input: string) =
-  let tokens = input.splitWhitespace
-  var values = tokens.iter.map(parseInt)
-  let (n, x) = (values.next.get, values.next.get)
-  echo values.take(n).position(v => v >= x).get(-1)
+proc solve(sc: Scanner) =
+  let (n, x) = (sc.nextInt, sc.nextInt)
+  echo sc.ints(n).iter.position(v => v >= x).orMinusOne
 
-solve(stdin.readAll)
+solve(initScanner(stdin.readAll))

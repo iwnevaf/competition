@@ -2,7 +2,7 @@
 
 mod add;
 
-use cpt::project::{self, Applied};
+use cpt::project::{self, Applied, Language};
 use cpt::test_command::{Build, TestOptions, test};
 use cpt::{Options, bundle, write_output};
 use std::env;
@@ -21,9 +21,9 @@ commands:
   bundle  提出用に展開する
 
 `cpt <COMMAND> --help` で各コマンドの使い方を表示する。";
-const NEW_USAGE: &str = "usage: cpt new [-f] <NAME>...";
-const TEST_USAGE: &str = "usage: cpt test <NAME> [<CASE>...] [-t <SEC>] [-e <EPS>] [--debug | --bundled [--codeforces]] [--library <DIR>]";
-const BUNDLE_USAGE: &str = "usage: cpt bundle <NAME | FILE> [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-unpublished]";
+const NEW_USAGE: &str = "usage: cpt new [-f] [--lang <rust|nim>] <NAME>...";
+const TEST_USAGE: &str = "usage: cpt test <NAME> [<CASE>...] [--lang <rust|nim>] [-t <SEC>] [-e <EPS>] [--debug | --bundled [--codeforces]] [--library <DIR>]";
+const BUNDLE_USAGE: &str = "usage: cpt bundle <NAME | FILE> [--lang <rust|nim>] [-o <OUT>] [--codeforces] [--library <DIR>] [--allow-unpublished]";
 
 /// 処理を進められなかったときの終了コード。
 const FAILURE: u8 = 2;
@@ -66,17 +66,26 @@ fn installed_library() -> PathBuf {
         .to_owned()
 }
 
+/// `--lang` に続く値を読む。
+fn language(value: Option<OsString>, usage: &str) -> Result<Language, String> {
+    let value = value.ok_or_else(|| format!("--lang の値がない\n{usage}"))?;
+    Language::parse(&value.to_string_lossy()).map_err(|message| format!("{message}\n{usage}"))
+}
+
 fn new(args: Vec<OsString>) -> Result<ExitCode, String> {
     let mut force = false;
     let mut names = Vec::new();
     let mut options_ended = false;
-    for arg in args {
+    let mut lang = Language::Rust;
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
         let arg = arg
             .into_string()
             .map_err(|arg| format!("使えない名前: {}", arg.display()))?;
         match arg.as_str() {
             _ if options_ended => names.push(arg),
             "--" => options_ended = true,
+            "--lang" => lang = language(args.next(), NEW_USAGE)?,
             "-h" | "--help" => {
                 println!("{NEW_USAGE}");
                 return Ok(ExitCode::SUCCESS);
@@ -97,6 +106,8 @@ fn new(args: Vec<OsString>) -> Result<ExitCode, String> {
     project::apply_template(
         &template,
         &contest,
+        &library,
+        lang,
         &names,
         force,
         |applied| match applied {
@@ -116,6 +127,7 @@ fn test_command(args: Vec<OsString>) -> Result<ExitCode, String> {
     let mut bundled = false;
     let mut codeforces = false;
     let mut library = None;
+    let mut lang = None;
     while let Some(arg) = args.next() {
         let arg = arg
             .into_string()
@@ -158,6 +170,7 @@ fn test_command(args: Vec<OsString>) -> Result<ExitCode, String> {
                         format!("--library の値がない\n{TEST_USAGE}")
                     })?));
             }
+            "--lang" => lang = Some(language(args.next(), TEST_USAGE)?),
             "--bundled" => bundled = true,
             "--codeforces" => codeforces = true,
             "-h" | "--help" => {
@@ -193,6 +206,7 @@ fn test_command(args: Vec<OsString>) -> Result<ExitCode, String> {
         contest: project::contest_dir(&library),
         library,
         name,
+        language: lang,
         cases,
         limit,
         eps,
@@ -218,7 +232,12 @@ fn bundle_command(args: Vec<OsString>) -> Result<ExitCode, String> {
     let mut library = None;
     let mut codeforces = false;
     let mut allow_unpublished = false;
+    let mut lang = None;
     while let Some(arg) = args.next() {
+        if arg == "--lang" {
+            lang = Some(language(args.next(), BUNDLE_USAGE)?);
+            continue;
+        }
         let mut value = || {
             args.next()
                 .map(PathBuf::from)
@@ -242,21 +261,22 @@ fn bundle_command(args: Vec<OsString>) -> Result<ExitCode, String> {
     }
     let target = target.ok_or_else(|| format!("解答を指定する\n{BUNDLE_USAGE}"))?;
     let library = library.unwrap_or_else(installed_library);
-    let file = match target.to_str() {
-        Some(text) => {
-            let file = project::solution_path(&project::contest_dir(&library), text)?;
-            if !project::is_path(text) && !file.exists() {
-                return Err(format!(
-                    "問題 {text} の解答 {} がない（ファイルを指すなら ./{text} と書く）",
-                    file.display()
-                ));
-            }
-            file
+    let contest = project::contest_dir(&library);
+    let (language, file) = match target.to_str() {
+        Some(name) if !project::is_path(name) => {
+            project::solutions_of(&contest, name, lang)
+                .map_err(|message| format!("{message}（ファイルを指すなら ./{name} と書く）"))?;
+            project::solution_in(&contest, name, lang)?
         }
-        None => PathBuf::from(target),
+        _ => {
+            let file = PathBuf::from(target);
+            (project::language_of(&file, lang)?, file)
+        }
     };
     let options = Options {
         file,
+        language,
+        contest,
         library,
         codeforces,
         allow_unpublished,

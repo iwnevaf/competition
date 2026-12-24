@@ -37,6 +37,8 @@ let ans = a.iter.enumerate.filter((i, x) => x > k).map((i, x) => i * x).sum
   template iter(b: Bag): untyped = iterFrom(b, view)  # view(b) が b を参照するイテレータを返す
   ```
 
+  `next` だけの型では `rev` を使えない。`rev` に対応させるには、両端から取り出す `iterPull`・`iterPullBack`・`iterEach` を持つカーソルを `CursorIter`（個数が分かるなら `SizedCursorIter`）に包む。どちらも、元のコレクションにある要素を複製せずに貸し、次に進めた後も要素がそこに残ることを前提とする。その場で作った値を返すカーソルを包むと、解放済みの領域を読むか二重に解放するので、代わりに `next` を定義する。例は [`sorted_table.nim`](../../nim/src/competition/sorted_table.nim) にある。
+
   `iter` は `proc` ではなくテンプレートで定義する。`proc` では、引数が一時的な値かどうかを区別できず、`f(x).iter` の参照先が先に消える。`view` も、24 バイト以下の `object` が直接持つ配列を参照するならテンプレートにする。引数の写しを参照してしまうためである。
 
 ### つなげる
@@ -59,7 +61,7 @@ let ans = a.iter.enumerate.filter((i, x) => x > k).map((i, x) => i * x).sum
 - `next` は `var` の変数だけに使える。`f(x).next` のように一時的な値から 1 つ取るときは、複製に対して `next` を呼ぶ `first` を使う。Rust にない名前だが、Nim では一時的な値を `var` 引数に渡せないため加える。
 - `nth` も複製に対して働き、`it` を進めない。
 - `collect` は `seq` を返す。`collect(HashSet)`・`collect(Table)`・`collect(Deque)`・`collect(string)` のように型を渡すと、その型で集める。長さが分かるときは先に領域を確保する。
-- `collect(HashSet)`・`collect(Table)`・`collect(Deque)` には、それぞれ `std/sets`・`std/tables`・`std/deques` の `import` が要る。
+- `collect(HashSet)`・`collect(Table)`・`collect(Deque)` には、それぞれ `std/sets`・`std/tables`・`std/deques` の `import` が要る。`collect(SortedTable)`・`collect(SortedSet)` には要らない。
 - `min`・`max`・`reduce`・`find`・`last` などは `Option` を返す。元の列にある要素は、結果の 1 個だけを複製する。次の場合は、複製が増える。
   - `flatMap`・`flatten` の後の `last`・`max` 系は、候補が変わるたびに複製する。
   - 元の列と、`map` などが作った値の列を `zip`・`chain` で混ぜると、要素ごとに複製しうる（`a.iter.zip(b.iter.map(…)).last` など）。
@@ -74,25 +76,31 @@ let ans = a.iter.enumerate.filter((i, x) => x > k).map((i, x) => i * x).sum
 
 ### 提出例
 
-階差のように、隣り合う要素を調べる問題（[ソースの全体](../../nim/examples/yes_no_sorted.nim)）:
+階差のように、隣り合う要素を調べる問題（[`yes_no_sorted.nim`](../../nim/examples/yes_no_sorted.nim)）:
 
 ```nim
-proc solve(input: string) =
-  let tokens = input.splitWhitespace
-  let n = tokens[0].parseInt
-  let a = tokens.iter.skip(1).take(n).map(parseInt).collect
-  echo if a.windows(2).all(w => w[0] <= w[1]): "Yes" else: "No"
+import competition
+
+proc solve(sc: Scanner) =
+  let a = sc.ints(sc.nextInt)
+  echo a.windows(2).all(w => w[0] <= w[1]).yesNo
+
+solve(initScanner(stdin.readAll))
 ```
 
-累積和とクエリ（[ソースの全体](../../nim/examples/prefix_sums_count.nim)）:
+累積和とクエリ（[`prefix_sums_count.nim`](../../nim/examples/prefix_sums_count.nim)）:
 
 ```nim
-proc solve(input: string) =
-  let tokens = input.splitWhitespace
-  let s = tokens[2]
-  let sums = once(0).chain(s.iter.scan(0, (acc, c) => (acc += ord(c == 'a'); some(acc)))).collect
-  let queries = tokens.iter.skip(3).map(parseInt).collect
-  for q in queries.chunks(2): stdout.writeLine sums[q[1]] - sums[q[0]]
+import competition
+
+proc solve(sc: Scanner) =
+  let (_, q) = (sc.nextInt, sc.nextInt)
+  let counts = initPrefixSums(sc.nextString.iter.map(c => ord(c == 'a')), Additive[int]())
+  for _ in 0 ..< q:
+    let (l, r) = (sc.nextInt, sc.nextInt)
+    stdout.writeLine counts.fold(l ..< r)
+
+solve(initScanner(stdin.readAll))
 ```
 
 ## ラムダ
@@ -283,7 +291,7 @@ nim cpp -r -d:release --opt:speed --multimethods:on --path:nim/src -o:/tmp/itera
 | `iterator_copies.nim` | 要素を複製した回数 |
 | `iterator_random.nim`・`iterator_random_nested.nim` | 操作を無作為に組み合わせ、`seq` を使った愚直解と比べる（各 10,000 回、シード固定） |
 | `iterator_bench.nim` | 手書きのループとの比較。1.5 倍以内の判定はここだけで行い、`run.nim` には含めない |
-| `submission.nim` | 4 つの[提出例](../../nim/examples)。サンプルは Rust 版の `tests/problems/` を共用する |
+| `submission.nim` | すべての[提出例](../../nim/examples)。サンプルは Rust 版の `tests/problems/` を共用する |
 
 ### 検証条件
 
