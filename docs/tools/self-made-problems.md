@@ -22,8 +22,6 @@ Library Checker に対応する問題がない場合や、代表的な使い方�
 > **未実装**
 ```
 
-新しい構成に移していないモジュールの既存の例題は、各モジュールの文書の「自作の例題」の節にある（移行は #157）。これらのモジュールに例題を足すときも、`docs/examples/` に書く。
-
 ## 例題の文書
 
 [`segment_tree_range_min`](../examples/segment_tree_range_min.md) を手本にする。節は「問題文（Library Checker では問題の要約）・考え方・実装例・サンプル」の順に置く。サンプルは数が多いことがあるので、最後に置く。
@@ -43,7 +41,7 @@ Library Checker に対応する問題がない場合や、代表的な使い方�
 UPDATE_DOCS=1 cargo test --test example_docs
 ```
 
-[テスト](../../tests/example_docs.rs)は、環境変数を付けずに実行すると、文書がファイルと一致することを確かめる。リンクのないコードブロックは、上の「未実装」の行がある文書でだけ許す。同じ名前の提出例ができた後もこの行が残っていれば、テストは失敗する。
+[テスト](../../tests/example_docs.rs)は、環境変数を付けずに実行すると、文書がファイルと一致することと、すべての提出例とサンプルが文書に載っていることを確かめる。改行が CRLF のサンプルは、文書では LF と区別できないので、コードブロックに載せず、文中のリンクで示す。リンクのないコードブロックは、入力の形式などを書く `text` のものと、上の「未実装」の行がある文書でだけ許す。同じ名前の提出例ができた後もこの行が残っていれば、テストは失敗する。
 
 テストは、`docs/modules/` と `docs/examples/` の数式も調べる。GitHub では、全角の句読点や括弧の直後に `$` を書くと数式にならないので、`$` の前に半角空白を入れる。
 
@@ -74,7 +72,7 @@ UPDATE_DOCS=1 cargo test --test example_docs
    | `grid` | `graph` |
    | `trial_division` | `prime_sieve`・`integer` |
    | `integer` | `algebra` |
-   | `count_table` | `collection`（[回数表の提出形](../modules/count-table/internals.md#提出形の検証)） |
+   | `count_table` | `collection`（[回数表の提出形](../modules/count-table/internals.md#検証の方法と結果)） |
    | `collection` | `chmin_chmax` |
    | `algebra` | `prime_field`・`binary_power`・`monoid` |
    | `prefix_sums` | `index_or_minus_one`・`algebra`・`collection` |

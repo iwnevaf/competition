@@ -5,7 +5,7 @@
 - 表記は Nim の慣習に合わせる。型は `UnionFind`、手続き・変数・フィールドは `firstTrue`、モジュールのファイル名は `union_find.nim`。
 - **語の選択は Rust 版とそろえる。** 移植では Rust 版の語を使い、新しいモジュールでは両方の言語で使う語を仕様で決める（`lowerBound` や `minTrue` ではなく `firstTrue`、`union` ではなく `unite`）。イテレータの操作名は Rust 標準ライブラリに合わせる（`foldl` ではなく `fold`、`anyIt` ではなく `any`）。
 - Nim は先頭の 1 文字を除いて大文字小文字と `_` を区別しないので、`first_true` と書いても `firstTrue` を呼べる。
-- Nim の予約語や組み込みの型名と重なる場合だけ、語を変える（[対応表](modules.md)に書く）。
+- Nim の予約語や組み込みの型名と重なる場合だけ、語を変え、モジュールの文書に書く。
 
 ## 自由関数とメソッド
 
@@ -28,7 +28,7 @@ Rust 版が `collection::` や `grid::` の下に置いた名前も、Nim では
 | `l..r`（半開） | `l ..< r` | どちらも `HSlice` で受け、`l .. r` は両端を含む |
 | `..`・`l..`・`..r` | 引数なし・`l .. ^1`・`0 ..< r` | |
 | `impl IntoIterator` | `iter` を呼べる値 | [遅延イテレータ](../modules/lazy-iterator/README.md) |
-| `BTreeMap`・`BTreeSet` | `SortedTable`・`SortedSet` | 標準にないので自作する（[対応表](modules.md#標準にないコレクション)） |
+| `BTreeMap`・`BTreeSet` | `SortedTable`・`SortedSet` | 標準にないので[自作する](../modules/sorted-table/README.md) |
 
 `usize` と符号付き整数を相互に変換するためだけの機能（`UnsignedToSigned`、`PrefixSums::from_unsigned`）は移植しない。
 
@@ -79,10 +79,10 @@ Nim のクロージャは `var` 引数を捕捉できないが、この仕組み
 
 - Rust 版がパニックする条件では `doAssert` などで `Defect` を送出する。`-d:danger` でも消えない書き方にする。
 - 添字の範囲外と整数のオーバーフローは、`-d:release` で有効な Nim の実行時検査に任せる。Rust の release ビルドと違い、`-d:release` では整数のオーバーフローも `Defect` になる。符号なし整数は検査されず、2 の冪を法として回る。符号なし整数のゼロ除算も検査されず、`Defect` にならずにシグナルで落ちる。`floorDiv`・`ceilDiv` は、ゼロ除算と「最小値 / -1」を自前で検査し、`-d:danger` でも `Defect` にする。
-- Rust 版が `Option` を返す操作は `Option` を返す。例外は[対応表](modules.md)に書く。
+- Rust 版が `Option` を返す操作は `Option` を返す。例外はモジュールの文書に書く。
 
 - Nim の `==` と `hash` は、定義しなくても `object` のフィールドごとに働く。内部表現が違っても等しい値を持つ型（`LazyRational`・`SortedTable`・`SortedSet`・`SortedCountTable`）では、値としての `==` を必ず定義する。`hash` は `==` と矛盾しないように定義するか、`{.error.}` で使えなくする。
-- `var x: T` はフィールドをすべて 0 にするので、既定値の指定は効かない。ゼロ初期化された値が正しい値になる内部表現を選ぶ（[`Rational`](modules.md#数)）。
+- `var x: T` はフィールドをすべて 0 にするので、既定値の指定は効かない。ゼロ初期化された値が正しい値になる内部表現を選ぶ（[`Rational`](../modules/rational/internals.md)）。
 
 ## Rust 版と異なる契約
 

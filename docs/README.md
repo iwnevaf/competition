@@ -1,5 +1,7 @@
 # 目次
 
+各モジュールの文書には、`solve` から呼び出す型と操作の定義を、Rust と Nim の両方について書いている。環境構築とツールの使い方は[リポジトリの README](../README.md) にある。
+
 例題は[例題の一覧](examples/README.md)にまとめる。
 
 ## 代数と数
@@ -19,7 +21,7 @@
 - [chmin・chmax](modules/chmin-chmax/README.md)
 - [max・min](modules/min-max/README.md)
 - [累積和](modules/prefix-sums/README.md)
-- [セグメント木](modules/segment-tree/README.md)（[内部](modules/segment-tree/internals.md)）
+- [セグメント木](modules/segment-tree/README.md)
 - [Fenwick 木](modules/fenwick-tree/README.md)
 - [区間集約トレイト（FoldExt）](modules/fold/README.md)
 
@@ -28,6 +30,8 @@
 - [コレクションの操作別トレイト](modules/collection/README.md)
 - [カウントテーブル](modules/count-table/README.md)
 - [Union Find](modules/union-find/README.md)
+- [順序付きの表と集合（SortedTable・SortedSet、Nim）](modules/sorted-table/README.md)
+- [遅延イテレータ（Nim）](modules/lazy-iterator/README.md)
 
 ## グラフとグリッド
 
@@ -40,7 +44,7 @@
 ## 入出力
 
 - [入力の読み取り（Scanner）](modules/scanner/README.md)
-- [出力テンプレート（Yes/No・-1 出力・Display の 1 行出力）](modules/output-templates/README.md)
+- [出力の定型（Yes/No・-1・1 行出力）](modules/output-templates/README.md)
 
 ## ツールと検証
 
@@ -53,3 +57,4 @@
 ## Nim
 
 - [Nim 版ライブラリ](nim/README.md)
+- [Nim 版の規約](nim/conventions.md)

@@ -1,4 +1,4 @@
-//! `docs/examples/` に載せたファイルが正本と一致することを確かめる。
+//! `docs/examples/` に載せたファイルが正本と一致し、載せ忘れがないことを確かめる。
 //!
 //! 書き方は `docs/tools/self-made-problems.md` の「例題の文書」に従う。
 //! 環境変数 `UPDATE_DOCS=1` を付けて実行すると、文書を正本に合わせて書き換える。
@@ -20,7 +20,8 @@ fn source_link(line: &str) -> Option<&str> {
 
 /// 各コードブロックの中身を、直前のリンクの参照先の内容に置き換えた文書を返す。
 ///
-/// 直前にリンクのないコードブロックは、[`PLANNED`] の行がある文書でだけ許す。
+/// 直前にリンクのないコードブロックは、入力の形式などを書く `text` のものと、
+/// [`PLANNED`] の行がある文書でだけ許す。
 fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<String, String> {
     let planned = doc.lines().any(|line| line == PLANNED);
     let mut result = String::new();
@@ -61,7 +62,7 @@ fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<Str
                     result.push('\n');
                 }
             }
-            None if planned => result.push_str(&body),
+            None if planned || line == "```text" => result.push_str(&body),
             None => {
                 return Err(format!(
                     "{} 行目: コードブロックの直前に、正本へのリンクだけの行がない",
@@ -162,6 +163,41 @@ fn code_blocks_match_their_sources() {
 }
 
 #[test]
+fn every_source_is_documented() {
+    let files = markdown(Path::new("docs/examples"));
+    let index = fs::read_to_string("docs/examples/README.md").unwrap();
+    let mut documents = String::new();
+    for path in &files {
+        let name = path.file_name().unwrap().to_str().unwrap();
+        assert!(
+            name == "README.md" || index.contains(&format!("]({name})")),
+            "docs/examples/README.md に {name} がない"
+        );
+        documents += &fs::read_to_string(path).unwrap();
+    }
+    let mut directories = vec![PathBuf::from("examples"), PathBuf::from("nim/examples")];
+    for entry in fs::read_dir("tests/problems").unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            directories.push(path);
+        }
+    }
+    for directory in directories {
+        for entry in fs::read_dir(&directory).unwrap() {
+            let path = entry.unwrap().path();
+            let listed = path.extension().is_some_and(|extension| {
+                ["rs", "nim", "in", "out"].iter().any(|x| extension == *x)
+            });
+            assert!(
+                !listed || documents.contains(&format!("](../../{})", path.display())),
+                "{} が docs/examples/ のどの文書にもない",
+                path.display()
+            );
+        }
+    }
+}
+
+#[test]
 fn math_is_rendered_on_github() {
     for directory in ["docs/modules", "docs/examples"] {
         for path in markdown(Path::new(directory)) {
@@ -197,6 +233,8 @@ fn embed_replaces_only_linked_blocks() {
     assert!(embed(unlinked, read).is_err());
     // 本文に語が出てくるだけでは許さない。
     assert!(embed(&format!("別解は未実装。\n\n{unlinked}"), read).is_err());
+    let format = "### 入力\n\n```text\nN\n```\n";
+    assert_eq!(embed(format, read).unwrap(), format);
     let planned = format!("{PLANNED}\n\n{unlinked}");
     assert_eq!(embed(&planned, read).unwrap(), planned);
 

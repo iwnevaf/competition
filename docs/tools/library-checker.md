@@ -89,7 +89,7 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test l
 
 ## Static Range Count Distinct を検証する
 
-[Static Range Count Distinct](https://judge.yosupo.jp/problem/static_range_count_distinct) の[回数表を使う提出例](../modules/count-table/internals.md#提出形の検証)では、`chmin_chmax`・`collection`・`count_table` を展開する。`count_table` だけを指定した場合も、[共通の展開処理](../../tests/support/expand.rs)が残りの 2 モジュールを補う。次のコマンドで座標圧縮を使う提出例も一緒に検証できる。
+[Static Range Count Distinct](https://judge.yosupo.jp/problem/static_range_count_distinct) の[回数表を使う提出例](../modules/count-table/internals.md#検証の方法と結果)では、`chmin_chmax`・`collection`・`count_table` を展開する。`count_table` だけを指定した場合も、[共通の展開処理](../../tests/support/expand.rs)が残りの 2 モジュールを補う。次のコマンドで座標圧縮を使う提出例も一緒に検証できる。
 
 ```bash
 python3 .library-checker/problems/generate.py -p static_range_count_distinct
@@ -107,7 +107,7 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test --release --test l
 
 ## Static Range Sum を検証する
 
-[Static Range Sum](https://judge.yosupo.jp/problem/static_range_sum) は [累積和の検証手順](../modules/prefix-sums/internals.md#提出形を検証する)で、既存の `prefix_sums` と `PrefixSums::from_unsigned` の両方を確認する。どちらも共通の展開処理で `prefix_sums` と依存先を連結し、1 ケース 5 秒以内で実行する。
+[Static Range Sum](https://judge.yosupo.jp/problem/static_range_sum) は [累積和の検証手順](../modules/prefix-sums/internals.md#検証の方法と結果)で、既存の `prefix_sums` と `PrefixSums::from_unsigned` の両方を確認する。どちらも共通の展開処理で `prefix_sums` と依存先を連結し、1 ケース 5 秒以内で実行する。
 
 ## Enumerate Primes を検証する
 

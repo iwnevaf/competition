@@ -162,4 +162,4 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/l
 | `point_set_range_composite`（公式 16 ケース） | 5 秒 | 198 ms |
 | `segment_tree_range_min`（生成した上限ケース） | release 5 秒、debug 15 秒 | 97 ms |
 
-Nim の提出形は、個別の最長時間を記録していない。提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力である（[計測](../../nim/modules.md#探索列)）。
+Nim の提出形は、個別の最長時間を記録していない。提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力である（2026-12-23、Linux、GCC 15、`-d:release`、他の処理と並行）。
