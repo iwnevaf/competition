@@ -6,7 +6,7 @@
 
 | 例題 | 使うモジュール | 出典 |
 |---|---|---|
-| [行列のべき乗](library_checker_pow_of_matrix.md) | [モノイド](../modules/monoid/README.md)・[繰り返し二乗法](../modules/binary-power/README.md) | Library Checker |
+| [行列のべき乗](library_checker_pow_of_matrix.md) | [モノイド](../modules/monoid/README.md)・[繰り返し二乗法](../modules/binary-power/README.md)・[素数を法とする有限体](../modules/prime-field/README.md) | Library Checker |
 | [配列の総和・最小値・最大値](algebra_additive_min_max.md) | [代数構造](../modules/algebra/README.md)・[繰り返し二乗法](../modules/binary-power/README.md) | 自作 |
 | [約分と切り上げ](integer_gcd_ceil_div.md) | [整数の補助](../modules/integer/README.md) | 自作 |
 | [分数の和と傾きの種類数](rational_fraction_sum.md) | [有理数](../modules/rational/README.md) | 自作 |
@@ -28,8 +28,8 @@
 | [文字の出現回数](prefix_sums_count.md) | [累積和](../modules/prefix-sums/README.md) | 自作 |
 | [静的な区間和](library_checker_static_range_sum.md) | [累積和](../modules/prefix-sums/README.md) | Library Checker |
 | [一点代入・区間の一次関数合成](library_checker_point_set_range_composite.md) | [セグメント木](../modules/segment-tree/README.md)・[モノイド](../modules/monoid/README.md)・[素数を法とする有限体](../modules/prime-field/README.md) | Library Checker |
-| [一点加算・区間和](library_checker_point_add_range_sum.md) | [セグメント木](../modules/segment-tree/README.md)・[Fenwick 木](../modules/fenwick-tree/README.md) | Library Checker |
-| [一点更新・区間の最小値](segment_tree_range_min.md) | [セグメント木](../modules/segment-tree/README.md) | 自作 |
+| [一点加算・区間和](library_checker_point_add_range_sum.md) | [セグメント木](../modules/segment-tree/README.md)・[Fenwick 木](../modules/fenwick-tree/README.md)・[代数構造](../modules/algebra/README.md) | Library Checker |
+| [一点更新・区間の最小値](segment_tree_range_min.md) | [セグメント木](../modules/segment-tree/README.md)・[代数構造](../modules/algebra/README.md) | 自作 |
 | [一点の更新と区間和](fenwick_point_updates.md) | [Fenwick 木](../modules/fenwick-tree/README.md) | 自作 |
 | [増加部分列の重みの最大値](fenwick_max_increasing_sum.md) | [Fenwick 木](../modules/fenwick-tree/README.md)・[座標圧縮](../modules/coordinate-compression/README.md) | 自作 |
 | [転倒数](fenwick_inversion.md) | [Fenwick 木](../modules/fenwick-tree/README.md)・[座標圧縮](../modules/coordinate-compression/README.md) | 自作 |
@@ -52,7 +52,7 @@
 | [1 点への最小辺数](bfs_target.md) | [幅優先探索](../modules/bfs/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
 | [単一始点の距離](bfs_distance.md) | [幅優先探索](../modules/bfs/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
 | [最も近い始点までの距離](bfs_multi_source.md) | [幅優先探索](../modules/bfs/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
-| [最短路の復元](bfs_shortest_path.md) | [幅優先探索](../modules/bfs/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
+| [最短路の復元（辺の本数）](bfs_shortest_path.md) | [幅優先探索](../modules/bfs/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
 | [重みが 0 か 1 の 1 点への距離](zero_one_bfs_target.md) | [幅優先探索](../modules/bfs/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
 | [重みが 0 か 1 の最短路](zero_one_bfs_shortest_path.md) | [幅優先探索](../modules/bfs/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
 | [重みが 0 か 1 の距離](zero_one_bfs_distance.md) | [幅優先探索](../modules/bfs/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
@@ -64,7 +64,7 @@
 | [部分木の大きさ](dfs_subtree_size.md) | [深さ優先探索](../modules/dfs/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
 | [1 点への最小の運賃](dijkstra_distance.md) | [Dijkstra 法](../modules/dijkstra/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
 | [最も近い病院までの距離](dijkstra_distances.md) | [Dijkstra 法](../modules/dijkstra/README.md)・[グラフ](../modules/graph/README.md) | 自作 |
-| [最短路の復元](library_checker_shortest_path.md) | [Dijkstra 法](../modules/dijkstra/README.md)・[グラフ](../modules/graph/README.md) | Library Checker |
+| [最短路の復元（重み付き）](library_checker_shortest_path.md) | [Dijkstra 法](../modules/dijkstra/README.md)・[グラフ](../modules/graph/README.md) | Library Checker |
 | [8 方向で連結な塊の数](grid_components.md) | [グリッド](../modules/grid/README.md)・[深さ優先探索](../modules/dfs/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
 | [8 近傍の地雷の数](grid_mine_count.md) | [グリッド](../modules/grid/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
 | [囲まれた空きマスの数](grid_enclosed.md) | [グリッド](../modules/grid/README.md)・[幅優先探索](../modules/bfs/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |

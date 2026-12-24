@@ -15,6 +15,9 @@
 | [盤面への照会](../../examples/scanner_grid_query.md) | `vec`・`chars`・`usize1` |
 | [整数の総和](../../examples/scanner_signed_sum.md) | `i64s`・`ints` |
 | [数当て](../../examples/scanner_guess_number.md) | `interactive`・`string` |
+| [整数の k 乗根](../../examples/library_checker_kth_root_integer.md) | `u64`・`nextUint64` |
+
+[盤面](../grid/README.md)の例題でも、盤面の読み取りに使う。
 
 ```rust
 use competition::Scanner;
@@ -142,7 +145,7 @@ template readSeq*(sc: Scanner; n: int; f: untyped): untyped
 
 ## 複合代入での注意（Rust）
 
-`+=` などの左右の両方で読むと、右辺が先に読まれる。`cnt[sc.usize1()] += sc.u64();` に入力 `2 5` を与えると、`5` を添字として読んでしまう。先に `let` で受ける。
+組み込みの数値型の `+=` などでは、左右の両方で読むと、右辺が先に読まれる（`Fp` などの型では、左辺の添字が先になる）。`cnt[sc.usize1()] += sc.u64();` に入力 `2 5` を与えると、`5` を添字として読んでしまう。先に `let` で受ける。
 
 ```rust
 let mut sc = competition::Scanner::new("2 5");

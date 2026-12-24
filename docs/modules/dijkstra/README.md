@@ -11,7 +11,7 @@
 |---|---|
 | [最も近い病院までの距離](../../examples/dijkstra_distances.md) | `dijkstra_distances`（複数の始点） |
 | [1 点への最小の運賃](../../examples/dijkstra_distance.md) | `dijkstra_distance` |
-| [最短路の復元](../../examples/library_checker_shortest_path.md) | `dijkstra_to`・`path` |
+| [最短路の復元（重み付き）](../../examples/library_checker_shortest_path.md) | `dijkstra_to`・`path` |
 
 ```rust
 use competition::Graph;
@@ -162,4 +162,48 @@ pub trait DijkstraWeight: Copy + Ord + Zero {
 ```nim
 proc checkedAdd*[T: SomeInteger](a, b: T): Option[T]
 proc checkedAdd*[T: SomeFloat](a, b: T): Option[T]
+```
+
+例として、費用、時間の順に小さい経路を求める重み `Cost(費用, 時間)` を示す。
+
+```rust
+use competition::{DijkstraWeight, Graph, Zero};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Cost(u32, u32);
+
+impl Zero for Cost {
+    fn zero() -> Self {
+        Cost(0, 0)
+    }
+}
+
+impl DijkstraWeight for Cost {
+    fn checked_add(self, rhs: Self) -> Option<Self> {
+        Some(Cost(self.0.checked_add(rhs.0)?, self.1.checked_add(rhs.1)?))
+    }
+}
+
+let edges = [(0, 1, Cost(1, 5)), (1, 2, Cost(1, 5)), (0, 2, Cost(2, 3))];
+let g = Graph::directed(3, edges);
+assert_eq!(g.dijkstra_distance([0], 2), Some(Cost(2, 3)));
+```
+
+```nim
+import competition
+
+type Cost = object
+  fee, time: int
+
+proc zero(_: typedesc[Cost]): Cost = Cost(fee: 0, time: 0)
+proc `<`(a, b: Cost): bool = (a.fee, a.time) < (b.fee, b.time)
+proc checkedAdd(a, b: Cost): Option[Cost] =
+  let (fee, time) = (checkedAdd(a.fee, b.fee), checkedAdd(a.time, b.time))
+  if fee.isSome and time.isSome: some(Cost(fee: fee.get, time: time.get))
+  else: none(Cost)
+
+let edges = @[
+  (0, 1, Cost(fee: 1, time: 5)), (1, 2, Cost(fee: 1, time: 5)), (0, 2, Cost(fee: 2, time: 3))]
+let g = Graph.directed(3, edges)
+doAssert g.dijkstraDistance([0], 2) == some(Cost(fee: 2, time: 3))
 ```

@@ -5,7 +5,7 @@
 **使い分け:** グラフ全体が先に分かっていて、連結成分ごとの処理をするなら [DFS](../dfs/README.md) や [BFS](../bfs/README.md) も使える。グループを分割する操作はない。
 
 - ソース: [Rust](../../../src/union_find.rs) · [Nim](../../../nim/src/competition/union_find.nim)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [正しさ、検証](internals.md)
 
 | 例題 | 使う操作 |
 |---|---|

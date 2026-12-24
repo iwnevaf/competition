@@ -125,6 +125,7 @@ cargo test --doc
 
 # Nim
 nim r --hints:off nim/tests/run.nim test_collection
+nim r --hints:off nim/tests/run.nim asan test_collection
 ```
 
 ### 提出形の計測結果

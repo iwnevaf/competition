@@ -50,7 +50,7 @@ doAssert initLazyRational(1, 3) < initLazyRational(2, 5)
 
 ### 桁あふれ
 
-結果の分子・分母が `T` に収まることを前提とする。途中の値の扱いは、言語によって違う。
+結果の分子・分母が `T` に収まることを前提とする。途中の値の扱いは、言語によって違う。表では、演算する 2 つの値を $\frac{a}{b}$ と $\frac{c}{d}$ とする。
 
 | | Rust | Nim |
 |---|---|---|
@@ -80,6 +80,7 @@ doAssert initLazyRational(1, 3) < initLazyRational(2, 5)
 
 - 分数の生成で $b = 0$ なら、Rust では release ビルドでもパニックし、Nim では `Defect` になる。無限大は表せない。
 - 既約にする操作（`Rational` の生成と、`LazyRational` からの変換）は $O(\log)$ 、その他は $O(1)$ 。
+- Rust で `zero()`・`one()` を呼ぶには `use competition::{One, Zero};` が要る。
 - `Rational::default()` と、Nim で `var x: Rational[int]` と宣言しただけの値は $\frac{0}{1}$ 。
 
 ```rust
@@ -132,8 +133,8 @@ proc numer*[T](x: Rational[T] | LazyRational[T]): T
 proc denom*[T](x: Rational[T] | LazyRational[T]): T
 proc floor*[T](x: Rational[T] | LazyRational[T]): T
 proc ceil*[T](x: Rational[T] | LazyRational[T]): T
-proc recip*[T](x: Rational[T]): Rational[T]
-proc abs*[T](x: Rational[T]): Rational[T]
+proc recip*[T](x: Rational[T]): Rational[T]  # LazyRational も同じ
+proc abs*[T](x: Rational[T]): Rational[T]    # LazyRational も同じ
 proc reduce*[T](x: LazyRational[T]): LazyRational[T]
 ```
 

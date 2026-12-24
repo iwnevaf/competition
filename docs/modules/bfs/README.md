@@ -11,11 +11,14 @@
 |---|---|
 | [単一始点の距離](../../examples/bfs_distance.md) | `bfs` |
 | [最も近い始点までの距離](../../examples/bfs_multi_source.md) | `bfs`（複数の始点） |
-| [最短路の復元](../../examples/bfs_shortest_path.md) | `bfs_to`・`path` |
+| [最短路の復元（辺の本数）](../../examples/bfs_shortest_path.md) | `bfs_to`・`path` |
 | [1 点への最小辺数](../../examples/bfs_target.md) | `bfs_distance` |
 | [重みが 0 か 1 の距離](../../examples/zero_one_bfs_distance.md) | `zero_one_bfs` |
 | [重みが 0 か 1 の最短路](../../examples/zero_one_bfs_shortest_path.md) | `zero_one_bfs_to`・`path` |
 | [重みが 0 か 1 の 1 点への距離](../../examples/zero_one_bfs_target.md) | `zero_one_bfs_distance` |
+| [囲まれた空きマスの数](../../examples/grid_enclosed.md) | 盤面での `bfs` |
+| [迷路の最短手数](../../examples/grid_maze.md) | 盤面での `bfs` |
+| [壁を壊す回数の最小値](../../examples/grid_wall_break.md) | 盤面での `zero_one_bfs` |
 
 ```rust
 use competition::Graph;
@@ -74,7 +77,7 @@ $$
 - **重みの前提:** `zero_one_bfs` 系では、探索で調べた辺の重みが 0・1 以外なら、Rust ではパニックし、Nim では `Defect` になる。到達しない頂点から出る辺と、探索を終えた後の辺は調べない。
 - Rust では、同じ名前の自由関数 `bfs(&g, sources)`・`bfs_to(&g, sources, t)` なども使える。0・1 の重みの型は、`u8` や `u64` などの組み込みの整数なら何でもよい。
 
-**同じ長さの最短路の選び方:** `bfs` 系では、始点を与えた順に、辺を添字の順に調べ、先に見つけたものを選ぶので、結果は入力だけで決まる。`zero_one_bfs` 系では、どの最短路が選ばれるかは決めていない。
+**同じ長さの最短路の選び方:** `bfs` 系では、始点を与えた順に、辺を添字の順に調べ、先に見つけたものを選ぶので、結果は入力だけで決まる。並行辺では、添字が最も小さい辺が選ばれる。`zero_one_bfs` 系では、どの最短路が選ばれるかは決めていない。
 
 ```rust
 pub fn bfs(&self, sources: impl IntoIterator<Item = usize>) -> Bfs;
@@ -109,7 +112,7 @@ proc zeroOneBfsDistance*[W, S](g: Graph[W]; sources: S; t: int): Option[int]
 | `dist` | 長さ $n$ の列。`dist[v]` は $d(v)$ 。到達しなければ `None`・`none` |
 | `parent` | 長さ $n$ の列。`parent[v]` は $v$ の親。始点と、到達しない頂点では `None`・`none` |
 | `parent_edge` ／ `parentEdge` | 長さ $n$ の列。`parent[v]` から $v$ への、最短路で使う辺の添字。親がなければ `None`・`none` |
-| `order` | 到達した頂点を、距離の昇順に並べた列。始点や親は、子より先に来る |
+| `order` | 到達した頂点を、距離の昇順に並べた列。始点や親は、子より先に来る。同じ距離の頂点は、`bfs` では見つけた順（始点は与えた順）に並び、`zero_one_bfs` では順を決めていない。 |
 
 | Rust | Nim | 返す値 | 計算量 |
 |---|---|---|---|

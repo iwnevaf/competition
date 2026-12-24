@@ -5,7 +5,7 @@
 **使い分け:** 値が $0$ 以上 $m$ 未満と分かっていて $m$ が小さいなら、配列で数える `count_table_dense` が速い。最頻値やキーの昇順の走査が要る場合や、値の範囲が大きい場合は表を使う。窓の移動のように非常に多く更新する場合は、[座標圧縮](../coordinate-compression/README.md)で順位に直してから配列で数える。
 
 - ソース: [Rust](../../../src/count_table.rs) · [Nim](../../../nim/src/competition/count_table.nim)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [トレイト、設計の判断、検証](internals.md)
 
 | 例題 | 使う操作 |
 |---|---|
@@ -69,6 +69,9 @@ pub struct CountTable<K> { /* 非公開 */ }
 pub fn new() -> Self;
 pub fn count_table<K: Ord>(values: impl IntoIterator<Item = K>) -> CountTable<K>;
 pub fn count_table_dense(values: impl IntoIterator<Item = usize>, size: usize) -> Vec<usize>;
+
+fn count_table(self) -> CountTable<Self::Item>;     // CountTableExt
+fn count_table_dense(self, size: usize) -> Vec<usize>;  // CountTableExt
 ```
 
 ```nim
@@ -92,7 +95,7 @@ proc countTableDense*[C](values: C; size: int): seq[int]
 
 - `clear` は $O(d)$ 、それ以外は $O(\log d)$ 。
 - $k = 0$ の `add_many` は何もしない。
-- **Rust:** `set`・`insert_if_absent`・`erase`・`clear` には、それぞれ `use competition::SetExt;`・`InsertIfAbsentExt`・`EraseExt`・`ClearExt` が要る。列をまとめて足すには `t.extend(v)` を使う。`add_at` は `add_many` と同じ。
+- **Rust:** `set`・`insert_if_absent`・`erase`・`clear` には、それぞれ `use competition::SetExt;`・`InsertIfAbsentExt`・`EraseExt`・`ClearExt` が要る。列をまとめて足すには `t.extend(v)` を使う。`add_at`（`use competition::AddAtExt;`）は `add_many` と同じ。
 - **Nim:** 負の $k$ は `Defect` になる。`remove`・`insertIfAbsent`・`erase` の戻り値は使わなくてもよい。`addAt` は `addMany` と同じ。
 
 ```rust
@@ -132,6 +135,7 @@ proc clear*[K](t: var SortedCountTable[K])
 | 最頻値 | `t.mode()` | `t.mode` | $t(x)$ が最大のキー $x$ と $t(x)$ の組。同数なら最小の $x$ 。空なら `None`・`none` | $O(d)$ |
 | 走査 | `t.iter()` | `t.iter` | $(x, t(x))$ を $x$ の昇順に。 $t(x) > 0$ のものだけ | 全体で $O(d)$ |
 
+- `t.entries()`（Rust では `use competition::EntriesExt;`、Nim では `t.entries`）は、`iter` と同じ組を同じ順に返す。
 - `==` は、すべてのキーの回数が等しいかを返す。作った順序にはよらない。
 - **Rust:** `lookup`・`has_key`・`len` には、それぞれ `use competition::LookupExt;`・`HasKeyExt`・`LenExt` が要る。`for (x, k) in t` と書くと、キーを所有して昇順に走査する。`String` のキーは `t.count("a")`・`t.remove("a")` のように `&str` で引ける（`lookup`・`has_key`・`erase` は `&String` で渡す）。
 - **Nim:** `t.iter` は `rev` で降順にも走査できる。`$` と `hash` も使える。
@@ -146,6 +150,11 @@ pub fn distinct(&self) -> usize;
 pub fn is_empty(&self) -> bool;
 pub fn mode(&self) -> Option<(&K, usize)>;
 pub fn iter(&self) -> impl Iterator<Item = (&K, usize)>;
+
+fn lookup(&self, key: &K) -> Option<&usize>;                // LookupExt
+fn has_key(&self, key: &K) -> bool;                         // HasKeyExt
+fn len(&self) -> usize;                                     // LenExt
+fn entries(&self) -> impl Iterator<Item = (&K, &usize)>;    // EntriesExt
 ```
 
 ```nim

@@ -18,7 +18,7 @@ pub trait Group: Monoid {
 
 /// 加法の単位元を持つ型。組み込みの整数型・`Fp`・有理数に実装している。
 pub trait Zero {
-    /// 加法の単位元 `0` を返す。すべての値 `a` で `0 + a == a == a + 0`。
+    /// 加法の単位元 `0` を返す。`i64::zero()` と書くには `use competition::Zero;` が要る。すべての値 `a` で `0 + a == a == a + 0`。
     fn zero() -> Self;
 }
 
@@ -34,6 +34,7 @@ macro_rules! impl_integer {
     ($($t:ty),*) => {
         $(
             impl Zero for $t {
+                /// 加法の単位元 `0` を返す。
                 fn zero() -> Self {
                     0
                 }
@@ -52,6 +53,7 @@ impl_integer!(
 );
 
 impl<const P: u32> Zero for Fp<P> {
+    /// 加法の単位元 `Fp::ZERO` を返す。
     fn zero() -> Self {
         Self::ZERO
     }
@@ -94,8 +96,10 @@ macro_rules! define_operation {
 define_operation!(
     /// 和のモノイド。演算は `a + b`、単位元は `0`、逆元は `-a`。`Additive::<i64>::new()` と書いて作る。
     ///
-    /// 組み込みの整数型・`Fp`・有理数で使える。符号なし整数には逆元がない。浮動小数点数は対象外。
-    /// あふれたときの挙動は `T` の加算に従う。
+    /// 組み込みの整数型・`Fp`・有理数で使える。符号なし整数には逆元がない。符号付き整数の最小値の逆元は使わない。
+    /// 浮動小数点数は対象外。あふれたときの挙動は `T` の加算に従う。
+    ///
+    /// `m.op(&a, &b)`・`m.identity()` を直接呼ぶには `use competition::Monoid;` が要る。
     ///
     /// ```
     /// use competition::{Additive, SegmentTree};
@@ -110,6 +114,8 @@ define_operation!(
     ///
     /// 大小が等しくても区別できる値では、左の値を返す。
     ///
+    /// `m.op(&a, &b)`・`m.identity()` を直接呼ぶには `use competition::Monoid;` が要る。
+    ///
     /// ```
     /// use competition::{Min, SegmentTree};
     /// let a = SegmentTree::new([3_i64, 1, 4], Min::new());
@@ -123,6 +129,8 @@ define_operation!(
     ///
     /// 大小が等しくても区別できる値では、右の値を返す。
     ///
+    /// `m.op(&a, &b)`・`m.identity()` を直接呼ぶには `use competition::Monoid;` が要る。
+    ///
     /// ```
     /// use competition::{Max, SegmentTree};
     /// let a = SegmentTree::new([3_i64, 1, 4], Max::new());
@@ -134,10 +142,12 @@ define_operation!(
 impl<T: Zero + Clone + Add<Output = T>> Monoid for Additive<T> {
     type Value = T;
 
+    /// 和の単位元 `0` を返す。
     fn identity(&self) -> T {
         T::zero()
     }
 
+    /// 和 `a + b` を返す。
     fn op(&self, a: &T, b: &T) -> T {
         a.clone() + b.clone()
     }
@@ -146,6 +156,7 @@ impl<T: Zero + Clone + Add<Output = T>> Monoid for Additive<T> {
 impl<T: Zero + Clone + Add<Output = T>> Commutative for Additive<T> {}
 
 impl<T: Zero + Clone + Add<Output = T> + Neg<Output = T>> Group for Additive<T> {
+    /// `a` の逆元 `-a` を返す。符号付き整数の最小値は渡さない。
     fn inv(&self, a: &T) -> T {
         -a.clone()
     }
@@ -154,10 +165,12 @@ impl<T: Zero + Clone + Add<Output = T> + Neg<Output = T>> Group for Additive<T> 
 impl<T: Bounded + Ord + Clone> Monoid for Min<T> {
     type Value = T;
 
+    /// 最小値の単位元（型の最大値）を返す。
     fn identity(&self) -> T {
         T::MAX
     }
 
+    /// 小さい方を返す。等しければ `a`。
     fn op(&self, a: &T, b: &T) -> T {
         std::cmp::min(a.clone(), b.clone())
     }
@@ -168,10 +181,12 @@ impl<T: Bounded + Ord + Clone> Commutative for Min<T> {}
 impl<T: Bounded + Ord + Clone> Monoid for Max<T> {
     type Value = T;
 
+    /// 最大値の単位元（型の最小値）を返す。
     fn identity(&self) -> T {
         T::MIN
     }
 
+    /// 大きい方を返す。等しければ `b`。
     fn op(&self, a: &T, b: &T) -> T {
         std::cmp::max(a.clone(), b.clone())
     }

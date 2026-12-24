@@ -20,7 +20,7 @@ use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssi
 /// `+=` などと、`iter.sum::<Q>()`・`iter.product::<Q>()` も使える。出力は `a/b`（整数でも `3/1`）。
 /// 0 で割ると、release ビルドでもパニックする。
 ///
-/// 積と商は、結果の分子・分母が `T` に収まれば正しい。和と差は、`g` を分母の最大公約数として、途中の値
+/// 積と商は、結果の分子・分母が `T` に収まれば正しい。`a/b` と `c/d` の和・差では、`g` を `b`・`d` の最大公約数として、途中の値
 /// `a·(d/g)`・`c·(b/g)` とそれらの和・差も収まること。収まらなければ `T` の演算と同じくあふれる。
 /// 分子・分母に `T::MIN` は使えない。
 /// 比較やソートだけなら、約分しない [`LazyRational`] が速い。
@@ -124,12 +124,14 @@ impl<T: Integer + Neg<Output = T>> Default for Rational<T> {
 }
 
 impl<T: Integer + Neg<Output = T>> Zero for Rational<T> {
+    /// `0/1` を返す。`Zero::zero()` と書くには `use competition::Zero;` が要る。O(1)。
     fn zero() -> Self {
         Self::from_integer(T::zero())
     }
 }
 
 impl<T: Integer + Neg<Output = T>> One for Rational<T> {
+    /// `1/1` を返す。`One::one()` と書くには `use competition::One;` が要る。O(1)。
     fn one() -> Self {
         Self::from_integer(T::one())
     }
@@ -148,7 +150,7 @@ impl<T: Integer + Neg<Output = T>> Neg for Rational<T> {
     }
 }
 
-/// Knuth の方法。途中の値 `a·(d/g)`・`c·(b/g)`・その和と、結果の分母が `T` に収まること。
+/// Knuth の方法。途中の値 `a·(d/g)`・`c·(b/g)`・その和と、結果の分母が `T` に収まること（`self` を `a/b`、`rhs` を `c/d`、`g` を分母の最大公約数とする）。
 impl<T: Integer + Neg<Output = T>> Add for Rational<T> {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
@@ -428,12 +430,14 @@ impl<T: Integer + Neg<Output = T>> Default for LazyRational<T> {
 }
 
 impl<T: Integer + Neg<Output = T>> Zero for LazyRational<T> {
+    /// `0/1` を返す。`Zero::zero()` と書くには `use competition::Zero;` が要る。O(1)。
     fn zero() -> Self {
         Self::from_integer(T::zero())
     }
 }
 
 impl<T: Integer + Neg<Output = T>> One for LazyRational<T> {
+    /// `1/1` を返す。`One::one()` と書くには `use competition::One;` が要る。O(1)。
     fn one() -> Self {
         Self::from_integer(T::one())
     }
@@ -467,7 +471,7 @@ impl<T: Integer + Neg<Output = T>> Neg for LazyRational<T> {
     }
 }
 
-/// `(a·d + c·b) / (b·d)`。途中の値と結果が `T` に収まること。
+/// `self` を `a/b`、`rhs` を `c/d` として `(a·d + c·b) / (b·d)`。途中の値と結果が `T` に収まること。
 impl<T: Integer + Neg<Output = T>> Add for LazyRational<T> {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
@@ -475,7 +479,7 @@ impl<T: Integer + Neg<Output = T>> Add for LazyRational<T> {
     }
 }
 
-/// `(a·d − c·b) / (b·d)`。途中の値と結果が `T` に収まること。
+/// `self` を `a/b`、`rhs` を `c/d` として `(a·d − c·b) / (b·d)`。途中の値と結果が `T` に収まること。
 impl<T: Integer + Neg<Output = T>> Sub for LazyRational<T> {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self {
@@ -558,7 +562,7 @@ impl_lazy_assign!(
     DivAssign, div_assign, div
 );
 
-/// 交差積 `a·d == c·b` で比べる（`2/4 == 1/2`）。O(1) 時間。
+/// `a/b` と `c/d` を、交差積 `a·d == c·b` で比べる（`2/4 == 1/2`）。O(1) 時間。
 impl<T: Integer + Neg<Output = T>> PartialEq for LazyRational<T> {
     fn eq(&self, other: &Self) -> bool {
         self.num * other.den == other.num * self.den
@@ -567,7 +571,7 @@ impl<T: Integer + Neg<Output = T>> PartialEq for LazyRational<T> {
 
 impl<T: Integer + Neg<Output = T>> Eq for LazyRational<T> {}
 
-/// 交差積 `a·d` と `c·b` で比べる。`|a|·d`・`|c|·b` が `T` に収まること。O(1) 時間。
+/// `a/b` と `c/d` を、交差積 `a·d` と `c·b` で比べる。`|a|·d`・`|c|·b` が `T` に収まること。O(1) 時間。
 impl<T: Integer + Neg<Output = T>> Ord for LazyRational<T> {
     fn cmp(&self, other: &Self) -> Ordering {
         (self.num * other.den).cmp(&(other.num * self.den))

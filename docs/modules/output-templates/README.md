@@ -5,7 +5,7 @@
 **使い分け:** 判定の答えには `yes_no`、`Option` の答えには `to_signed_or_minus_one`・`orMinusOne` を使う。Rust で値を 1 行に出力するには、`println!("{x}")` のほかに `x.println()` も使える。複数の値を空白で区切る操作はない。Rust では `join`、Nim では `join(" ")`（`std/strutils`）を使う。
 
 - ソース: [Rust（`yes_no`）](../../../src/yes_no.rs) · [Rust（`index_or_minus_one`）](../../../src/index_or_minus_one.rs) · [Rust（`display_line`）](../../../src/display_line.rs) · [Nim（`yes_no`）](../../../nim/src/competition/yes_no.nim) · [Nim（`index_or_minus_one`）](../../../nim/src/competition/index_or_minus_one.nim)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [トレイト、設計の判断、検証](internals.md)
 
 | 例題 | 使う操作 |
 |---|---|
@@ -32,6 +32,10 @@ doAssert (a[0] <= a[1]).yesNo == "Yes"
 doAssert a.iter.position(x => x >= 4).orMinusOne == 2
 doAssert a.iter.position(x => x >= 6).orMinusOne == -1
 ```
+
+## 入力
+
+真偽値 $b$ 、整数の `Option` である $x$ 、出力する値 $x$ のどれかを受け取る。計算量は、整数の `Option` を符号付き整数にする操作と `yes_no` が $O(1)$ 、文字列を作る操作と出力する操作が出力の長さに比例する。
 
 ## 判定の答え
 
@@ -83,6 +87,7 @@ proc orMinusOne*[T: SomeInteger | system.range](value: Option[T]): auto
 | `x.write_line(&mut w)`（`DisplayLine`）・`write_line(&mut w, &x)` | `w` に `{x}` と改行を書く。`writeln!(w, "{x}")` と同じ | `io::Result<()>` |
 
 - `println` は 1 行ごとに送り出すので、行数が多いと遅い。そのときは、`BufWriter` を作って `write_line` か `writeln!` を使う。
+- 標準出力に書けなかったとき、`println` は `println!` と同じくパニックする。`write_line` は `Err` を返す。
 - `Vec` や `Option` には使えない。
 
 ```rust

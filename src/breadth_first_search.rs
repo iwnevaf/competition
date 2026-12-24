@@ -25,6 +25,8 @@ pub struct Bfs {
     /// 長さ `n`。`parent_edge[v]` は、`parent[v]` から `v` への、最短路で使う辺の添字（`Edge::id`）。`parent[v]` が `None` なら `None`。
     pub parent_edge: Vec<Option<usize>>,
     /// 到達した頂点を、距離の昇順に並べた列。親は子より先に来る。
+    ///
+    /// 同じ距離の頂点は、`bfs` では見つけた順（始点は与えた順）に並び、`zero_one_bfs` では順を決めていない。
     pub order: Vec<usize>,
 }
 

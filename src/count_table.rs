@@ -6,10 +6,11 @@ use std::collections::{BTreeMap, btree_map};
 /// 回数が 0 のキーは持たない。含まれないキーの回数は 0 とみなす。
 ///
 /// - 作る: [`count_table`](fn@count_table)（列から）、[`new`](CountTable::new)（空の表）
-/// - 更新: [`add`](CountTable::add)、[`add_many`](CountTable::add_many)、[`remove`](CountTable::remove)。
-///   回数の置き換え `t.set(x, k)` には `use competition::SetExt;` が要る
+/// - 更新: [`add`](CountTable::add)、[`add_many`](CountTable::add_many)、[`remove`](CountTable::remove)
 /// - 照会: [`count`](CountTable::count)、[`total`](CountTable::total)、[`distinct`](CountTable::distinct)、
 ///   [`mode`](CountTable::mode)、[`iter`](CountTable::iter)
+/// - トレイトのメソッド: `set`・`add_at`・`insert_if_absent`・`erase`・`clear`・`lookup`・`has_key`・`len`・`entries`。
+///   `use competition::SetExt;` のように、操作ごとのトレイト（`EraseExt` など）か `use competition::*;` が要る
 ///
 /// キーが `0..m` の小さい整数なら、配列で数える [`count_table_dense`] が速い。
 ///
@@ -38,7 +39,7 @@ impl<K> Default for CountTable<K> {
 }
 
 impl<K: Ord> CountTable<K> {
-    /// 空の表を作る。どのキーの回数も 0。
+    /// 空の表を作る。どのキーの回数も 0。O(1)。
     pub fn new() -> Self {
         Self::default()
     }
@@ -108,7 +109,7 @@ impl<K: Ord> CountTable<K> {
             .reduce(|best, entry| if entry.1 > best.1 { entry } else { best })
     }
 
-    /// 回数が 1 以上のすべての `(キー, 回数)` を、キーの昇順に返す。
+    /// 回数が 1 以上のすべての `(キー, 回数)` を、キーの昇順に返す。全体で O(d)（`d` はキーの種類数）。
     pub fn iter(&self) -> impl Iterator<Item = (&K, usize)> {
         self.counts.iter().map(|(key, &count)| (key, count))
     }
@@ -233,7 +234,7 @@ impl<K> crate::EntriesExt for CountTable<K> {
     where
         Self: 'a;
 
-    /// 回数が 1 以上のすべての `(キー, 回数)` を、キーの昇順に返す。
+    /// 回数が 1 以上のすべての `(キー, 回数)` を、キーの昇順に返す。全体で O(d)（`d` はキーの種類数）。
     fn entries(&self) -> impl Iterator<Item = (&K, &usize)> {
         self.counts.iter()
     }
@@ -282,7 +283,7 @@ impl<K: Ord> crate::EraseExt for CountTable<K> {
 }
 
 impl<K> crate::ClearExt for CountTable<K> {
-    /// すべてのキーを消して空にする。
+    /// すべてのキーを消して空にする。O(d)（`d` はキーの種類数）。
     fn clear(&mut self) {
         self.counts.clear();
         self.total = 0;

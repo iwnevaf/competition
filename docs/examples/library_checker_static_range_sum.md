@@ -108,4 +108,4 @@ fn main() -> io::Result<()> {
 
 ### Nim
 
-Nim には `from_unsigned` がないので、同じ解法はない。`initPrefixSums(sc.ints(n), Additive[int]())` で作れば、`a.fold(l ..< r)` と書ける。
+Nim には `from_unsigned` に当たる操作がない。`initPrefixSums(sc.ints(n), Additive[int]())` で作り、`a.fold(l ..< r)` と書く。提出例のファイルは置いていない。

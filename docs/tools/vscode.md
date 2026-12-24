@@ -13,6 +13,7 @@
   ```
 
 - VS Code の拡張機能 **rust-analyzer**（ID: `rust-lang.rust-analyzer`）を入れる。
+- Nim で書く場合は、Nim の拡張機能（ID: `nimlang.nimlang`）を入れる。以下の手順は Rust のもので、Nim の補完と doc コメントの表示は確かめていない。
 
 ### 2. 解答用プロジェクトを作る
 

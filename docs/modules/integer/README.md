@@ -43,7 +43,7 @@ doAssert ceilDiv(7, 2) == 4
 
 | 操作 | Rust | Nim | 返す値 | 計算量 |
 |---|---|---|---|---|
-| 最大公約数 | `gcd(a, b)`、`a.gcd(b)` | `gcd(a, b)` | $\gcd(\lvert a \rvert, \lvert b \rvert)$ | $O(\log \min(\lvert a \rvert, \lvert b \rvert))$ |
+| 最大公約数 | `gcd(a, b)`、`a.gcd(b)` | `gcd(a, b)` | $\gcd(\lvert a \rvert, \lvert b \rvert)$ | Rust は $O(\log \min(\lvert a \rvert, \lvert b \rvert))$ 、Nim は $O(\log \max(\lvert a \rvert, \lvert b \rvert))$ |
 | 最小公倍数 | `lcm(a, b)`、`a.lcm(b)` | `lcm(a, b)` | $\mathrm{lcm}(\lvert a \rvert, \lvert b \rvert)$ | `gcd` と同じ |
 | 列の最大公約数 | `gcd_all(v)`、`v.into_iter().gcd_all()` | `v.gcdAll` | $\gcd(\lvert v_0 \rvert, \dots, \lvert v_{n-1} \rvert)$ 。空なら $0$ | $O(n + \log \max \lvert v_i \rvert)$ |
 | 列の最小公倍数 | `lcm_all(v)`、`v.into_iter().lcm_all()` | `v.lcmAll` | $\mathrm{lcm}(\lvert v_0 \rvert, \dots, \lvert v_{n-1} \rvert)$ 。空なら $1$ | `lcm` を $n$ 回 |

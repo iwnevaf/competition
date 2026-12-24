@@ -5,7 +5,7 @@
 **使い分け:** 順序が要らないなら標準の `Table`・`HashSet` を使う。出現回数を数えるなら [`SortedCountTable`](../count-table/README.md)、最小値を取り出すだけなら標準の `HeapQueue` を使う。標準の `OrderedTable` は挿入した順に並ぶので、代わりにならない。
 
 - ソース: [Nim](../../../nim/src/competition/sorted_table.nim)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [正しさ、設計の判断、検証](internals.md)
 
 ```nim
 import competition

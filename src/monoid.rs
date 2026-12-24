@@ -39,7 +39,7 @@ pub trait Monoid {
 
 /// 乗法の単位元を持つ型。組み込みの整数型・`Fp`・有理数に実装している。
 pub trait One {
-    /// 乗法の単位元 `1` を返す。すべての値 `a` で `1 * a == a == a * 1`。
+    /// 乗法の単位元 `1` を返す。`i64::one()` と書くには `use competition::One;` が要る。すべての値 `a` で `1 * a == a == a * 1`。
     fn one() -> Self;
 }
 
@@ -47,6 +47,7 @@ macro_rules! impl_one {
     ($($t:ty),*) => {
         $(
             impl One for $t {
+                /// 乗法の単位元 `1` を返す。
                 fn one() -> Self {
                     1
                 }
@@ -62,6 +63,8 @@ impl_one!(
 /// 積のモノイド。演算は `a * b`、単位元は [`One::one`]。`Multiplicative::<i64>::new()` と書いて作る。
 ///
 /// `T` の乗算は結合的であるとする。あふれたときの挙動は `T` の乗算に従う。可換とはみなさないので、`FenwickTree` には渡せない。
+///
+/// `m.op(&a, &b)`・`m.identity()` を直接呼ぶには `use competition::Monoid;` が要る。
 ///
 /// ```
 /// use competition::{Multiplicative, SegmentTree};
@@ -100,10 +103,12 @@ impl<T> std::fmt::Debug for Multiplicative<T> {
 impl<T: One + Clone + std::ops::Mul<Output = T>> Monoid for Multiplicative<T> {
     type Value = T;
 
+    /// 積の単位元 `T::one()` を返す。
     fn identity(&self) -> T {
         T::one()
     }
 
+    /// 積 `a * b` を返す。
     fn op(&self, a: &T, b: &T) -> T {
         a.clone() * b.clone()
     }

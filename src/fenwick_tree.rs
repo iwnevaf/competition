@@ -27,6 +27,7 @@ use std::ops::{Index, RangeBounds};
 /// 任意の区間を集約するなら [`SegmentTree`](crate::SegmentTree) を使う。
 ///
 /// 長さは構築後に変わらない。連続するどの区間の値も、`set`・`swap` での値の差も、値の型で表せること。
+/// 符号付き整数の和で `fold`・`set`・`swap` を使うなら、どの区間の値も型の最小値にならないこと。
 ///
 /// ```
 /// use competition::{AddAtExt, Additive, FenwickTree};
@@ -178,7 +179,7 @@ impl<M: Commutative + Group> FenwickTree<M> {
     /// 区間 `l..r` の値を演算した `a[l] · a[l+1] · … · a[r-1]` を返す。逆元のある演算（符号付き整数の `Additive` など）で使える。
     ///
     /// 空の区間では単位元（`Additive` なら 0）を返す。`..`・`l..`・`..r`・`l..=r` なども渡せる。
-    /// `l > r` か `r > a.len()` ならパニックする。O(log n)。
+    /// `l > r` か `r > a.len()` ならパニックする。先頭 `l` 個の値の逆元も、値の型で表せること。O(log n)。
     ///
     /// ```
     /// use competition::{Additive, FenwickTree};

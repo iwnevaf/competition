@@ -30,7 +30,7 @@ proc competitionCountsOf*[K](t: SortedCountTable[K]): lent SortedTable[K, int] {
   t.counts
 
 proc initSortedCountTable*[K](): SortedCountTable[K] {.inline.} =
-  ## 空の表を返す。どのキーの回数も 0。
+  ## 空の表を返す。どのキーの回数も 0。`O(1)`。
   discard
 
 proc addMany*[K](t: var SortedCountTable[K]; key: sink K; times: int) {.inline.} =
@@ -85,13 +85,13 @@ proc lookup*[K](t: SortedCountTable[K]; key: K): Option[int] {.inline.} =
   t.counts.lookup(key)
 
 template iter*[K](t: SortedCountTable[K]): untyped =
-  ## `(キー, 回数)` をキーの昇順に返す。回数は 1 以上。`rev` も使える。
+  ## `(キー, 回数)` をキーの昇順に返す。回数は 1 以上。`rev` も使える。全体で `O(d)`（`d` はキーの種類数）。
   block:
     template view(x: untyped): untyped = competitionWhole(competitionCountsOf(x), (K, int))
     iterFrom(t, view)
 
 template entries*[K](t: SortedCountTable[K]): untyped =
-  ## `(キー, 回数)` をキーの昇順に返す。
+  ## `(キー, 回数)` をキーの昇順に返す。`iter` と同じ。全体で `O(d)`（`d` はキーの種類数）。
   iter(t)
 
 proc mode*[K](t: SortedCountTable[K]): Option[(K, int)] {.inline.} =
@@ -112,7 +112,7 @@ proc set*[K](t: var SortedCountTable[K]; key: sink K; times: int) {.inline.} =
     else: t.counts.erase(key)
 
 proc addAt*[K](t: var SortedCountTable[K]; key: sink K; delta: int) {.inline.} =
-  ## `key` の回数を `delta` 増やす。`addMany` と同じ。
+  ## `key` の回数を `delta` 増やす。`addMany` と同じ。`O(log d)`（`d` はキーの種類数）。
   t.addMany(key, delta)
 
 proc insertIfAbsent*[K](t: var SortedCountTable[K]; key: sink K; times: int): bool {.inline, discardable.} =
@@ -128,7 +128,7 @@ proc erase*[K](t: var SortedCountTable[K]; key: K): Option[int] {.inline, discar
   if result.isSome: t.sum -= result.get
 
 proc clear*[K](t: var SortedCountTable[K]) =
-  ## すべてのキーを消して空にする。
+  ## すべてのキーを消して空にする。`O(d)`（`d` はキーの種類数）。
   t.counts.clear
   t.sum = 0
 

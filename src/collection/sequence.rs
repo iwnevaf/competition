@@ -89,7 +89,7 @@ impl_sequence!(Vec<T>);
 impl_sequence!([T]);
 
 impl<T> ClearExt for Vec<T> {
-    /// 長さを 0 にする。
+    /// 長さを 0 にする。O(n)（`n` は要素の個数）。
     fn clear(&mut self) {
         Vec::clear(self);
     }

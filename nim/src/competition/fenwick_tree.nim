@@ -26,6 +26,7 @@ type FenwickTree*[M] = object
   ## 任意の区間を集約するなら `SegmentTree` を使う。
   ##
   ## 長さは構築後に変わらない。連続するどの区間の値も、`set`・`swap` での値の差も、値の型で表せること。
+  ## 符号付き整数の和で `fold`・`set`・`swap` を使うなら、どの区間の値も型の最小値にならないこと。
   ## `a[i] = x` とは書けない。
   ##
   ## ```nim
@@ -137,7 +138,7 @@ proc fold*[M, A, B](a: FenwickTree[M]; range: HSlice[A, B]): Value(M) =
   ## 区間 `l ..< r` の値を演算した `a[l] · a[l+1] · … · a[r-1]` を返す。逆元のある演算（符号付き整数の `Additive` など）で使える。
   ##
   ## 空の区間では単位元（`Additive` なら 0）を返す。両端を含む `l .. r`、末尾までの `l .. ^1` も渡せる。
-  ## `l < 0`・`l > r`・`r > a.len` なら `Defect`。`O(log n)`。
+  ## `l < 0`・`l > r`・`r > a.len` なら `Defect`。先頭 `l` 個の値の逆元も、値の型で表せること。`O(log n)`。
   mixin inv, op
   competitionNeedsGroup(M)
   let (l, r) = competitionRange(range, a.data.len)

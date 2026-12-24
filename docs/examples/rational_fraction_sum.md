@@ -11,18 +11,18 @@ $N$ 個の正の整数 $a_1, \dots, a_N$ がある。次の 2 つを求める。
 - $\displaystyle \sum_{i=1}^{N} \frac{1}{a_i}$ を既約分数で表したときの分子と分母
 - 原点と点 $(a_i, i)$ を通る直線の傾きの種類数
 
-**入力**
+### 入力
 
 ```text
 N
 a_1 a_2 … a_N
 ```
 
-**出力**
+### 出力
 
 1 行目に分子と分母を空白区切りで、2 行目に傾きの種類数を出力する。
 
-**制約**
+### 制約
 
 - $1 \le N \le 1000$
 - $1 \le a_i \le 40$
@@ -110,7 +110,7 @@ solve(initScanner(stdin.readAll))
 
 ### `all_denominators`
 
-分母が最大になる場合と、すべて等しい傾き。
+$1$ から $40$ までの分母をすべて使う場合と、すべて等しい傾き。
 
 入力
 
@@ -128,6 +128,28 @@ solve(initScanner(stdin.readAll))
 ```text
 2078178381193813 485721041551200
 1
+```
+
+### `largest_denominator`
+
+和の分母が最大（ $\mathrm{lcm}(1, \dots, 40)$ ）になる場合。
+
+入力
+
+[`tests/problems/rational_fraction_sum/largest_denominator.in`](../../tests/problems/rational_fraction_sum/largest_denominator.in)
+
+```text
+12
+32 27 25 7 11 13 17 19 23 29 31 37
+```
+
+出力
+
+[`tests/problems/rational_fraction_sum/largest_denominator.out`](../../tests/problems/rational_fraction_sum/largest_denominator.out)
+
+```text
+3567355476534953 5342931457063200
+12
 ```
 
 ### `largest_value`

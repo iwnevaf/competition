@@ -5,7 +5,7 @@ Rust の `Iterator` と同じ感覚で、列の処理をつなげて書く。途
 **使い分け:** Nim 版だけのモジュールである。Rust では標準の `Iterator` を使う。Nim の標準にある `sequtils` の `map`・`filter` は、つなげるたびに新しい `seq` を作る。ライブラリの操作のうち、値の列を受け取るもの（`prefixSums`・`countTable`・`segmentTree` など）は、このイテレータをそのまま受け取る。
 
 - ソース: [Nim（`lazy_iterator`）](../../../nim/src/competition/lazy_iterator.nim) · [Nim（`lambda`）](../../../nim/src/competition/lambda.nim)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [正しさ、設計の判断、検証](internals.md)
 
 | 例題 | 使う操作 |
 |---|---|
@@ -38,6 +38,7 @@ for (i, x) in a.iter.enumerate.take(2):
 - つなげる操作は、新しい列を表すイテレータを返すだけで、要素は計算しない。`for` で回すか、結果を取り出す操作を呼んだときに、先頭から 1 つずつ計算する。
 - イテレータは値である。変数に入れて代入すると、現在の位置ごと複製される。
 - 結果を取り出す操作は、複製に対して働く。同じ変数から何度でも、残りの最初から回せる。`next`・`nextIf`・`peek` だけが変数そのものを変える。
+- 操作の多くはテンプレートなので、シグネチャは載せず、呼び出し方と結果で定義する。
 - 型は長くなるので書かない。変数は `let`・`var` で受け、手続きの戻り値には `auto` を使う。
 
 ## 作る
@@ -45,7 +46,7 @@ for (i, x) in a.iter.enumerate.take(2):
 | 呼び出し | 表す列 |
 |---|---|
 | `a.iter` | `a` の要素。使えるのは `seq`・`array`・`string`・`openArray`・範囲・`Option`・`Table`・`HashSet`・`Deque` と、ライブラリの各コレクション |
-| `a.windows(k)` | 長さ $k$ の連続する区間 $(a_i, \dots, a_{i+k-1})$ を、 $i = 0, 1, \dots$ の順に。 $k$ が長さを超えるなら空 |
+| `a.windows(k)`（`a` は `seq`・`array`・`string`・`openArray` と、`windows`・`chunks` の区間） | 長さ $k$ の連続する区間 $(a_i, \dots, a_{i+k-1})$ を、 $i = 0, 1, \dots$ の順に。 $k$ が長さを超えるなら空 |
 | `a.chunks(k)` | 先頭から長さ $k$ ごとに区切った区間。最後の区間は短いことがある |
 | `countFrom(s)` | $s, s + 1, s + 2, \dots$ （終わらない） |
 | `once(x)`・`empty(T)`・`repeat(x)` | $x$ だけ・要素なし・ $x$ が終わらずに続く列 |
@@ -53,9 +54,9 @@ for (i, x) in a.iter.enumerate.take(2):
 | `fromFn(() => 式)` | 式の値が `some(x)` の間は $x$ を並べ、`none` になったら終わる列 |
 | `successors(first, x => 式)` | `first` が `some(x_0)` のとき、 $x_0$ から始め、直前の値から次の値を `some` で作る列。`none` になったら終わる |
 
-- 範囲は `(0 ..< n).iter` と書く。始端が終端より大きければ空になる。
+- 範囲は `(0 ..< n).iter` と書く。始端が終端より大きければ空になる。両端は同じ型にする（`int` と `int64` だけは混ぜられる）。符号なし整数の `0'u64 ..< 0'u64` は空にならないので、空になりうる範囲は `int` で書く（[規約](../../nim/conventions.md#範囲)）。
 - `Table` は `(キー, 値)` の組を返す。`Table` と `HashSet` の順序は決まっていない。
-- `windows`・`chunks` の区間は、元の列を参照する読み取り専用のビューである。`w.len`・`w[i]`・`w[^1]`・`==`・`$` を使え、`w.sum` のようにイテレータとしても使える。 $k \le 0$ なら `Defect`。
+- `windows`・`chunks` の区間は、元の列を参照する読み取り専用のビューである。`w.len`・`w[i]`・`w[^1]`・`==`・`$`・`hash` を使え、`w.sum` のようにイテレータとしても使える。 $k \le 0$ なら `Defect`。
 
 ## つなげる
 
@@ -83,11 +84,13 @@ for (i, x) in a.iter.enumerate.take(2):
 
 - `zip`・`chain` の引数と、`flatMap`・`flatten` の内側には、`iter` を呼べる値なら何でも渡せる。`chain` でつなげる列の要素は、同じ型でなければならない。
 - `take`・`skip` に負の値、`stepBy` に $0$ 以下の値を渡すと `Defect` になる。
-- **`rev` を使える列:** 範囲、`seq` などの列、`Deque`、`Option`、`once`、`windows`・`chunks` と、それらに `map`・`filter`・`filterMap`・`inspect`・`chain`・`rev` をつなげたもの。長さが分かるものは、`enumerate`・`zip`・`take`・`skip`・`stepBy` の後でも使える。それ以外ではコンパイルエラーになる。
+- **`rev` を使える列:** 範囲、`seq` などの列、`Deque`、`Option`、`once`、`windows`・`chunks` と、それらに `map`・`filter`・`filterMap`・`inspect`・`chain`・`rev` をつなげたもの。長さが分かるものは、`enumerate`・`zip`・`take`・`skip`・`stepBy` の後でも使える。それ以外ではコンパイルエラーになる。個数が `high(int)` 以上の範囲では、`enumerate`・`zip`・`stepBy` などの後の `rev` は `Defect` になる。
+- `mapWhile`・`scan` は、`none` になった後も `next` を呼び続けると、残りの要素を処理する（`takeWhile` は終わったままになる）。`for` や結果を取り出す操作では、`none` で終わる。
+- **計算量:** 作る操作は $O(1)$ で、要素を取り出すたびに、つなげた操作の数に比例する時間がかかる（ラムダの計算は別）。範囲と `seq` などの列に対する `skip`・`stepBy` は、飛ばす個数によらず $O(1)$ で進む。`map`・`filter` などの後では、1 つずつ進める。`filter` などは、条件に合う要素まで進める。
 
 ## 結果を取り出す
 
-長さを使う操作と、最後まで回す操作は、終わらない列には使えない。
+最後まで回す操作を終わらない列に使うと、実行が終わらない。先に `take` などで区切る。
 
 | 呼び出し | 返す値 | 空のとき |
 |---|---|---|
@@ -112,6 +115,8 @@ for (i, x) in a.iter.enumerate.take(2):
 - `min`・`max` などと `find`・`first` などは、結果を `some` に入れて返す。
 - 同じ値が複数あるとき、`min` 系は最初、`max` 系は最後の要素を選ぶ。
 - `all`・`any`・`find`・`findMap`・`position` は、答えが決まったら残りの要素を計算しない。
+- `nth(i)` は、 $i < 0$ なら `Defect` になる。
+- **計算量:** 最後まで回す操作は、取り出す要素の個数を $n$ として $O(n)$ 。`nth(i)` は $O(i)$ で、範囲と `seq` などの列では $O(1)$ 。途中で打ち切る操作は、調べた個数に比例する。ハッシュ表への `collect` は期待 $O(n)$ 、`SortedSet`・`SortedTable` へは $O(n \log n)$ 。
 - `collect(HashSet)`・`collect(Table)`・`collect(Deque)` には、それぞれ `std/sets`・`std/tables`・`std/deques` の `import` が要る。`collect(Table)` は組の列を集め、同じキーでは後の値が残る。
 - `for (i, x) in it.enumerate:` のように回せる。`seq` のような重い値を持つ組を `for` で分解すると、要素ごとに複製する。避けたいときは `forEach` を使う。
 

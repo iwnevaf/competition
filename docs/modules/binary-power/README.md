@@ -5,7 +5,7 @@
 **使い分け:** 1 回だけ求めるなら `binary_pow`、同じ底で多くの指数を処理するなら、計算を使い回す `BinaryPower` を使う。演算が普通の乗算なら、名前に `mul` の付く短縮形を使う。
 
 - ソース: [Rust](../../../src/binary_power.rs) · [Nim](../../../nim/src/competition/binary_power.nim)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [正しさ、検証](internals.md)
 
 | 例題 | 使う操作 |
 |---|---|

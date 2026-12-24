@@ -2,7 +2,7 @@
 
 [Library Checker: Pow of Matrix](https://judge.yosupo.jp/problem/pow_of_matrix)（問題 ID `pow_of_matrix`）
 
-使うモジュール: [モノイド](../modules/monoid/README.md)、[繰り返し二乗法](../modules/binary-power/README.md)
+使うモジュール: [モノイド](../modules/monoid/README.md)、[繰り返し二乗法](../modules/binary-power/README.md)、[`Fp`](../modules/prime-field/README.md)
 
 ## 問題の要約
 

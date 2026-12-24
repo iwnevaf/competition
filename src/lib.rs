@@ -7,11 +7,6 @@ mod breadth_first_search;
 mod chmin_chmax;
 /// コレクションの操作別トレイトと、各操作に対応する自由関数。
 ///
-/// ```compile_fail,E0425
-/// use competition::*;
-/// swap(&mut [1, 2][..], 0, 1);
-/// ```
-///
 /// ```
 /// use competition::*;
 /// collection::swap(&mut [1, 2][..], 0, 1);
@@ -127,12 +122,6 @@ mod fenwick_tree;
 mod graph;
 /// 長方形の盤面 [`Grid`] と近傍の種類 [`Dirs`]、座標型 [`grid::Pos`]、盤面操作の自由関数。
 ///
-/// ```compile_fail,E0425
-/// use competition::*;
-/// let board = Grid::from_vec(1, 2, vec![1, 2]);
-/// let _ = transpose(&board);
-/// ```
-///
 /// ```
 /// use competition::*;
 /// let board = Grid::from_vec(1, 2, vec![1, 2]);
@@ -143,7 +132,18 @@ mod index_or_minus_one;
 mod integer;
 mod min_max;
 mod monoid;
-/// 自由関数 `fold` は、`use competition::*;` では入らないことを確かめる。
+/// 自由関数 `fold`・`collection::swap`・`grid::transpose` は、`use competition::*;` では入らないことを確かめる。
+///
+/// ```compile_fail,E0425
+/// use competition::*;
+/// swap(&mut [1, 2][..], 0, 1);
+/// ```
+///
+/// ```compile_fail,E0425
+/// use competition::*;
+/// let board = Grid::from_vec(1, 2, vec![1, 2]);
+/// let _ = transpose(&board);
+/// ```
 ///
 /// ```compile_fail,E0425
 /// use competition::*;

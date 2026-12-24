@@ -25,7 +25,7 @@ const EIGHT: [(isize, isize); 8] = [
     (-1, -1),
 ];
 
-/// 高さ `height`・幅 `width` の長方形の盤面。マス `(r, c)` の値を `g[(r, c)]` で読み書きする（0 始まり）。
+/// 高さ `height`・幅 `width` の長方形の盤面。マス `(r, c)` の値を `g[(r, c)]` で読み書きする（0 始まり）。範囲外ならパニックする。
 ///
 /// マスの番号は、左上から 1 行ずつ数えた `r * width + c`。グラフに変換したときの頂点番号になる。
 ///
@@ -275,6 +275,7 @@ impl<T> Grid<T> {
 impl<T> Index<Pos> for Grid<T> {
     type Output = T;
 
+    /// マス `p = (r, c)` の値への参照を返す。`g[(r, c)]` と書く。範囲外ならパニックする。`O(1)`。
     fn index(&self, p: Pos) -> &Self::Output {
         let index = self.id(p);
         &self.cells[index]
@@ -282,6 +283,7 @@ impl<T> Index<Pos> for Grid<T> {
 }
 
 impl<T> IndexMut<Pos> for Grid<T> {
+    /// マス `p = (r, c)` の値を書き換えられる参照を返す。`g[(r, c)] = x` と書く。範囲外ならパニックする。`O(1)`。
     fn index_mut(&mut self, p: Pos) -> &mut Self::Output {
         let index = self.id(p);
         &mut self.cells[index]

@@ -39,13 +39,14 @@ doAssert a.fold(1 ..< 3) == 14
 - 演算 $\cdot$ は結合則と交換則 $x \cdot y = y \cdot x$ を満たし、 $e$ はその単位元とする。
 - すべての $x \in M$ に $x \cdot x^{-1} = e$ となる逆元 $x^{-1}$ があるもの（可換群）では、使える操作が増える。
 - 添字は 0 始まり。長さ $n$ は構築後に変わらない。以下では、値の置き換えを $\leftarrow$ で表す。
-- **値の範囲:** 構築と更新では、照会しない区間の値も計算する。連続するどの区間の値も、値の型で表せるものとする。可換群では、逆元と、`set` の差 $a_i^{-1} \cdot x$ 、`swap` の差 $a_i^{-1} \cdot a_j$ も表せるものとする。
+- **値の範囲:** 構築と更新では、照会しない区間の値も計算する。連続するどの区間の値も、値の型で表せるものとする。可換群では、逆元と、`set` の差 $a_i^{-1} \cdot x$ 、`swap` の差 $a_i^{-1} \cdot a_j$ も表せるものとする。符号付き整数の和では、どの区間の値も型の最小値にならないようにする。
+- `op` がパニックした（Nim では例外や `Defect` を送出した）後の木の状態は定めない。
 
 演算ごとに使える操作は次のとおり。使えない組み合わせはコンパイルエラーになる。
 
 | 演算 | Rust | Nim | 使える操作 |
 |---|---|---|---|
-| 符号付き整数・浮動小数・[`Fp`](../prime-field/README.md) の和 | `Additive::<i64>::new()` | `Additive[int]()` | `chmin_at`・`chmax_at` 以外のすべて |
+| 符号付き整数・[`Fp`](../prime-field/README.md)・[有理数](../rational/README.md)の和 | `Additive::<i64>::new()` | `Additive[int]()` | `chmin_at`・`chmax_at` 以外のすべて |
 | 符号なし整数の和 | `Additive::<usize>::new()` | `Additive[uint]()` | `op_at`・`add_at`・`prefix_fold`・読み取り |
 | 最小値 | `Min::<i64>::new()` | `Min[int]()` | `op_at`・`chmin_at`・`prefix_fold`・読み取り |
 | 最大値 | `Max::<i64>::new()` | `Max[int]()` | `op_at`・`chmax_at`・`prefix_fold`・読み取り |
@@ -76,6 +77,8 @@ pub fn fenwick_tree<M: Commutative>(
     values: impl IntoIterator<Item = M::Value>,
     monoid: M,
 ) -> FenwickTree<M>;
+
+fn fenwick_tree<M>(self, monoid: M) -> FenwickTree<M>;  // FenwickTreeExt
 ```
 
 ```nim
@@ -159,6 +162,10 @@ proc fold*[M](a: FenwickTree[M]): Value(M)
 `lookup` は、Rust では参照を、Nim では値の複製を返す。Nim の `a.values` を変数で受けると、列の全体が複製される。
 
 ```rust
+fn index(&self, index: usize) -> &M::Value;                      // a[i]（Index<usize>）
+fn lookup(&self, key: &usize) -> Option<&M::Value>;              // LookupExt
+fn has_key(&self, key: &usize) -> bool;                          // HasKeyExt
+fn entries(&self) -> impl Iterator<Item = (usize, &M::Value)>;   // EntriesExt
 pub fn as_slice(&self) -> &[M::Value];
 pub fn len(&self) -> usize;
 pub fn is_empty(&self) -> bool;

@@ -5,7 +5,7 @@
 **使い分け:** 演算の法則と、自作の演算の書き方は[モノイド](../monoid/README.md)にある。積には [`Multiplicative`](../monoid/README.md#乗法) を使う。
 
 - ソース: [Rust](../../../src/algebra.rs) · [Nim](../../../nim/src/competition/algebra.nim)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [トレイト、設計の判断、検証](internals.md)
 
 | 例題 | 使う操作 |
 |---|---|
@@ -127,7 +127,9 @@ template isCommutative*(M: typedesc): bool       # 既定は false
 | 最小値 | `<i64 as Bounded>::MIN` | `low(int)`（標準） | すべての $x$ で $\mathrm{MIN} \le x$ |
 | 最大値 | `<i64 as Bounded>::MAX` | `high(int)`（標準） | すべての $x$ で $x \le \mathrm{MAX}$ |
 
-自作の値の型を `Additive` で使うには、加算 `+` と `zero` を定義する（逆元には単項の `-` も）。`Min`・`Max` で使うには、大小比較と、最小値・最大値を定義する。Rust では `Zero`・`Bounded` を実装し、Nim では `zero(T)`・`low(T)`・`high(T)` を多重定義する。
+Rust で `i64::zero()` と書くには `use competition::Zero;`、`Bounded` の定数には `use competition::Bounded;` が要る。
+
+自作の値の型を `Additive` で使うには、加算 `+` と `zero` を定義する（逆元には単項の `-` も）。`Min`・`Max` で使うには、大小比較と、最小値・最大値を定義する。Rust では `Zero`・`Bounded` に加えて、`Clone`（`Min`・`Max` では `Ord` も）を実装し、Nim では `zero(T)`・`low(T)`・`high(T)` を多重定義する。
 
 ```rust
 pub trait Zero {

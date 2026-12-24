@@ -1,4 +1,4 @@
-# 最短路の復元
+# 最短路の復元（重み付き）
 
 [Library Checker: Shortest Path](https://judge.yosupo.jp/problem/shortest_path)（問題 ID `shortest_path`）
 

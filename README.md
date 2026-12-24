@@ -34,9 +34,9 @@ proc solve(sc: Scanner) =
 
 | 用途 | 必要なもの |
 |---|---|
-| 共通 | Git、[rustup](https://rustup.rs/) で入れた Rust（`cpt` が Rust 製なので、Nim だけを使う場合も要る） |
-| Nim の解答 | [Nim](https://nim-lang.org/install.html) 2.2.4 と、C++ コンパイラ（`g++` など） |
-| エディタ | VS Code と拡張機能 rust-analyzer（[設定の手順](docs/tools/vscode.md)） |
+| 共通 | Git、[rustup](https://rustup.rs/) で入れた Rust 1.89 以上（`cpt` が Rust 製なので、Nim だけを使う場合も要る） |
+| Nim の解答 | [Nim](https://nim-lang.org/install.html) 2.2.4（版を指定して入れるには、[choosenim](https://github.com/nim-lang/choosenim) で `choosenim 2.2.4` とする）と、C++ コンパイラ（`g++` など） |
+| エディタ | VS Code と、拡張機能 rust-analyzer（Nim では nim-lang の `nimlang.nimlang`）。[設定の手順](docs/tools/vscode.md) |
 
 解答用プロジェクトの Rust は、AtCoder に合わせた 1.89.0 で、最初に `cargo` を実行したときに rustup が入れる。
 
@@ -50,7 +50,7 @@ cpt new a                 # Rust の解答 contest/src/bin/a.rs を作る
 cpt new --lang nim b      # Nim の解答 contest/nim/b.nim を作る
 ```
 
-`competition` の隣に、解答用プロジェクト `contest/` ができる。場所は環境変数 `CONTEST_DIR` で変えられる。エディタでは `contest/` を開く。
+`competition` の隣に、解答用プロジェクト `contest/` ができる。場所は環境変数 `CONTEST_DIR` で変えられる。`competition` の隣以外に置くときは、`contest/Cargo.toml` の `competition` の `path` も直す。エディタでは `contest/` を開く。
 
 ```text
 competition/          このリポジトリ
@@ -76,6 +76,8 @@ contest/              解答用プロジェクト
 | `cpt test a --debug` | debug ビルドで実行し、オーバーフローなどを見つける |
 | `cpt test a --bundled` | 提出用に展開したコードで検証する |
 | `cpt bundle a -o submit.rs` | 解答とライブラリを、提出用の 1 つのファイルにまとめる |
+
+同じ問題名の解答が Rust と Nim の両方にあるときは、`cpt test` と `cpt bundle` にも `--lang rust` か `--lang nim` を付ける。
 
 ### 提出用の展開（バンドル）
 
@@ -105,7 +107,7 @@ cpt bundle b -o submit.nim               # Nim
 
 ## 開発
 
-開発の規則は [AGENTS.md](AGENTS.md) にまとめている。主な検証のコマンドは次のとおり。
+開発の規則は [AGENTS.md](AGENTS.md) にまとめている。主な検証のコマンドは次のとおりで、`competition` の中で実行する。
 
 ```bash
 cargo test --release --workspace         # Rust 版と cpt

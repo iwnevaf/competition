@@ -138,6 +138,10 @@ proc fold*[M](a: PrefixSums[M]): Value(M)
 `lookup` は、Rust では参照を、Nim では値の複製を返す。Nim の `a.values` を変数で受けると、列の全体が複製される。
 
 ```rust
+fn index(&self, index: usize) -> &M::Value;                      // a[i]（Index<usize>）
+fn lookup(&self, key: &usize) -> Option<&M::Value>;              // LookupExt
+fn has_key(&self, key: &usize) -> bool;                          // HasKeyExt
+fn entries(&self) -> impl Iterator<Item = (usize, &M::Value)>;   // EntriesExt
 pub fn as_slice(&self) -> &[M::Value];
 pub fn len(&self) -> usize;
 pub fn is_empty(&self) -> bool;

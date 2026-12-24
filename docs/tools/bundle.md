@@ -74,7 +74,7 @@ cpt new a b c     # どのディレクトリで実行してもよい
 cpt new -f a      # 既にある解答をテンプレートで置き換える
 ```
 
-- 適用先は `competition` の隣の `contest/`。環境変数 `CONTEST_DIR` で変えられる（[cpt の共通の規則](cpt.md#構成)）。
+- 適用先は `competition` の隣の `contest/`。環境変数 `CONTEST_DIR` で変えられる（[cpt の共通の規則](cpt.md#構成)）。隣以外に置くときは、雛形の `Cargo.toml` が `path = "../competition"` を指しているので、適用先の `Cargo.toml` の `path` を直す。
 - `Cargo.toml`・`rust-toolchain.toml`・`.gitignore` は、適用先にない場合だけ雛形からコピーする。
 - 既にある解答は飛ばす。`-f` を付けると上書きする。
 - 名前に使えるのは英数字・`_`・`-`（先頭は `-` 以外）。引数がない場合や使えない名前がある場合は、何も作らずに失敗する。

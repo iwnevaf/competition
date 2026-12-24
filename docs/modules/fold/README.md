@@ -13,7 +13,7 @@
 逆元のない可換な演算（`Min`・`Max` など）の `FenwickTree` では、先頭からの区間を集約する `prefix_fold` だけを使える。
 
 - ソース: [Rust](../../../src/collection.rs) · [Nim（`prefix_sums`）](../../../nim/src/competition/prefix_sums.nim) · [Nim（`segment_tree`）](../../../nim/src/competition/segment_tree.nim) · [Nim（`fenwick_tree`）](../../../nim/src/competition/fenwick_tree.nim)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [トレイト、設計の判断、検証](internals.md)
 
 ```rust
 use competition::{Additive, FenwickTree, PrefixSums, SegmentTree};
@@ -61,4 +61,9 @@ assert_eq!(middle(&PrefixSums::from_unsigned([2_u64, 3, 5, 7])), 8);
 
 ```rust
 fn fold(&self, range: impl RangeBounds<usize>) -> Self::Value;  // FoldExt
+```
+
+```nim
+# M は演算の型。FenwickTree・PrefixSums も同じ形
+proc fold*[M, A, B](a: SegmentTree[M]; range: HSlice[A, B]): Value(M)
 ```

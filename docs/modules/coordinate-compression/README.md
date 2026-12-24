@@ -5,7 +5,7 @@
 **使い分け:** 値ごとの個数だけが欲しいなら[カウントテーブル](../count-table/README.md)を使う。列がすでに整列していて、境界を 1 回だけ探すなら[二分探索](../binary-search/README.md)で足りる。
 
 - ソース: [Rust](../../../src/coordinate_compression.rs) · [Nim](../../../nim/src/competition/coordinate_compression.nim)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [トレイト、正しさ、検証](internals.md)
 
 | 例題 | 使う操作 |
 |---|---|
@@ -60,6 +60,7 @@ $$
 pub fn compress<T: Ord>(
     values: impl IntoIterator<Item = T>,
 ) -> (Vec<usize>, CoordinateCompression<T>);
+fn compress(self) -> (Vec<usize>, CoordinateCompression<Self::Item>);  // CoordinateCompressionExt
 
 pub struct CoordinateCompression<T> { /* 非公開 */ }
 pub fn new(values: impl IntoIterator<Item = T>) -> Self;

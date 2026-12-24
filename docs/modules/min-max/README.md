@@ -5,7 +5,7 @@
 **使い分け:** 変数をより小さい（大きい）値で更新するなら [`chmin`・`chmax`](../chmin-chmax/README.md) を使う。データ構造に渡す演算には [`Min`・`Max`](../algebra/README.md) を使う。
 
 - ソース: [Rust](../../../src/min_max.rs)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [Nim での対応、設計の判断、検証](internals.md)
 
 | 例題 | 使う操作 |
 |---|---|

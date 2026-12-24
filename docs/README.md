@@ -50,6 +50,7 @@
 
 - [解答用プロジェクトと提出用の展開](tools/bundle.md)
 - [解答用プロジェクトのコマンド（cpt）](tools/cpt.md)
+- [Nim の解答と提出](tools/nim-submission.md)
 - [VS Code の開発環境](tools/vscode.md)
 - [Library Checker で検証する](tools/library-checker.md)
 - [自作の例題で検証する](tools/self-made-problems.md)

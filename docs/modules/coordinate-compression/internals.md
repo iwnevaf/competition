@@ -48,6 +48,7 @@ pub trait CoordinateCompressionExt: Iterator {
 ```bash
 cargo test --test coordinate_compression
 nim r --hints:off nim/tests/run.nim test_coordinate_compression
+nim r --hints:off nim/tests/run.nim asan test_coordinate_compression
 ```
 
 ```bash

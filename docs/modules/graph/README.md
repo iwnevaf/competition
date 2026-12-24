@@ -11,6 +11,8 @@
 |---|---|
 | [隣接リストで BFS を手書きする](../../examples/graph_bfs.md) | `undirected`・`neighbors` |
 
+[幅優先探索](../bfs/README.md)・[深さ優先探索](../dfs/README.md)・[Dijkstra 法](../dijkstra/README.md)の例題でも、グラフの構築に使う。
+
 ```rust
 use competition::{Edge, Graph};
 
@@ -102,6 +104,8 @@ proc undirected*[E](G: typedesc[Graph]; n: int; edges: E): auto
 | `to` | 行き先の頂点 |
 | `weight` | 重み。重みなしのグラフでは `()` |
 | `id` | 辺の添字 $i$ 。辺ごとの配列（使ったかどうか、答えなど）を引ける |
+
+来た辺を引き返さずに調べるとき、木なら `e.to` と親を比べればよい。並行辺があるグラフでは、来た辺だけを除くために `e.id` を比べる。
 
 添字から端点を取り出す操作はない。必要なら、渡す前の辺の列を残しておく。
 

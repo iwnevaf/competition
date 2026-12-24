@@ -98,6 +98,8 @@ pub fn len(&self) -> usize;
 pub fn is_empty(&self) -> bool;
 pub fn id(&self, (r, c): Pos) -> usize;
 pub fn pos(&self, id: usize) -> Pos;
+fn index(&self, p: Pos) -> &T;              // g[p]（Index<Pos>）
+fn index_mut(&mut self, p: Pos) -> &mut T;  // g[p] = x（IndexMut<Pos>）
 ```
 
 ```nim
@@ -107,6 +109,9 @@ proc len*[T](g: Grid[T]): int
 proc isEmpty*[T](g: Grid[T]): bool
 proc id*[T](g: Grid[T]; p: Pos): int
 proc pos*[T](g: Grid[T]; id: int): Pos
+proc `[]`*[T](g: Grid[T]; p: Pos): lent T
+proc `[]`*[T](g: var Grid[T]; p: Pos): var T
+proc `[]=`*[T](g: var Grid[T]; p: Pos; x: sink T)
 ```
 
 ## 列挙
@@ -152,7 +157,8 @@ proc neighbors*[T](g: Grid[T]; p: Pos; dirs: Dirs): auto
 - `passable` はマスの値を、`edge` は 2 つの座標を受け取る。隣り合う 2 マスについて、両方の向きを別々に調べる。
 - `to_graph` は、通れないマスを、辺のない頂点として残す。始点が通れないマスでも、探索での始点の距離は $0$ になる。
 - 探索には `g.id(p)` を渡し、結果の頂点は `g.pos(id)` で座標に戻す。
-- `edge` は、 $p$ を番号の昇順に、 $q$ を `neighbors(p, dirs)` の順に見て、それぞれ 1 回ずつ呼ぶ。辺の添字は、加えた順に $0$ から付く。`passable` を呼ぶ回数と順は決めていない。
+- `edge` は、 $p$ を番号の昇順に、 $q$ を `neighbors(p, dirs)` の順に見て、それぞれ 1 回ずつ呼ぶ。辺の添字は、加えた順に $0$ から付く。
+- **前提:** `passable` は、同じマスに対していつも同じ結果を返す。呼ぶ回数と順は決めていない。
 - 時間は $O(n)$ 。 $1000 \times 1000$ の全マスを通れる盤面では、Rust 版で 4 方向が約 100 MiB、8 方向が約 200 MiB のメモリを使う（[計測](internals.md#メモリ量の見積もり)）。
 
 ```rust
@@ -177,7 +183,7 @@ template toGraphBy*[T](g: Grid[T]; dirs: Dirs; edge: untyped): untyped
 | 外周を除く | `g.unpadded()` | `g.unpadded` | $(h - 2) \times (w - 2)$ | $(r - 1, c - 1)$ 。外周のマスは捨てる |
 
 - 反時計回りの回転は `rotate_cw` を 3 回、180 度の回転は 2 回使う。
-- **前提:** `unpadded` は $h \ge 2$ かつ $w \ge 2$ のときに使える。それ以外なら、Rust ではパニックし、Nim では `Defect` になる。
+- **前提:** `unpadded` は $h \ge 2$ かつ $w \ge 2$ のときに使える。`padded` は、返す盤面の大きさが `usize`・`int` に収まるときに使える。それ以外なら、Rust ではパニックし、Nim では `Defect` になる。
 - **Rust:** 値を複製するので、`T: Clone` が要る。
 
 ```rust

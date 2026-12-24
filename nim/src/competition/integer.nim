@@ -6,7 +6,7 @@ export math.gcd
 template competitionDefineInteger(T: typedesc) =
   when T is SomeUnsignedInt:
     proc gcd*(a, b: T): T {.inline.} =
-      ## `a` と `b` の最大公約数を返す。`gcd(a, 0)` は `a`、`gcd(0, 0)` は 0。`O(log min(a, b))`。
+      ## `a` と `b` の最大公約数を返す。`gcd(a, 0)` は `a`、`gcd(0, 0)` は 0。`O(log max(a, b))`。
       math.gcd(a, b)
 
   proc lcm*(a, b: T): T =
@@ -21,7 +21,7 @@ template competitionDefineInteger(T: typedesc) =
   proc floorDiv*(a, b: T): T {.inline.} =
     ## `a / b` を切り捨てた値 `⌊a / b⌋` を返す。負の数でも、負の無限大の方向へ丸める。
     ##
-    ## `b` が 0 のときと、符号付き整数の最小値を -1 で割ったときは`Defect`。`O(1)`。
+    ## `b` が 0 のときと、符号付き整数の最小値を -1 で割ったときは `Defect`。`O(1)`。
     ##
     ## ```nim
     ## doAssert floorDiv(-7, 2) == -4 # -7 div 2 は -3
@@ -35,7 +35,7 @@ template competitionDefineInteger(T: typedesc) =
   proc ceilDiv*(a, b: T): T {.inline.} =
     ## `a / b` を切り上げた値 `⌈a / b⌉` を返す。負の数でも、正の無限大の方向へ丸める。
     ##
-    ## `b` が 0 のときと、符号付き整数の最小値を -1 で割ったときは`Defect`。`O(1)`。
+    ## `b` が 0 のときと、符号付き整数の最小値を -1 で割ったときは `Defect`。`O(1)`。
     ##
     ## ```nim
     ## doAssert ceilDiv(7, 2) == 4

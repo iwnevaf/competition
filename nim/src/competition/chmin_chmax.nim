@@ -3,7 +3,7 @@ proc chmin*[T](target: var T; value: T): bool {.discardable, inline.} =
   ##
   ## 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。
   ##
-  ## 戻り値は使わなくてもよい。`value` の式の中で、`target` を含む `seq` の長さを変えてはならない。
+  ## 戻り値は使わなくてもよい。`target` の式を `value` より先に評価する（Rust 版のマクロとは逆）。`value` の式の中で、`target` を含む `seq` の長さを変えてはならない。
   ##
   ## ```nim
   ## var dp = @[0, 100]
@@ -20,7 +20,7 @@ proc chmax*[T](target: var T; value: T): bool {.discardable, inline.} =
   ##
   ## 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。
   ##
-  ## 戻り値は使わなくてもよい。`value` の式の中で、`target` を含む `seq` の長さを変えてはならない。
+  ## 戻り値は使わなくてもよい。`target` の式を `value` より先に評価する（Rust 版のマクロとは逆）。`value` の式の中で、`target` を含む `seq` の長さを変えてはならない。
   ##
   ## ```nim
   ## var dp = @[0, -100]

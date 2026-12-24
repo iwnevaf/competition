@@ -24,6 +24,7 @@ type
     ## - 更新: `set`（登録・置き換え）・`addAt`・`chminAt`・`chmaxAt`・`insertIfAbsent`・`erase`・`popFirst`・`popLast`
     ## - 照会: `t[key]`・`lookup`・`hasKey`・`first`・`last`
     ## - 走査: `iter`・`range(l, r)`・`rangeFrom(l)`・`rangeUntil(r)`・`rangeThrough(r)`。`rev` で降順になる
+    ##   （`enumerate` を付けた後は使えない）。走査を使い終わるまで、表を変更しない
     ##
     ## `t[key]` は登録済みのキーにだけ使え、登録には `set` を使う。
     ## キーの順序は `<` で決め、`a < b` でも `b < a` でもないキーは同じとみなす。
@@ -45,7 +46,7 @@ type
     ##
     ## `set(x, true)` で加え、`set(x, false)` か `erase(x)` で取り除く。`hasKey`・`first`・`last`・`popFirst`・`popLast` と、
     ## `iter`・`range`・`rangeFrom`・`rangeUntil`・`rangeThrough` を使える。
-    ## 要素の比較、宣言しただけの値、代入の扱いは `SortedTable` と同じ。
+    ## 要素の比較、宣言しただけの値、代入の扱いは `SortedTable` と同じ。走査を使い終わるまで、集合を変更しない。
     ##
     ## ```nim
     ## var s = initSortedSet[int]()
@@ -450,15 +451,15 @@ proc competitionSortedBase*[K](s: SortedSet[K]): lent SortedTable[K, tuple[]] {.
   s.t
 
 proc initSortedTable*[K, V](): SortedTable[K, V] {.inline.} =
-  ## 空の表を作る。
+  ## 空の表を作る。`O(1)`。
   discard
 
 proc initSortedSet*[K](): SortedSet[K] {.inline.} =
-  ## 空の集合を作る。
+  ## 空の集合を作る。`O(1)`。
   discard
 
 template iter*[K, V](t: SortedTable[K, V]): untyped =
-  ## `(キー, 値)` をキーの昇順に返す。`rev` も使える。
+  ## `(キー, 値)` をキーの昇順に返す。`rev` も使える。全体で `O(n)`。
   ##
   ## 変数なら参照し、一時的な値なら所有する。使い終わるまで `t` を変更しない。
   block:
@@ -466,17 +467,17 @@ template iter*[K, V](t: SortedTable[K, V]): untyped =
     iterFrom(t, view)
 
 template iter*[K](s: SortedSet[K]): untyped =
-  ## 要素を昇順に返す。`rev` も使える。
+  ## 要素を昇順に返す。`rev` も使える。全体で `O(n)`。
   block:
     template view(x: untyped): untyped = competitionWhole(competitionSortedBase(x), K)
     iterFrom(s, view)
 
 template entries*[K, V](t: SortedTable[K, V]): untyped =
-  ## `(キー, 値)` をキーの昇順に返す。
+  ## `(キー, 値)` をキーの昇順に返す。`iter` と同じ。全体で `O(n)`。
   iter(t)
 
 template entries*[K](s: SortedSet[K]): untyped =
-  ## `(要素, true)` を要素の昇順に返す。
+  ## `(要素, true)` を要素の昇順に返す。全体で `O(n)`。
   block:
     template view(x: untyped): untyped = competitionWhole(competitionSortedBase(x), (K, bool))
     iterFrom(s, view)
@@ -491,60 +492,74 @@ template range*[K, V](t: SortedTable[K, V]; l, r: K): untyped =
 
 template range*[K](s: SortedSet[K]; l, r: K): untyped =
   ## `l` 以上 `r` 未満の要素を昇順に返す。`rev` も使える。`l > r` は `Defect`。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionBetween(competitionSortedBase(x), K, l, r)
     iterFrom(s, view)
 
 template rangeFrom*[K, V](t: SortedTable[K, V]; l: K): untyped =
   ## キーが `l` 以上の `(キー, 値)` を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionFrom(x, (K, V), l)
     iterFrom(t, view)
 
 template rangeFrom*[K](s: SortedSet[K]; l: K): untyped =
   ## `l` 以上の要素を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionFrom(competitionSortedBase(x), K, l)
     iterFrom(s, view)
 
 template rangeUntil*[K, V](t: SortedTable[K, V]; r: K): untyped =
   ## キーが `r` 未満の `(キー, 値)` を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionTo(x, (K, V), r, false)
     iterFrom(t, view)
 
 template rangeUntil*[K](s: SortedSet[K]; r: K): untyped =
   ## `r` 未満の要素を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionTo(competitionSortedBase(x), K, r, false)
     iterFrom(s, view)
 
 template rangeThrough*[K, V](t: SortedTable[K, V]; r: K): untyped =
   ## キーが `r` 以下の `(キー, 値)` を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionTo(x, (K, V), r, true)
     iterFrom(t, view)
 
 template rangeThrough*[K](s: SortedSet[K]; r: K): untyped =
   ## `r` 以下の要素を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionTo(competitionSortedBase(x), K, r, true)
     iterFrom(s, view)
 
 proc len*[K, V](t: SortedTable[K, V]): int {.inline.} =
-  ## 登録したキーの個数を返す。
+  ## 登録したキーの個数を返す。`O(1)`。
   t.count
 
 proc len*[K](s: SortedSet[K]): int {.inline.} =
-  ## 要素の個数を返す。
+  ## 要素の個数を返す。`O(1)`。
   s.t.count
 
 proc isEmpty*[K, V](t: SortedTable[K, V]): bool {.inline.} =
-  ## 登録したキーがないかを返す。
+  ## 登録したキーがないかを返す。`O(1)`。
   t.count == 0
 
 proc isEmpty*[K](s: SortedSet[K]): bool {.inline.} =
-  ## 要素がないかを返す。
+  ## 要素がないかを返す。`O(1)`。
   s.t.count == 0
 
 proc hasKey*[K, V](t: SortedTable[K, V]; key: K): bool {.inline.} =
@@ -619,7 +634,7 @@ proc erase*[K, V](t: var SortedTable[K, V]; key: K): Option[V] {.inline, discard
     competitionDelete(t, path, leaf, i)
 
 proc clear*[K, V](t: var SortedTable[K, V]) =
-  ## 空にする。
+  ## 空にする。`O(n)`。
   competitionReset(t)
 
 proc insertIfAbsent*[K](s: var SortedSet[K]; key: sink K; val: bool): bool {.inline, discardable.} =
@@ -636,7 +651,7 @@ proc set*[K](s: var SortedSet[K]; key: sink K; val: bool) {.inline.} =
   else: discard s.t.erase(key)
 
 proc clear*[K](s: var SortedSet[K]) =
-  ## 空にする。
+  ## 空にする。`O(n)`。
   competitionReset(s.t)
 
 proc first*[K, V](t: SortedTable[K, V]): Option[(K, V)] {.inline.} =

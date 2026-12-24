@@ -34,7 +34,7 @@ macro_rules! impl_map {
         }
 
         impl<K, V $(, $s)?> ClearExt for $map<K, V $(, $s)?> {
-            /// 登録をすべて消して空にする。
+            /// 登録をすべて消して空にする。O(n)（`n` は要素の個数。ハッシュ表では確保している容量）。
             fn clear(&mut self) {
                 $map::clear(self);
             }

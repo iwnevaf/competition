@@ -55,12 +55,25 @@ pub trait DisplayLine: Display {
 
 ## 検証条件
 
-- `write_line`・`println_display` の結果は、`format!("{}", value)` に改行 1 文字（`\n`）を足したものと一致する。`value` が空文字列でも、改行だけを出力する。標準出力の書き込みに失敗した場合は、`println!` と同じく panic する。
-- `yes_no`: `true` / `false`。メソッド形が自由関数と同じ結果になること。
-- `to_signed_or_minus_one`: `None`、`Some(0)`、`Some(1)`、各型（`usize`・`u8`・`u16`・`u32`・`u64`・`u128`）について、`Some(符号付き側の MAX)` が変換でき、`Some(MAX + 1)` と `Some(符号なし側の MAX)` が panic すること。戻り値の型が対応する符号付き型になること（型を指定した `let` で確かめる）。
+### 共通
+
+- `yes_no`: `true` と `false`。
+- 値か $-1$ : 値がない場合、 $0$ 、 $1$ 、符号付き側の最大値を変換できる。符号なし側で「符号付き側の最大値 $+ 1$ 」と型の最大値は失敗する。戻り値の型は、同じ幅の符号付き整数になる。10 進表記でも同じ値になる。
+
+### Rust
+
+- メソッド形と自由関数が同じ結果になる。
+- `to_signed_or_minus_one`: `usize`・`u8`・`u16`・`u32`・`u64`・`u128` の各型。戻り値の型は、型を指定した `let` で確かめる。
 - `to_string_or_minus_one`: `None` → `"-1"`、`Some(0)` → `"0"`、各型の `Some(符号付き側の MAX)` の 10 進表記（`u128` は 39 桁近い値）。乱択で `to_signed_or_minus_one(x).to_string()` と一致すること。
 - `write_line`: `Vec<u8>` に書いて、整数・負の数・`f64`・`char`・`str`・`String`・空文字列・日本語を含む文字列・独自 `Display` 型で、`format!("{}\n", x)` のバイト列と一致すること。呼び出しを 2 回続けると 2 行になること。書き込み失敗（常に `Err` を返す `Write`）を `Err` として返すこと。
 - `println_display` / `println`: 標準出力は直接検証しにくいため、子プロセスとして自作例題を実行し、`println!("{}", x)` を使った版と標準出力が完全に一致することを確かめる（整数・文字列・`f64`・独自 `Display` 型）。メソッド形が `write_line` と同じ文字列を出力すること。
+- `write_line`・`println_display` の結果は、`format!("{}", value)` に改行 1 文字（`\n`）を足したものと一致する。`value` が空文字列でも、改行だけを出力する。標準出力の書き込みに失敗した場合は、`println!` と同じく panic する。
+
+### Nim
+
+- `orMinusOne`: `uint`・`uint8`〜`uint64` と、`int`・`int8`〜`int64` の各型。符号付き整数では、負の値と最小値もそのまま返す。
+- `Natural`・`Positive`・`range[1'u8 .. 200'u8]` などの範囲型では、元の整数型の幅になる。浮動小数の範囲型はコンパイルエラーになる。
+- 乱択で、`position` の結果が標準の `find` と一致する。
 
 ## 検証の方法と結果
 

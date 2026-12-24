@@ -36,6 +36,7 @@
 ```bash
 cargo test --test count_table --test collection
 nim r --hints:off nim/tests/run.nim test_count_table test_collection
+nim r --hints:off nim/tests/run.nim asan test_count_table test_collection
 ```
 
 ```bash

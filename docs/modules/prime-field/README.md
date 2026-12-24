@@ -42,7 +42,7 @@ doAssert binaryPowMul(Mint.init(2), 10).value == 1024
 
 `Fp<P>`・`Fp[P]` の値 $x$ は、有限体 $\mathbb{F}_P = \mathbb{Z} / P\mathbb{Z}$ の要素を表す。 $0 \le x < P$ の整数（代表元）を 1 つ持ち、どの演算の結果も代表元に直す。
 
-- $P$ は $2^{31}$ 未満の素数とする。998244353・1000000007 など。満たさない $P$ はコンパイルエラーになる。Rust では、`cargo check` や rust-analyzer では検出されず、`cargo build`・`cargo test` で報告される。
+- $P$ は $2^{31}$ 未満の素数とする。998244353・1000000007 など。満たさない $P$ はコンパイルエラーになる。Rust では、値を作る箇所があるときに報告される。`cargo check` や rust-analyzer では検出されず、`cargo build`・`cargo test` で検出される。
 - `type Mint = Fp<998_244_353>;`・`type Mint = Fp[998244353]` のように別名を付けて使う。以下では `Mint` と書く。
 - 整数 $v$ を $P$ で割った、 $0$ 以上 $P$ 未満の余りを $v \bmod P$ と書く。負の $v$ でも $0$ 以上になる。
 

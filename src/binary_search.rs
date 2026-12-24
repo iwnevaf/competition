@@ -94,7 +94,7 @@ pub trait BinarySearchRangeExt {
     /// 区間の端点と判定に使う整数型。
     type Integer: BinarySearchInteger;
 
-    /// `range` の中で `predicate` が初めて真になる値を返す。なければ範囲の終端を返す。
+    /// この範囲の中で `predicate` が初めて真になる値を返す。なければ範囲の終端を返す。
     ///
     /// `predicate` は、範囲の中で偽から真へ一度だけ切り替わる（全部が偽、全部が真でもよい）こと。
     /// 終端は判定しない。空の範囲では判定を呼ばずに終端を返す。始端が終端より大きければパニックする。
@@ -108,7 +108,7 @@ pub trait BinarySearchRangeExt {
     /// ```
     fn first_true(self, predicate: impl FnMut(Self::Integer) -> bool) -> Self::Integer;
 
-    /// `range` の中で `predicate` が最後に真になる値を `Some` で返す。なければ `None` を返す。
+    /// この範囲の中で `predicate` が最後に真になる値を `Some` で返す。なければ `None` を返す。
     ///
     /// `predicate` は、範囲の中で真から偽へ一度だけ切り替わる（全部が真、全部が偽でもよい）こと。
     /// 終端は判定しない。空の範囲では判定を呼ばずに `None` を返す。始端が終端より大きければパニックする。

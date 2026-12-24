@@ -22,6 +22,8 @@ type
       ## 長さ `n`。`parentEdge[v]` は、`parent[v]` から `v` への、最短路で使う辺の添字（`Edge.id`）。`parent[v]` が `none` なら `none`。
     order*: seq[int]
       ## 到達した頂点を、距離の昇順に並べた列。親は子より先に来る。
+      ##
+      ## 同じ距離の頂点は、`bfs` では見つけた順（始点は与えた順）に並び、`zeroOneBfs` では順を決めていない。
   BfsGoal* = object
     ## 1 点 `t` を指定した幅優先探索の結果。始点から `t` への距離 `dist` と、最短路を返す `path` を持つ。
     ##

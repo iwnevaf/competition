@@ -9,6 +9,12 @@ type
     ## `limit` 以下の値を大量に分解するなら `SpfSieve` が速い。少数の値なら、篩を作らずに `n.isPrime`・`n.factorize`・`n.divisors` を使う。
     ## 計算量の `π(x)` は `x` 以下の素数の個数を表す。
     ##
+    ## - `s.isPrime(n)`: `n` が素数か
+    ## - `s.factorize(n)`: `(素数, 指数)` の列
+    ## - `s.divisors(n)`: 約数の列
+    ## - `s.smallestPrimeFactor(n)`: 最小の素因数
+    ## - `s.primes`: `limit` 以下の素数の列
+    ##
     ## ```nim
     ## let s = initBitSieve(100)
     ## doAssert s.isPrime(97)
@@ -21,7 +27,7 @@ type
     ## `limit` 以下の値の最小の素因数を前もって求め、素因数分解・約数の列挙・素数判定に使う篩。
     ##
     ## `limit` 以下の値を 1 個 `O(log n)` で分解できる。`limit * limit` 以下の値にも使えるが、遅くなる。
-    ## メモリは約 `limit` バイトと素数の列。手続きと結果は `BitSieve` と同じ。
+    ## メモリは約 `limit` バイトと素数の列。手続きと結果は `BitSieve` と同じ。計算量の `π(x)` は `x` 以下の素数の個数を表す。
     ##
     ## - `s.isPrime(n)`: `n` が素数か
     ## - `s.factorize(n)`: `(素数, 指数)` の列

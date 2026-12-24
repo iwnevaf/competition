@@ -5,7 +5,7 @@
 **使い分け:** 最短距離が必要なら [BFS](../bfs/README.md) か [Dijkstra 法](../dijkstra/README.md)を使う。連結かどうかの判定や成分の大きさだけなら [Union Find](../union-find/README.md) が簡単で、辺を加えながらでも使える。
 
 - ソース: [Rust](../../../src/depth_first_search.rs) · [Nim](../../../nim/src/competition/depth_first_search.nim)
-- 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
+- 内部: [正しさ、設計の判断、検証](internals.md)
 
 | 例題 | 使う操作 |
 |---|---|
@@ -15,6 +15,7 @@
 | [連結成分の列挙](../../examples/dfs_connected_components.md) | `preorder`・`parent` |
 | [二部グラフの判定](../../examples/dfs_bipartite.md) | `depth` |
 | [木の直径](../../examples/library_checker_tree_diameter.md) | `preorder`・`parent_edge`・`path_to` |
+| [8 方向で連結な塊の数](../../examples/grid_components.md) | 盤面での `dfs` |
 
 ```rust
 use competition::Graph;

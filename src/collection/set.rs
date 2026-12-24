@@ -33,7 +33,7 @@ macro_rules! impl_set {
         }
 
         impl<K $(, $s)?> ClearExt for $set<K $(, $s)?> {
-            /// 要素をすべて消して空にする。
+            /// 要素をすべて消して空にする。O(n)（`n` は要素の個数。ハッシュ表では確保している容量）。
             fn clear(&mut self) {
                 $set::clear(self);
             }

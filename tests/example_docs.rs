@@ -3,6 +3,7 @@
 //! 書き方は `docs/tools/self-made-problems.md` の「例題の文書」に従う。
 //! 環境変数 `UPDATE_DOCS=1` を付けて実行すると、文書を正本に合わせて書き換える。
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -21,11 +22,12 @@ fn source_link(line: &str) -> Option<&str> {
 /// 各コードブロックの中身を、直前のリンクの参照先の内容に置き換えた文書を返す。
 ///
 /// 直前にリンクのないコードブロックは、入力の形式などを書く `text` のものと、
-/// [`PLANNED`] の行がある文書でだけ許す。
+/// [`PLANNED`] の行がある文書でだけ許す。`text` のものも、サンプルの節には置けない。
 fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<String, String> {
     let planned = doc.lines().any(|line| line == PLANNED);
     let mut result = String::new();
     let mut previous = "";
+    let mut samples = false;
     let mut lines = doc.lines().enumerate();
     while let Some((index, line)) = lines.next() {
         result.push_str(line);
@@ -37,6 +39,7 @@ fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<Str
                     index + 1
                 ));
             }
+            samples |= line == "## サンプル";
             if !line.trim().is_empty() {
                 without_block(previous)?;
                 previous = line;
@@ -62,7 +65,7 @@ fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<Str
                     result.push('\n');
                 }
             }
-            None if planned || line == "```text" => result.push_str(&body),
+            None if planned || (line == "```text" && !samples) => result.push_str(&body),
             None => {
                 return Err(format!(
                     "{} 行目: コードブロックの直前に、正本へのリンクだけの行がない",
@@ -166,14 +169,19 @@ fn code_blocks_match_their_sources() {
 fn every_source_is_documented() {
     let files = markdown(Path::new("docs/examples"));
     let index = fs::read_to_string("docs/examples/README.md").unwrap();
-    let mut documents = String::new();
+    let mut embedded = HashSet::new();
+    let mut mentioned = String::new();
     for path in &files {
         let name = path.file_name().unwrap().to_str().unwrap();
         assert!(
             name == "README.md" || index.contains(&format!("]({name})")),
             "docs/examples/README.md に {name} がない"
         );
-        documents += &fs::read_to_string(path).unwrap();
+        if name != "README.md" {
+            let doc = fs::read_to_string(path).unwrap();
+            embedded.extend(doc.lines().filter_map(source_link).map(String::from));
+            mentioned += &doc;
+        }
     }
     let mut directories = vec![PathBuf::from("examples"), PathBuf::from("nim/examples")];
     for entry in fs::read_dir("tests/problems").unwrap() {
@@ -188,9 +196,19 @@ fn every_source_is_documented() {
             let listed = path.extension().is_some_and(|extension| {
                 ["rs", "nim", "in", "out"].iter().any(|x| extension == *x)
             });
+            let target = format!("../../{}", path.display());
+            // 改行が CRLF のサンプルは、コードブロックに載せずに文中のリンクで示す。
+            let crlf = path
+                .extension()
+                .is_some_and(|extension| extension == "in" || extension == "out")
+                && fs::read(path.with_extension("in"))
+                    .unwrap()
+                    .contains(&b'\r');
             assert!(
-                !listed || documents.contains(&format!("](../../{})", path.display())),
-                "{} が docs/examples/ のどの文書にもない",
+                !listed
+                    || embedded.contains(&target)
+                    || crlf && mentioned.contains(&format!("]({target})")),
+                "{} が docs/examples/ のどの文書にも載っていない",
                 path.display()
             );
         }
@@ -235,6 +253,7 @@ fn embed_replaces_only_linked_blocks() {
     assert!(embed(&format!("別解は未実装。\n\n{unlinked}"), read).is_err());
     let format = "### 入力\n\n```text\nN\n```\n";
     assert_eq!(embed(format, read).unwrap(), format);
+    assert!(embed(&format!("## サンプル\n\n{format}"), read).is_err());
     let planned = format!("{PLANNED}\n\n{unlinked}");
     assert_eq!(embed(&planned, read).unwrap(), planned);
 

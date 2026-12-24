@@ -143,7 +143,7 @@ type
     ## - つなげる: `map`・`filter`・`enumerate`・`zip`・`rev`・`take`・`skip`・`flatMap` など。要素はまだ計算しない
     ## - 取り出す: `collect`・`sum`・`count`・`min`・`max`・`fold`・`all`・`any`・`find`・`position` など。`for x in it` でも回せる
     ##
-    ## 取り出す操作は変数を進めないので、同じ変数から何度でも回せる。`next` だけが変数を進める。
+    ## 取り出す操作は変数を進めないので、同じ変数から何度でも回せる。変数を進めるのは `next` と `nextIf` だけである。
     ## 元の変数より長く使わないこと。使っている間は、元の `seq` の長さを変えないこと。
     ## `proc next(it: var T): Option[Item]` を持つ型なら、どれも `Iter` として使える。
     ##
