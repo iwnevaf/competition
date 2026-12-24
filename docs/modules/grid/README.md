@@ -124,6 +124,7 @@ proc pos*[T](g: Grid[T]; id: int): Pos
 | `Dirs::Four` | `Dirs.Four` | 上・右・下・左 |
 | `Dirs::Eight` | `Dirs.Eight` | 上・右上・右・右下・下・左下・左・左上 |
 
+- 斜めに隣り合うかどうかは座標だけで決まり、間にある縦横のマスの値は調べない。`to_graph` でも同じで、壁の角をすり抜ける辺ができる。
 - `positions` と `neighbors` は盤面を参照しないので、回しながら `g[p] = x` と書き換えられる。
 - `rows` の行は、Rust では `&[T]`、Nim では読み取り専用のビューで、盤面を参照する。Nim で文字の行を出力するには、`row.collect(string)` で文字列にする。
 
