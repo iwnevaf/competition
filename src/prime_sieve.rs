@@ -49,14 +49,37 @@ fn divide_out(factors: &mut Vec<(usize, u32)>, n: &mut usize, p: usize) -> bool 
     exponent > 0
 }
 
-/// `limit` 以下の素数を昇順で返す。`O(limit log log limit)` 時間。
+/// `limit` 以下の素数を昇順に並べた列を返す。`limit < 2` なら空。O(limit log log limit)。
+///
+/// ```
+/// use competition::primes_up_to;
+/// assert_eq!(primes_up_to(10), [2, 3, 5, 7]);
+/// ```
 pub fn primes_up_to(limit: usize) -> Vec<usize> {
     BitSieve::new(limit).primes
 }
 
-/// 奇数だけをビットで持つ篩。`limit` の 2 乗までの判定と分解ができる。
+/// `limit` 以下の素数を前もって求め、`limit²` 以下の値の素数判定・素因数分解・約数の列挙に使う篩。
 ///
-/// メモリは約 `limit / 16` バイトと素数の列。以下の `π(x)` は `x` 以下の素数の個数。
+/// メモリは約 `limit / 16` バイトと素数の列で、[`SpfSieve`] より小さい。操作と結果は `SpfSieve` と同じ。
+/// `limit` 以下の値を大量に分解するなら `SpfSieve` が速い。少数の値なら、篩を作らずに
+/// [`is_prime`](crate::is_prime)・[`factorize`](crate::factorize)・[`divisors`](crate::divisors) を使う。
+///
+/// - `s.is_prime(n)`: `n` が素数か
+/// - `s.factorize(n)`: `(素数, 指数)` の列
+/// - `s.divisors(n)`: 約数の列
+/// - `s.smallest_prime_factor(n)`: 最小の素因数
+/// - `s.primes()`: `limit` 以下の素数の列
+///
+/// 計算量の `π(x)` は `x` 以下の素数の個数を表す。
+///
+/// ```
+/// use competition::BitSieve;
+/// let s = BitSieve::new(100);
+/// assert!(s.is_prime(97));
+/// assert_eq!(s.factorize(360), [(2, 3), (3, 2), (5, 1)]);
+/// assert_eq!(s.factorize(9991), [(97, 1), (103, 1)]); // 100² 以下なら使える
+/// ```
 #[derive(Clone, Debug)]
 pub struct BitSieve {
     limit: usize,
@@ -66,7 +89,7 @@ pub struct BitSieve {
 }
 
 impl BitSieve {
-    /// `limit` 以下を篩う。`O(limit log log limit)` 時間。
+    /// 上限 `limit` の篩を作る。`limit²` 以下の値を調べられる。O(limit log log limit)。
     pub fn new(limit: usize) -> Self {
         let odd_count = limit.div_ceil(2);
         let mut composite = vec![0_u64; odd_count.div_ceil(64)];
@@ -94,12 +117,12 @@ impl BitSieve {
         }
     }
 
-    /// 作成時の上限。
+    /// 作成時に指定した上限 `limit` を返す。O(1)。
     pub fn limit(&self) -> usize {
         self.limit
     }
 
-    /// `limit` 以下の素数を昇順で返す。
+    /// `limit` 以下の素数を昇順に並べた列を返す。O(1)。
     pub fn primes(&self) -> &[usize] {
         &self.primes
     }
@@ -112,10 +135,9 @@ impl BitSieve {
         }
     }
 
-    /// `n` が素数か。`n <= limit` は `O(1)`、それより大きい値は `O(π(√n))`。
+    /// `n` が素数なら `true` を返す。0 と 1 は `false`。`n <= limit` なら O(1)、それより大きければ O(π(√n))。
     ///
-    /// # Panics
-    /// `n` が `limit` の 2 乗を超えるとき。
+    /// `n > limit * limit` ならパニックする。
     pub fn is_prime(&self, n: usize) -> bool {
         check_range(self.limit, n);
         if n <= self.limit {
@@ -125,10 +147,9 @@ impl BitSieve {
         }
     }
 
-    /// 最小の素因数。0 と 1 は `None`。`O(π(√n))` 時間。
+    /// `n` の最小の素因数を `Some` で返す。`n` が 0 か 1 なら `None`。O(π(√n))。
     ///
-    /// # Panics
-    /// `n` が `limit` の 2 乗を超えるとき。
+    /// `n > limit * limit` ならパニックする。
     pub fn smallest_prime_factor(&self, n: usize) -> Option<usize> {
         check_range(self.limit, n);
         (n > 1).then(|| {
@@ -140,10 +161,10 @@ impl BitSieve {
         })
     }
 
-    /// `(素数, 指数)` を素数の昇順で返す。1 は空。`O(π(√n) + log n)` 時間。
+    /// `n` の素因数分解を、`(素数, 指数)` を素数の昇順に並べた列で返す。`n == 1` なら空。O(π(√n) + log n)。
     ///
-    /// # Panics
-    /// `n` が 0、または `limit` の 2 乗を超えるとき。
+    /// `360 = 2^3 · 3^2 · 5` なら `[(2, 3), (3, 2), (5, 1)]`。
+    /// `n` が 0 か `n > limit * limit` ならパニックする。
     pub fn factorize(&self, mut n: usize) -> Vec<(usize, u32)> {
         check_range(self.limit, n);
         assert!(n > 0, "0 は素因数分解できない");
@@ -165,18 +186,33 @@ impl BitSieve {
         factors
     }
 
-    /// 正の約数を昇順で返す。[`BitSieve::factorize`] の時間と `O(τ log τ)`（`τ` は約数の個数）。
+    /// `n` の正の約数を、昇順に重複なく並べた列で返す。`factorize` の時間と O(τ log τ)（`τ` は約数の個数）。
     ///
-    /// # Panics
-    /// `n` が 0、または `limit` の 2 乗を超えるとき。
+    /// `n` が 0 か `n > limit * limit` ならパニックする。
     pub fn divisors(&self, n: usize) -> Vec<usize> {
         divisors_from_factors(1, &self.factorize(n))
     }
 }
 
-/// 奇数の最小素因数表を持つ篩。公開するメソッドと結果は [`BitSieve`] と同じ。
+/// `limit` 以下の値の最小の素因数を前もって求め、素因数分解・約数の列挙・素数判定に使う篩。
 ///
-/// メモリは約 `limit` バイトと素数の列。以下の `π(x)` は `x` 以下の素数の個数。
+/// `limit` 以下の値を 1 個 O(log n) で分解できる。`limit²` 以下の値にも使えるが、遅くなる。
+/// メモリは約 `limit` バイトと素数の列。操作と結果は [`BitSieve`] と同じ。
+///
+/// - `s.is_prime(n)`: `n` が素数か
+/// - `s.factorize(n)`: `(素数, 指数)` の列
+/// - `s.divisors(n)`: 約数の列
+/// - `s.smallest_prime_factor(n)`: 最小の素因数
+/// - `s.primes()`: `limit` 以下の素数の列
+///
+/// 計算量の `π(x)` は `x` 以下の素数の個数を表す。
+///
+/// ```
+/// use competition::SpfSieve;
+/// let s = SpfSieve::new(1000);
+/// assert_eq!(s.factorize(360), [(2, 3), (3, 2), (5, 1)]); // 2^3 · 3^2 · 5
+/// assert_eq!(s.divisors(12), [1, 2, 3, 4, 6, 12]);
+/// ```
 #[derive(Clone, Debug)]
 pub struct SpfSieve {
     limit: usize,
@@ -186,10 +222,9 @@ pub struct SpfSieve {
 }
 
 impl SpfSieve {
-    /// `limit` 以下を篩う。`O(limit log log limit)` 時間。
+    /// 上限 `limit` の篩を作る。`limit` 以下の値を速く分解でき、`limit²` 以下の値も調べられる。O(limit log log limit)。
     ///
-    /// # Panics
-    /// `limit > u32::MAX` のとき。
+    /// `limit > u32::MAX` ならパニックする。
     pub fn new(limit: usize) -> Self {
         assert!(
             u32::try_from(limit).is_ok(),
@@ -223,12 +258,12 @@ impl SpfSieve {
         }
     }
 
-    /// 作成時の上限。
+    /// 作成時に指定した上限 `limit` を返す。O(1)。
     pub fn limit(&self) -> usize {
         self.limit
     }
 
-    /// `limit` 以下の素数を昇順で返す。
+    /// `limit` 以下の素数を昇順に並べた列を返す。O(1)。
     pub fn primes(&self) -> &[usize] {
         &self.primes
     }
@@ -253,29 +288,26 @@ impl SpfSieve {
         }
     }
 
-    /// `n` が素数か。`n <= limit` は `O(1)`、それより大きい値は `O(π(√n))`。
+    /// `n` が素数なら `true` を返す。0 と 1 は `false`。`n <= limit` なら O(1)、それより大きければ O(π(√n))。
     ///
-    /// # Panics
-    /// `n` が `limit` の 2 乗を超えるとき。
+    /// `n > limit * limit` ならパニックする。
     pub fn is_prime(&self, n: usize) -> bool {
         check_range(self.limit, n);
         n > 1 && self.factor(n) == n
     }
 
-    /// 最小の素因数。0 と 1 は `None`。`n <= limit` は `O(1)`、それより大きい値は `O(π(√n))`。
+    /// `n` の最小の素因数を `Some` で返す。`n` が 0 か 1 なら `None`。`n <= limit` なら O(1)、それより大きければ O(π(√n))。
     ///
-    /// # Panics
-    /// `n` が `limit` の 2 乗を超えるとき。
+    /// `n > limit * limit` ならパニックする。
     pub fn smallest_prime_factor(&self, n: usize) -> Option<usize> {
         check_range(self.limit, n);
         (n > 1).then(|| self.factor(n))
     }
 
-    /// `(素数, 指数)` を素数の昇順で返す。1 は空。
-    /// `n <= limit` は `O(log n)`、それより大きい値は `O(π(√n) + log n)`。
+    /// `n` の素因数分解を、`(素数, 指数)` を素数の昇順に並べた列で返す。`n == 1` なら空。
     ///
-    /// # Panics
-    /// `n` が 0、または `limit` の 2 乗を超えるとき。
+    /// `360 = 2^3 · 3^2 · 5` なら `[(2, 3), (3, 2), (5, 1)]`。`n <= limit` なら O(log n)、それより大きければ O(π(√n) + log n)。
+    /// `n` が 0 か `n > limit * limit` ならパニックする。
     pub fn factorize(&self, mut n: usize) -> Vec<(usize, u32)> {
         check_range(self.limit, n);
         assert!(n > 0, "0 は素因数分解できない");
@@ -297,10 +329,9 @@ impl SpfSieve {
         factors
     }
 
-    /// 正の約数を昇順で返す。[`SpfSieve::factorize`] の時間と `O(τ log τ)`（`τ` は約数の個数）。
+    /// `n` の正の約数を、昇順に重複なく並べた列で返す。`factorize` の時間と O(τ log τ)（`τ` は約数の個数）。
     ///
-    /// # Panics
-    /// `n` が 0、または `limit` の 2 乗を超えるとき。
+    /// `n` が 0 か `n > limit * limit` ならパニックする。
     pub fn divisors(&self, n: usize) -> Vec<usize> {
         divisors_from_factors(1, &self.factorize(n))
     }

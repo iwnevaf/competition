@@ -20,42 +20,33 @@ const fn is_prime(p: u32) -> bool {
     true
 }
 
-/// 素数 `P` を法とする有限体の要素。代表元 `0 <= value < P` を `u32` で保持する。
+/// 素数 `P` で割った余りの値。`type Mint = Fp<998244353>;` のように別名を付けて使う。
 ///
-/// `P` は素数かつ `P < 2^31` でなければならず、満たさない `P` で値を作るとコンパイルエラーになる。
-/// 加算・減算・乗算は `O(1)`、逆元と除算は `O(log P)`。`Ord` は代表元の大小で比べる。
-/// `usize`・`isize` とも `+ - * /` と複合代入で演算でき、整数は `Fp::from` で写してから演算する。
-/// 整数リテラルには `2usize` のように型を付ける（`x * 2` は `i32` と推論されコンパイルできない）。
+/// `0 <= x < P` の整数を 1 つ持ち、四則演算の結果もいつも `P` で割った余りになる。
+/// `P` は `2^31` 未満の素数とする。満たさない `P` は `cargo build` でコンパイルエラーになる。
 ///
-/// # Panics
+/// | 操作 | 意味 |
+/// |---|---|
+/// | `Mint::new(v)` | 整数 `v` を `P` で割った余り（負の値でも 0 以上） |
+/// | `x.value()` | 余り `0 <= x < P` を `u32` で返す |
+/// | `x + y`・`x - y`・`x * y` | 和・差・積。O(1) |
+/// | `x / y`・`x.inv()` | 商・逆元。O(log P)。0 で割るとパニックする |
+/// | `Mint::ZERO`・`Mint::ONE`・`Mint::MODULUS` | 0・1・`P` |
 ///
-/// 除算（`/`・`/=`）は、除数が 0（整数なら `P` の倍数）のとき panic する。
+/// `+=` などの複合代入、`usize`・`isize` との演算、`iter.sum::<Mint>()`・`iter.product::<Mint>()` も使える。
+/// 整数リテラルには `x * 2usize` のように型を付ける（`x * 2` はコンパイルできない）。
+/// 他の整数型は `Mint::new(v)` で直してから演算する。
+/// 累乗は [`binary_pow_mul(x, e)`](fn@crate::binary_pow_mul)。文字列は `s.parse::<Mint>()` で読める。
+/// `<` などは余りの大小で比べる。
 ///
 /// ```
-/// use competition::Fp;
+/// use competition::{Fp, binary_pow_mul};
 /// type Mint = Fp<998244353>;
-/// assert_eq!((Mint::new(-1) + 2usize).value(), 1);
-/// assert_eq!((Mint::new(1) / 2usize * 2usize), Mint::ONE);
-/// ```
-///
-/// ```compile_fail
-/// let _ = competition::Fp::<1>::new(0); // 素数でない
-/// ```
-///
-/// ```compile_fail
-/// let _ = competition::Fp::<4>::ZERO; // 素数でない
-/// ```
-///
-/// ```compile_fail
-/// let _ = competition::Fp::<1000000000>::ONE; // 素数でない
-/// ```
-///
-/// ```compile_fail
-/// let _ = competition::Fp::<{ 1 << 31 }>::from(0u32); // 2^31 以上
-/// ```
-///
-/// ```compile_fail
-/// let _ = competition::Fp::<2147483659>::default(); // 2^31 以上の素数
+/// let x = Mint::new(-1);
+/// assert_eq!(x.value(), 998244352);
+/// assert_eq!(x + 2usize, Mint::ONE);
+/// assert_eq!(Mint::new(1) / Mint::new(2) * Mint::new(2), Mint::ONE);
+/// assert_eq!(binary_pow_mul(Mint::new(2), 10).value(), 1024);
 /// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Fp<const P: u32>(u32);
@@ -72,10 +63,10 @@ impl<const P: u32> Fp<P> {
         P
     };
 
-    /// 加法単位元 0。
+    /// 0（加法の単位元）。
     pub const ZERO: Self = Self::from_reduced(0);
 
-    /// 乗法単位元 1。
+    /// 1（乗法の単位元）。
     pub const ONE: Self = Self::from_reduced(1);
 
     /// `0 <= value < P` の値から作る。
@@ -84,7 +75,9 @@ impl<const P: u32> Fp<P> {
         Self(value)
     }
 
-    /// 整数 `value` を `value mod P`（負の値も `[0, P)` へ）に写す。`From` と同じ。
+    /// 整数 `value` を `P` で割った余りの値を作る。負の値でも `0 <= x < P` になる。O(1)。
+    ///
+    /// どの整数型でも、どの値でも正しい。`Mint::from(value)` と同じ。
     pub fn new<T>(value: T) -> Self
     where
         Self: From<T>,
@@ -92,12 +85,12 @@ impl<const P: u32> Fp<P> {
         Self::from(value)
     }
 
-    /// 代表元 `0 <= value < P` を返す。
+    /// `P` で割った余り `0 <= x < P` を整数で返す。O(1)。
     pub const fn value(self) -> u32 {
         self.0
     }
 
-    /// 乗法逆元を返す。`self` が 0 なら `None`。拡張ユークリッドの互除法で `O(log P)`。
+    /// `self * y == 1` となる `y` を `Some` で返す。`self` が 0 なら `None`。O(log P)。
     pub fn checked_inv(self) -> Option<Self> {
         if self.0 == 0 {
             return None;
@@ -113,7 +106,7 @@ impl<const P: u32> Fp<P> {
         Some(Self::from_reduced(u.rem_euclid(i64::from(P)) as u32))
     }
 
-    /// 乗法逆元を返す。拡張ユークリッドの互除法で `O(log P)`。
+    /// `self * y == 1` となる `y`（逆元）を返す。O(log P)。
     ///
     /// # Panics
     ///
@@ -123,7 +116,9 @@ impl<const P: u32> Fp<P> {
             .expect("the multiplicative inverse of zero does not exist")
     }
 
-    /// 乗法逆元をフェルマーの小定理 `self^(P-2)` で返す。`inv` と同じ値で、`O(log P)`。
+    /// `self * y == 1` となる `y` を `self^(P-2)` で求めて返す。値は [`inv`](Self::inv) と同じ。O(log P)。
+    ///
+    /// 通常は `inv` を使う。
     ///
     /// # Panics
     ///
@@ -200,11 +195,12 @@ impl fmt::Display for ParseFpError {
 
 impl std::error::Error for ParseFpError {}
 
-/// 省略できる符号（`+`・`-`）と 1 文字以上の 10 進の数字を、`P` で割った余りにする。
-/// 桁数に上限はない。空文字列・符号だけ・数字以外の文字を含む場合は `Err`。`O(桁数)`。
 impl<const P: u32> FromStr for Fp<P> {
     type Err = ParseFpError;
 
+    /// 10 進数の文字列 `s` が表す整数を `P` で割った余りを返す。O(桁数)。
+    ///
+    /// 省略できる符号（`+`・`-`）と 1 桁以上の数字とし、桁数に上限はない。それ以外の書式なら `Err`。
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let (negative, digits) = match s.as_bytes().first() {
             Some(b'-') => (true, &s[1..]),
@@ -254,6 +250,8 @@ impl<const P: u32> Mul for Fp<P> {
 impl<const P: u32> Div for Fp<P> {
     type Output = Self;
 
+    /// `z * rhs == self` となる `z` を返す。O(log P)。
+    ///
     /// # Panics
     ///
     /// `rhs` が 0 のとき。

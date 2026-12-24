@@ -174,6 +174,32 @@ mod monoid;
 /// a.set(0, 2);
 /// ```
 mod prefix_sums;
+/// `2^31` 未満の素数でない法では、値を作れないことを確かめる。
+///
+/// ```
+/// type F = competition::Fp<2147483647>; // 2^31 - 1 は素数
+/// let _ = (F::new(0), F::ZERO, F::ONE, F::from(0u32), F::default());
+/// ```
+///
+/// ```compile_fail
+/// let _ = competition::Fp::<1>::new(0); // 素数でない
+/// ```
+///
+/// ```compile_fail
+/// let _ = competition::Fp::<4>::ZERO; // 素数でない
+/// ```
+///
+/// ```compile_fail
+/// let _ = competition::Fp::<1000000000>::ONE; // 素数でない
+/// ```
+///
+/// ```compile_fail
+/// let _ = competition::Fp::<{ 1 << 31 }>::from(0u32); // 2^31 以上
+/// ```
+///
+/// ```compile_fail
+/// let _ = competition::Fp::<2147483659>::default(); // 2^31 以上の素数
+/// ```
 mod prime_field;
 mod prime_sieve;
 mod rational;
