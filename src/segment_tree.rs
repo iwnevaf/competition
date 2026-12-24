@@ -4,22 +4,38 @@ use crate::{CollectionTypes, EntriesExt, FoldExt, HasKeyExt, IsEmptyExt, LenExt}
 use crate::{LookupExt, SetExt, SwapExt};
 use std::ops::{Index, RangeBounds};
 
-/// 一点を更新しながら、半開区間をモノイドの演算で左から順に集約する木。
+/// 列の要素を更新しながら、区間の値を演算で左から順にまとめた結果を O(log n) で求める木。
 ///
-/// 長さは構築後に変わらない。要素は `a[i]` と [`SegmentTree::as_slice`] で読み、
-/// 更新は [`SegmentTree::set`] などで行う。構築と記憶領域は O(n)。
-/// 値の型に `Clone` や可換性、逆元は要求しない。節点が持つ区間の値と、
-/// 照会の途中で作る値は表現できること。
+/// 長さ `n` の列 `a[0], a[1], …, a[n-1]` と、演算 `·`・単位元 `e` の組（モノイド `M`）を表す。
+/// 演算には [`Additive`]（和）・[`Min`]（最小値）・[`Max`]（最大値）か、[`Monoid`] を実装した
+/// 自作の型を渡す。演算は結合則を満たせばよく、可換でなくてもよい。
+///
+/// | 操作 | 意味 |
+/// |---|---|
+/// | `SegmentTree::new(values, m)` | 列 `values` から作る |
+/// | `a.set(i, x)` | `a[i] ← x` |
+/// | `a.op_at(i, x)` | `a[i] ← a[i] · x` |
+/// | `a.add_at(i, x)` | `a[i] ← a[i] + x`（`Additive` のとき。`use competition::AddAtExt;` が必要） |
+/// | `a.chmin_at(i, x)` | `a[i] ← min(a[i], x)`（`Min` のとき。`use competition::ChminAtExt;` が必要） |
+/// | `a.chmax_at(i, x)` | `a[i] ← max(a[i], x)`（`Max` のとき。`use competition::ChmaxAtExt;` が必要） |
+/// | `a.fold(l..r)` | `a[l] · a[l+1] · … · a[r-1]` を返す |
+/// | `a[i]` | 現在の値を読む |
+///
+/// 添字は 0 始まりで、長さは構築後に変わらない。計算量は、演算を O(1) とした場合の値。
+/// 集約した値と、その計算の途中で作る値は、値の型で表せること。
 ///
 /// ```
-/// use competition::{Additive, SegmentTree};
+/// use competition::{AddAtExt, Additive, SegmentTree};
 /// let mut a = SegmentTree::new([3_i64, 1, 4], Additive::new());
-/// a.set(1, a[1] + 9);
-/// assert_eq!(a.fold(1..), 14);
-/// assert_eq!(a.as_slice(), [3, 10, 4]);
+/// assert_eq!(a.fold(0..2), 3 + 1);
+/// a.set(1, 10);
+/// a.add_at(2, 5);
+/// assert_eq!(a.fold(1..), 10 + 9);
+/// assert_eq!(a.as_slice(), [3, 10, 9]);
 /// ```
 ///
-/// 添字を使った書き換えはできない。
+/// `a[i] = x` や `a[i] += x` とは書けない。現在の値から計算して代入するときは
+/// `a.set(i, f(&a[i]))` と書く。
 ///
 /// ```compile_fail,E0594
 /// use competition::{Additive, SegmentTree};
@@ -41,7 +57,15 @@ pub struct SegmentTree<M: Monoid> {
 }
 
 impl<M: Monoid> SegmentTree<M> {
-    /// 有限の入力を順に要素にする。時間・空間は O(n)。
+    /// 列 `values` を順に `a[0], a[1], …` とする木を作る。O(n)。
+    ///
+    /// `values` は有限の列（配列・`Vec`・イテレータなど）で、空でもよい。`monoid` は演算を表す値。
+    ///
+    /// ```
+    /// use competition::{Min, SegmentTree};
+    /// let a = SegmentTree::new(vec![5, 2, 8], Min::new());
+    /// assert_eq!(a.fold(..), 2);
+    /// ```
     pub fn new(values: impl IntoIterator<Item = M::Value>, monoid: M) -> Self {
         let values: Vec<M::Value> = values.into_iter().collect();
         let len = values.len();
@@ -62,28 +86,46 @@ impl<M: Monoid> SegmentTree<M> {
         tree
     }
 
-    /// 長さ `n` で、全要素が単位元の木を作る。時間・空間は O(n)。
+    /// 長さ `n` で、全要素が単位元 `e` の木を作る。O(n)。
+    ///
+    /// ```
+    /// use competition::{Additive, SegmentTree};
+    /// let a = SegmentTree::with_len(3, Additive::<i64>::new());
+    /// assert_eq!(a.as_slice(), [0, 0, 0]);
+    /// ```
     pub fn with_len(n: usize, monoid: M) -> Self {
         let values: Vec<M::Value> = (0..n).map(|_| monoid.identity()).collect();
         Self::new(values, monoid)
     }
 
-    /// 位置 `i` の値を `x` にする。O(log n)。`i >= len()` なら変更せずにパニックする。
+    /// `a[i] ← x`。位置 `i` の値を `x` に置き換える。
+    ///
+    /// `i >= n` なら、何も変更せずにパニックする。O(log n)。
     pub fn set(&mut self, i: usize, x: M::Value) {
         self.check(i);
         self.nodes[self.size + i] = x;
         self.pull_ancestors(i);
     }
 
-    /// 位置 `i` の値を、現在値を左、`x` を右にして演算した値にする。O(log n)。
-    /// `i >= len()` なら変更せずにパニックする。
+    /// `a[i] ← a[i] · x`。位置 `i` の値に、右から `x` を演算する。
+    ///
+    /// `i >= n` なら、何も変更せずにパニックする。O(log n)。
+    ///
+    /// ```
+    /// use competition::{Max, SegmentTree};
+    /// let mut a = SegmentTree::new([3, 1, 4], Max::new());
+    /// a.op_at(1, 7);
+    /// assert_eq!(a[1], 7); // max(1, 7)
+    /// ```
     pub fn op_at(&mut self, i: usize, x: M::Value) {
         self.check(i);
         let value = self.monoid.op(&self.nodes[self.size + i], &x);
         self.set(i, value);
     }
 
-    /// 2 位置の値を交換する。O(log n)。どちらかが範囲外なら変更せずにパニックする。
+    /// `a[i]` と `a[j]` の値を交換する。`i == j` なら何もしない。
+    ///
+    /// `i >= n` か `j >= n` なら、何も変更せずにパニックする。O(log n)。
     pub fn swap(&mut self, i: usize, j: usize) {
         self.check(i);
         self.check(j);
@@ -95,8 +137,17 @@ impl<M: Monoid> SegmentTree<M> {
         self.pull_ancestors(j);
     }
 
-    /// 区間を左から順に集約する。空区間は単位元。O(log n)。
-    /// スライスと同様、始点と終点の逆転・範囲外・境界の変換時のあふれでパニックする。
+    /// 区間 `[l, r)` の値を左から順に演算した `a[l] · a[l+1] · … · a[r-1]` を返す。
+    ///
+    /// `a.fold(l..r)` のほか、`..`・`l..`・`..r`・`l..=r` などの範囲を渡せる。
+    /// 空の区間（`l == r`）では単位元 `e` を返す。`l > r` か `r > n` ならパニックする。O(log n)。
+    ///
+    /// ```
+    /// use competition::{Additive, SegmentTree};
+    /// let a = SegmentTree::new([3_i64, 1, 4, 1], Additive::new());
+    /// assert_eq!(a.fold(1..3), 1 + 4);
+    /// assert_eq!(a.fold(2..2), 0);
+    /// ```
     pub fn fold(&self, range: impl RangeBounds<usize>) -> M::Value {
         let (start, end) = collection::resolve_range(range, self.len);
         let (mut l, mut r) = (start + self.size, end + self.size);
@@ -117,22 +168,24 @@ impl<M: Monoid> SegmentTree<M> {
         self.monoid.op(&left, &right)
     }
 
-    /// 全体の集約値を O(1) で借用する。空の列では単位元。
+    /// 列の全体を演算した `a[0] · a[1] · … · a[n-1]` への参照を返す。
+    ///
+    /// `a.fold(..)` と同じ値を O(1) で返す。空の列では単位元 `e`。
     pub fn fold_all(&self) -> &M::Value {
         &self.nodes[1]
     }
 
-    /// 要素数を返す。
+    /// 列の長さ `n` を返す。O(1)。
     pub fn len(&self) -> usize {
         self.len
     }
 
-    /// 要素がなければ `true`。
+    /// `n == 0` なら `true` を返す。O(1)。
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
 
-    /// 現在の値を添字の順のスライスとして借用する。O(1)。
+    /// 現在の列 `[a[0], a[1], …, a[n-1]]` をスライスとして返す。O(1)。
     pub fn as_slice(&self) -> &[M::Value] {
         &self.nodes[self.size..self.size + self.len]
     }
@@ -156,7 +209,13 @@ impl<M: Monoid> SegmentTree<M> {
     }
 }
 
-/// 有限の入力から [`SegmentTree`] を作る。[`SegmentTree::new`] と同じ。
+/// 列 `values` を順に `a[0], a[1], …` とする木を作る。O(n)。[`SegmentTree::new`] と同じ。
+///
+/// ```
+/// use competition::{Additive, segment_tree};
+/// let a = segment_tree([3_i64, 1, 4], Additive::new());
+/// assert_eq!(a.fold(..), 8);
+/// ```
 pub fn segment_tree<M: Monoid>(
     values: impl IntoIterator<Item = M::Value>,
     monoid: M,
@@ -164,9 +223,15 @@ pub fn segment_tree<M: Monoid>(
     SegmentTree::new(values, monoid)
 }
 
-/// イテレーターチェーンから [`SegmentTree`] を作る拡張トレイト。
+/// イテレータから [`SegmentTree`] を作る `values.segment_tree(m)` を使えるようにするトレイト。
 pub trait SegmentTreeExt: Iterator {
-    /// イテレーターを消費して木を作る。[`SegmentTree::new`] と同じ。
+    /// イテレータが返す値を順に `a[0], a[1], …` とする木を作る。O(n)。[`SegmentTree::new`] と同じ。
+    ///
+    /// ```
+    /// use competition::{Additive, SegmentTreeExt};
+    /// let a = (1..=4_i64).map(|x| x * x).segment_tree(Additive::new());
+    /// assert_eq!(a.fold(..2), 1 + 4);
+    /// ```
     fn segment_tree<M>(self, monoid: M) -> SegmentTree<M>
     where
         Self: Sized,
@@ -181,7 +246,7 @@ impl<I: Iterator> SegmentTreeExt for I {}
 impl<M: Monoid> Index<usize> for SegmentTree<M> {
     type Output = M::Value;
 
-    /// 現在の値を O(1) で借用する。範囲外ならパニックする。
+    /// `a[i]` の現在の値への参照を返す。`i >= n` ならパニックする。O(1)。
     fn index(&self, index: usize) -> &M::Value {
         &self.as_slice()[index]
     }
@@ -205,12 +270,14 @@ impl<M: Monoid> IsEmptyExt for SegmentTree<M> {
 }
 
 impl<M: Monoid> HasKeyExt for SegmentTree<M> {
+    /// `key` が有効な添字（`key < n`）なら `true` を返す。O(1)。
     fn has_key(&self, key: &usize) -> bool {
         *key < self.len
     }
 }
 
 impl<M: Monoid> LookupExt for SegmentTree<M> {
+    /// `key < n` なら `Some(&a[key])`、範囲外なら `None` を返す。O(1)。
     fn lookup(&self, key: &usize) -> Option<&M::Value> {
         self.as_slice().get(*key)
     }
@@ -222,6 +289,7 @@ impl<M: Monoid> EntriesExt for SegmentTree<M> {
     where
         Self: 'a;
 
+    /// 添字と値の組 `(0, &a[0]), (1, &a[1]), …` を添字の昇順に返す。全体で O(n)。
     fn entries(&self) -> impl Iterator<Item = (usize, &M::Value)> {
         self.as_slice().iter().enumerate()
     }
@@ -249,6 +317,9 @@ impl<T> AddAtExt for SegmentTree<Additive<T>>
 where
     Additive<T>: Monoid<Value = T>,
 {
+    /// `a[key] ← a[key] + delta`。位置 `key` の値に `delta` を加える。
+    ///
+    /// `key >= n` なら、何も変更せずにパニックする。O(log n)。
     fn add_at(&mut self, key: usize, delta: T) {
         self.op_at(key, delta);
     }
@@ -258,6 +329,10 @@ impl<T: PartialOrd> ChminAtExt for SegmentTree<Min<T>>
 where
     Min<T>: Monoid<Value = T>,
 {
+    /// `value < a[key]` のときだけ `a[key] ← value` とする。
+    ///
+    /// 置き換えたら `true`、そうでなければ `false` を返す。
+    /// `key >= n` なら、何も変更せずにパニックする。O(log n)。
     fn chmin_at(&mut self, key: usize, value: T) -> bool {
         let update = value < self[key];
         if update {
@@ -271,6 +346,10 @@ impl<T: PartialOrd> ChmaxAtExt for SegmentTree<Max<T>>
 where
     Max<T>: Monoid<Value = T>,
 {
+    /// `value > a[key]` のときだけ `a[key] ← value` とする。
+    ///
+    /// 置き換えたら `true`、そうでなければ `false` を返す。
+    /// `key >= n` なら、何も変更せずにパニックする。O(log n)。
     fn chmax_at(&mut self, key: usize, value: T) -> bool {
         let update = value > self[key];
         if update {
