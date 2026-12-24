@@ -4,54 +4,39 @@ use crate::{CollectionTypes, EntriesExt, FoldExt, HasKeyExt, IsEmptyExt, LenExt}
 use crate::{LookupExt, SetExt, SwapExt};
 use std::ops::{Index, RangeBounds};
 
-/// 可換モノイドの列を更新しながら、接頭辞を O(log n) で集約する Fenwick 木。
+/// 列の要素を更新しながら、先頭からの区間の値を演算でまとめた結果を O(log n) で求める木。
 ///
-/// 可換群なら任意の半開区間も集約できる。元の値も保持し、`a[i]` と
-/// [`FenwickTree::as_slice`] で読む。長さは構築後に変わらない。構築と記憶領域は O(n)。
-/// どの連続する区間の値も表現できること。可換群では、逆元と `set`・`swap` の差分も表現できること。
+/// 長さ `n` の列 `a[0], a[1], …, a[n-1]` と、可換な演算 `·`（可換モノイド `M`）を表す。演算には
+/// [`Additive`]（和）・[`Min`]・[`Max`] か、[`Monoid`](crate::Monoid) と [`Commutative`] を実装した自作の型を渡す。
+///
+/// | 操作 | 意味 |
+/// |---|---|
+/// | `FenwickTree::new(values, m)` | 列 `values` から作る |
+/// | `iter.fenwick_tree(m)` | イテレータから作る（`use competition::FenwickTreeExt;` が必要） |
+/// | `FenwickTree::with_len(n, m)` | 長さ `n` で、全要素が単位元の木を作る |
+/// | `a.op_at(i, x)` | `a[i] ← a[i] · x` |
+/// | `a.add_at(i, x)` | `a[i] ← a[i] + x`（`Additive` のとき。`use competition::AddAtExt;` が必要） |
+/// | `a.chmin_at(i, x)` | `a[i] ← min(a[i], x)`（`Min` のとき。`use competition::ChminAtExt;` が必要） |
+/// | `a.chmax_at(i, x)` | `a[i] ← max(a[i], x)`（`Max` のとき。`use competition::ChmaxAtExt;` が必要） |
+/// | `a.set(i, x)`・`a.swap(i, j)` | 代入・交換（演算に逆元があるとき） |
+/// | `a.prefix_fold(r)` | 先頭 `r` 個の `a[0] · … · a[r-1]` を返す |
+/// | `a.fold(l..r)` | `a[l] · … · a[r-1]` を返す（演算に逆元があるとき） |
+/// | `a[i]` | 現在の値を読む |
+///
+/// 符号付き整数の和には逆元があり、符号なし整数の和と `Min`・`Max` にはない。逆元のない演算で
+/// 任意の区間を集約するなら [`SegmentTree`](crate::SegmentTree) を使う。
+///
+/// 長さは構築後に変わらない。連続するどの区間の値も、`set`・`swap` での値の差も、値の型で表せること。
 ///
 /// ```
-/// use competition::{Additive, FenwickTree};
+/// use competition::{AddAtExt, Additive, FenwickTree};
 /// let mut a = FenwickTree::new([3_i64, 1, 4], Additive::new());
-/// a.set(1, a[1] + 9);
-/// assert_eq!(a.prefix_fold(2), 13);
-/// assert_eq!(a.fold(1..), 14);
+/// a.add_at(1, 9);
+/// assert_eq!(a.prefix_fold(2), 3 + 10);
+/// assert_eq!(a.fold(1..), 10 + 4);
 /// ```
 ///
-/// 添字を使った書き換えはできない。
-///
-/// ```compile_fail,E0594
-/// use competition::{Additive, FenwickTree};
-/// let mut a = FenwickTree::new([1_i64], Additive::new());
-/// a[0] = 2;
-/// ```
-///
-/// ```compile_fail,E0594
-/// use competition::{Additive, FenwickTree};
-/// let mut a = FenwickTree::new([1_i64], Additive::new());
-/// a[0] += 2;
-/// ```
-///
-/// 逆元のないモノイドでは `set` と `fold` を使えない。
-///
-/// ```compile_fail,E0599
-/// use competition::{FenwickTree, Max};
-/// let mut a = FenwickTree::new([1_i64], Max::new());
-/// a.set(0, 2);
-/// ```
-///
-/// ```compile_fail,E0599
-/// use competition::{FenwickTree, Max};
-/// let a = FenwickTree::new([1_i64], Max::new());
-/// a.fold(..);
-/// ```
-///
-/// 可換と宣言していない演算は使えない。
-///
-/// ```compile_fail,E0277
-/// use competition::{FenwickTree, Multiplicative};
-/// let a = FenwickTree::new([1_i64], Multiplicative::new());
-/// ```
+/// `a[i] = x` や `a[i] += x` とは書けない。
 #[derive(Clone, Debug)]
 pub struct FenwickTree<M: Commutative> {
     values: Vec<M::Value>,
@@ -61,7 +46,9 @@ pub struct FenwickTree<M: Commutative> {
 }
 
 impl<M: Commutative> FenwickTree<M> {
-    /// 有限の入力を順に要素にする。時間・空間は O(n)。
+    /// 列 `values` を順に `a[0], a[1], …` とする木を作る。O(n)。
+    ///
+    /// `values` は有限の列（配列・`Vec`・イテレータなど）で、空でもよい。`monoid` は演算を表す値。
     pub fn new(values: impl IntoIterator<Item = M::Value>, monoid: M) -> Self {
         let values: Vec<M::Value> = values.into_iter().collect();
         let identity = monoid.identity();
@@ -81,21 +68,37 @@ impl<M: Commutative> FenwickTree<M> {
         }
     }
 
-    /// 長さ `n` で、全要素が単位元の木を作る。時間・空間は O(n)。
+    /// 長さ `n` で、全要素が演算の単位元（`Additive` なら 0、`Max` なら型の最小値）の木を作る。O(n)。
+    ///
+    /// ```
+    /// use competition::{Additive, FenwickTree};
+    /// let a = FenwickTree::with_len(3, Additive::<usize>::new());
+    /// assert_eq!(a.as_slice(), [0, 0, 0]);
+    /// ```
     pub fn with_len(n: usize, monoid: M) -> Self {
         let values: Vec<M::Value> = (0..n).map(|_| monoid.identity()).collect();
         Self::new(values, monoid)
     }
 
-    /// 位置 `i` の値を、現在値と `x` を演算した値にする。O(log n)。
-    /// `i >= len()` なら変更せずにパニックする。
+    /// `a[i] ← a[i] · x`。`·` は木に渡した演算（`Additive` なら `+`、`Max` なら `max`）。
+    ///
+    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
     pub fn op_at(&mut self, i: usize, x: M::Value) {
         self.values[i] = self.monoid.op(&self.values[i], &x);
         self.apply(i, &x);
     }
 
-    /// 先頭 `r` 個の集約値を返す。`r == 0` なら単位元。O(log n)。
-    /// `r > len()` ならパニックする。
+    /// 先頭 `r` 個の値を演算した `a[0] · a[1] · … · a[r-1]` を返す。`a[r]` は含まない。
+    ///
+    /// `·` は木に渡した演算（`Additive` なら `+`、`Max` なら `max`）。
+    /// `r == 0` なら単位元（`Additive` なら 0、`Max` なら型の最小値）を返す。
+    /// `r > a.len()` ならパニックする。O(log n)。
+    ///
+    /// ```
+    /// use competition::{FenwickTree, Max};
+    /// let a = FenwickTree::new([3, 1, 4], Max::new());
+    /// assert_eq!(a.prefix_fold(2), 3); // max(3, 1)
+    /// ```
     pub fn prefix_fold(&self, r: usize) -> M::Value {
         assert!(r <= self.len(), "接頭辞の長さが範囲外です");
         let mut result = self.monoid.identity();
@@ -110,17 +113,17 @@ impl<M: Commutative> FenwickTree<M> {
         result
     }
 
-    /// 要素数を返す。
+    /// 列の長さを返す。O(1)。
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
-    /// 要素がなければ `true`。
+    /// 長さが 0 なら `true` を返す。O(1)。
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 
-    /// 現在の値を添字の順のスライスとして借用する。O(1)。
+    /// 現在の列 `[a[0], a[1], …]` をスライスとして返す。O(1)。
     pub fn as_slice(&self) -> &[M::Value] {
         &self.values
     }
@@ -136,14 +139,18 @@ impl<M: Commutative> FenwickTree<M> {
 }
 
 impl<M: Commutative + Group> FenwickTree<M> {
-    /// 位置 `i` の値を `x` にする。O(log n)。`i >= len()` なら変更せずにパニックする。
+    /// `a[i] ← x`。位置 `i` の値を `x` に置き換える。逆元のある演算（符号付き整数の `Additive` など）で使える。
+    ///
+    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。差 `x - a[i]` も値の型で表せること。
     pub fn set(&mut self, i: usize, x: M::Value) {
         let delta = self.monoid.op(&self.monoid.inv(&self.values[i]), &x);
         self.apply(i, &delta);
         self.values[i] = x;
     }
 
-    /// 2 位置の値を交換する。O(log n)。どちらかが範囲外なら変更せずにパニックする。
+    /// `a[i]` と `a[j]` の値を交換する。逆元のある演算（符号付き整数の `Additive` など）で使える。
+    ///
+    /// `i` か `j` が `a.len()` 以上なら、何も変更せずにパニックする。O(log n)。差 `a[j] - a[i]` も値の型で表せること。
     pub fn swap(&mut self, i: usize, j: usize) {
         assert!(i < self.len() && j < self.len(), "添字が範囲外です");
         if i == j {
@@ -168,8 +175,16 @@ impl<M: Commutative + Group> FenwickTree<M> {
         self.values.swap(i, j);
     }
 
-    /// 区間を集約する。空区間は単位元。O(log n)。
-    /// スライスと同様、始点と終点の逆転・範囲外・境界の変換時のあふれでパニックする。
+    /// 区間 `l..r` の値を演算した `a[l] · a[l+1] · … · a[r-1]` を返す。逆元のある演算（符号付き整数の `Additive` など）で使える。
+    ///
+    /// 空の区間では単位元（`Additive` なら 0）を返す。`..`・`l..`・`..r`・`l..=r` なども渡せる。
+    /// `l > r` か `r > a.len()` ならパニックする。O(log n)。
+    ///
+    /// ```
+    /// use competition::{Additive, FenwickTree};
+    /// let a = FenwickTree::new([3_i64, 1, 4, 1], Additive::new());
+    /// assert_eq!(a.fold(1..3), 1 + 4);
+    /// ```
     pub fn fold(&self, range: impl RangeBounds<usize>) -> M::Value {
         let (start, end) = collection::resolve_range(range, self.len());
         let left = self.monoid.inv(&self.prefix_fold(start));
@@ -177,7 +192,7 @@ impl<M: Commutative + Group> FenwickTree<M> {
     }
 }
 
-/// 有限の入力から [`FenwickTree`] を作る。[`FenwickTree::new`] と同じ。
+/// 列 `values` を順に `a[0], a[1], …` とする木を作る。O(n)。[`FenwickTree::new`] と同じ。
 pub fn fenwick_tree<M: Commutative>(
     values: impl IntoIterator<Item = M::Value>,
     monoid: M,
@@ -185,9 +200,9 @@ pub fn fenwick_tree<M: Commutative>(
     FenwickTree::new(values, monoid)
 }
 
-/// イテレーターチェーンから [`FenwickTree`] を作る拡張トレイト。
+/// イテレータから [`FenwickTree`] を作る `values.fenwick_tree(m)` を使えるようにするトレイト。
 pub trait FenwickTreeExt: Iterator {
-    /// イテレーターを消費して木を作る。[`FenwickTree::new`] と同じ。
+    /// イテレータが返す値を順に `a[0], a[1], …` とする木を作る。O(n)。[`FenwickTree::new`] と同じ。
     fn fenwick_tree<M>(self, monoid: M) -> FenwickTree<M>
     where
         Self: Sized,
@@ -202,7 +217,7 @@ impl<I: Iterator> FenwickTreeExt for I {}
 impl<M: Commutative> Index<usize> for FenwickTree<M> {
     type Output = M::Value;
 
-    /// 現在の値を O(1) で借用する。範囲外ならパニックする。
+    /// `a[i]` の現在の値への参照を返す。`i >= a.len()` ならパニックする。O(1)。
     fn index(&self, index: usize) -> &M::Value {
         &self.values[index]
     }
@@ -226,12 +241,14 @@ impl<M: Commutative> IsEmptyExt for FenwickTree<M> {
 }
 
 impl<M: Commutative> HasKeyExt for FenwickTree<M> {
+    /// `key` が有効な添字（`key < a.len()`）なら `true` を返す。O(1)。
     fn has_key(&self, key: &usize) -> bool {
         *key < self.len()
     }
 }
 
 impl<M: Commutative> LookupExt for FenwickTree<M> {
+    /// `key < a.len()` なら `Some(&a[key])`、範囲外なら `None` を返す。O(1)。
     fn lookup(&self, key: &usize) -> Option<&M::Value> {
         self.values.get(*key)
     }
@@ -243,6 +260,7 @@ impl<M: Commutative> EntriesExt for FenwickTree<M> {
     where
         Self: 'a;
 
+    /// 添字と値の組 `(0, &a[0]), (1, &a[1]), …` を添字の昇順に返す。全体で O(n)。
     fn entries(&self) -> impl Iterator<Item = (usize, &M::Value)> {
         self.values.iter().enumerate()
     }
@@ -270,6 +288,9 @@ impl<T> AddAtExt for FenwickTree<Additive<T>>
 where
     Additive<T>: Commutative<Value = T>,
 {
+    /// `a[i] ← a[i] + x`。位置 `i` の値に `x` を加える。
+    ///
+    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
     fn add_at(&mut self, key: usize, delta: T) {
         self.op_at(key, delta);
     }
@@ -279,6 +300,10 @@ impl<T: PartialOrd> ChminAtExt for FenwickTree<Min<T>>
 where
     Min<T>: Commutative<Value = T>,
 {
+    /// `x < a[i]` のときだけ `a[i] ← x` とする。
+    ///
+    /// 置き換えたら `true`、そうでなければ `false` を返す。
+    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
     fn chmin_at(&mut self, key: usize, value: T) -> bool {
         let update = value < self.values[key];
         if update {
@@ -293,6 +318,10 @@ impl<T: PartialOrd> ChmaxAtExt for FenwickTree<Max<T>>
 where
     Max<T>: Commutative<Value = T>,
 {
+    /// `x > a[i]` のときだけ `a[i] ← x` とする。
+    ///
+    /// 置き換えたら `true`、そうでなければ `false` を返す。
+    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
     fn chmax_at(&mut self, key: usize, value: T) -> bool {
         let update = value > self.values[key];
         if update {

@@ -6,10 +6,34 @@ import competition/monoid
 import competition/prefix_sums
 
 type FenwickTree*[M] = object
-  ## 可換モノイド `M` の列を更新しながら、接頭辞を `O(log n)` で集約する Fenwick 木。
+  ## 列の要素を更新しながら、先頭からの区間の値を演算でまとめた結果を `O(log n)` で求める木。
   ##
-  ## 可換群なら任意の区間も集約できる。長さは構築後に変わらない。構築と記憶領域は `O(n)`。
-  ## どの連続する区間の値も表現できること。可換群では、逆元と `set`・`swap` の差分も表現できること。
+  ## 長さ `n` の列 `a[0], a[1], …, a[n-1]` と、可換な演算 `·`（可換モノイド `M`）を表す。演算には
+  ## `Additive[int]()`（和）・`Min[int]()`・`Max[int]()` か、`identity`・`op` に加えて `isCommutative` を定義した自作の型の値を渡す。
+  ##
+  ## - `values.fenwickTree(m)`: 列 `values` から作る。
+  ## - `initFenwickTree(n, m)`: 長さ `n` で、全要素が単位元の木を作る。
+  ## - `a.opAt(i, x)`: `a[i] ← a[i] · x`
+  ## - `a.addAt(i, x)`: `a[i] ← a[i] + x`（`Additive` のとき）
+  ## - `a.chminAt(i, x)`: `a[i] ← min(a[i], x)`（`Min` のとき）
+  ## - `a.chmaxAt(i, x)`: `a[i] ← max(a[i], x)`（`Max` のとき）
+  ## - `a.set(i, x)`・`a.swap(i, j)`: 代入・交換（演算に逆元があるとき）
+  ## - `a.prefixFold(r)`: 先頭 `r` 個の `a[0] · … · a[r-1]` を返す。
+  ## - `a.fold(l ..< r)`: `a[l] · … · a[r-1]` を返す（演算に逆元があるとき）。
+  ## - `a[i]`: 現在の値を読む。
+  ##
+  ## 符号付き整数の和には逆元があり、符号なし整数の和と `Min`・`Max` にはない。逆元のない演算で
+  ## 任意の区間を集約するなら `SegmentTree` を使う。
+  ##
+  ## 長さは構築後に変わらない。連続するどの区間の値も、`set`・`swap` での値の差も、値の型で表せること。
+  ## `a[i] = x` とは書けない。
+  ##
+  ## ```nim
+  ## var a = [3, 1, 4].fenwickTree(Additive[int]())
+  ## a.addAt(1, 9)
+  ## doAssert a.prefixFold(2) == 3 + 10
+  ## doAssert a.fold(1 .. ^1) == 10 + 4
+  ## ```
   data, nodes: seq[Value(M)]
   monoid: M
 
@@ -31,12 +55,14 @@ proc competitionInitFenwickTree[M](m: sink M; data: sink seq[Value(M)]): Fenwick
     result.nodes.add node
 
 proc fenwickTree*[C, M](values: C; m: M): FenwickTree[M] =
-  ## 有限の `values` を 1 回だけ先頭から読み、可換モノイド `m` の木を作る。時間・空間は `O(n)`。
+  ## 列 `values` を順に `a[0], a[1], …` とする木を作る。`O(n)`。
+  ##
+  ## `values` は `iter` を呼べる有限の列で、空でもよい。`m` は演算を表す値。
   mixin iter
   competitionInitFenwickTree(m, values.iter.collect)
 
 proc initFenwickTree*[M](n: int; m: M): FenwickTree[M] =
-  ## 長さ `n` で、全要素が単位元の木を作る。時間・空間は `O(n)`。`n < 0` は `Defect`。
+  ## 長さ `n` で、全要素が演算の単位元（`Additive` なら 0、`Max` なら型の最小値）の木を作る。`O(n)`。`n < 0` なら `Defect`。
   competitionInitFenwickTree(m, competitionIdentities(n, m))
 
 proc competitionApply[M](a: var FenwickTree[M]; i: int; x: Value(M)) {.inline.} =
@@ -47,7 +73,9 @@ proc competitionApply[M](a: var FenwickTree[M]; i: int; x: Value(M)) {.inline.} 
     k += k and -k
 
 proc opAt*[M](a: var FenwickTree[M]; i: int; x: Value(M)) =
-  ## 位置 `i` の値を `op(m, 現在値, x)` にする。`O(log n)`。範囲外なら変更せずに `Defect`。
+  ## `a[i] ← a[i] · x`。`·` は木に渡した演算（`Additive` なら `+`、`Max` なら `max`）。
+  ##
+  ## 範囲外（`i < 0` か `i >= a.len`）なら、何も変更せずに `Defect`。`O(log n)`。
   mixin op
   doAssert i in 0 ..< a.data.len, "添字が範囲外です"
   let value = op(a.monoid, a.data[i], x)
@@ -55,7 +83,15 @@ proc opAt*[M](a: var FenwickTree[M]; i: int; x: Value(M)) =
   a.data[i] = value
 
 proc prefixFold*[M](a: FenwickTree[M]; r: int): Value(M) =
-  ## 先頭 `r` 個の集約値を返す。`r = 0` なら単位元。`O(log n)`。`r` が `0 .. len` の範囲外なら `Defect`。
+  ## 先頭 `r` 個の値を演算した `a[0] · a[1] · … · a[r-1]` を返す。`a[r]` は含まない。
+  ##
+  ## `·` は木に渡した演算（`Additive` なら `+`、`Max` なら `max`）。
+  ## `r = 0` なら単位元（`Additive` なら 0、`Max` なら型の最小値）を返す。`r < 0` か `r > a.len` なら `Defect`。`O(log n)`。
+  ##
+  ## ```nim
+  ## let a = [3, 1, 4].fenwickTree(Max[int]())
+  ## doAssert a.prefixFold(2) == 3 # max(3, 1)
+  ## ```
   mixin identity, op
   doAssert r in 0 .. a.data.len, "接頭辞の長さが範囲外です"
   result = identity(a.monoid)
@@ -68,7 +104,9 @@ proc prefixFold*[M](a: FenwickTree[M]; r: int): Value(M) =
     result = op(a.monoid, result, a.nodes[last - 1])
 
 proc set*[M](a: var FenwickTree[M]; i: int; x: sink Value(M)) =
-  ## 位置 `i` の値を `x` にする。可換群だけで使える。`O(log n)`。範囲外なら変更せずに `Defect`。
+  ## `a[i] ← x`。位置 `i` の値を `x` に置き換える。逆元のある演算（符号付き整数の `Additive` など）で使える。
+  ##
+  ## 範囲外（`i < 0` か `i >= a.len`）なら、何も変更せずに `Defect`。`O(log n)`。差 `x - a[i]` も値の型で表せること。
   mixin inv, op
   competitionNeedsGroup(M)
   doAssert i in 0 ..< a.data.len, "添字が範囲外です"
@@ -76,7 +114,9 @@ proc set*[M](a: var FenwickTree[M]; i: int; x: sink Value(M)) =
   a.data[i] = x
 
 proc swap*[M](a: var FenwickTree[M]; i, j: int) =
-  ## 2 つの位置の値を交換する。可換群だけで使える。`O(log n)`。どちらかが範囲外なら変更せずに `Defect`。
+  ## `a[i]` と `a[j]` の値を交換する。逆元のある演算（符号付き整数の `Additive` など）で使える。
+  ##
+  ## `i` か `j` が範囲外なら、何も変更せずに `Defect`。`O(log n)`。差 `a[j] - a[i]` も値の型で表せること。
   mixin inv, op
   competitionNeedsGroup(M)
   doAssert i in 0 ..< a.data.len and j in 0 ..< a.data.len, "添字が範囲外です"
@@ -94,54 +134,60 @@ proc swap*[M](a: var FenwickTree[M]; i, j: int) =
   swap(a.data[i], a.data[j])
 
 proc fold*[M, A, B](a: FenwickTree[M]; range: HSlice[A, B]): Value(M) =
-  ## 区間を集約する。空区間は単位元。可換群だけで使える。`O(log n)`。
+  ## 区間 `l ..< r` の値を演算した `a[l] · a[l+1] · … · a[r-1]` を返す。逆元のある演算（符号付き整数の `Additive` など）で使える。
   ##
-  ## `l ..< r`・`l .. r`・`l .. ^1` で指定する。不正な区間なら `Defect`。
+  ## 空の区間では単位元（`Additive` なら 0）を返す。両端を含む `l .. r`、末尾までの `l .. ^1` も渡せる。
+  ## `l < 0`・`l > r`・`r > a.len` なら `Defect`。`O(log n)`。
   mixin inv, op
   competitionNeedsGroup(M)
   let (l, r) = competitionRange(range, a.data.len)
   op(a.monoid, inv(a.monoid, a.prefixFold(l)), a.prefixFold(r))
 
 proc fold*[M](a: FenwickTree[M]): Value(M) {.inline.} =
-  ## 列の全体を集約する。空の列では単位元。可換群だけで使える。`O(log n)`。
+  ## 列の全体を演算した値を返す。空の列では単位元。逆元のある演算で使える。`O(log n)`。
   a.fold(0 ..< a.data.len)
 
 proc len*[M](a: FenwickTree[M]): int {.inline.} =
-  ## 要素数。
+  ## 列の長さを返す。`O(1)`。
   a.data.len
 
 proc isEmpty*[M](a: FenwickTree[M]): bool {.inline.} =
-  ## 要素がないか。
+  ## 長さが 0 なら `true` を返す。`O(1)`。
   a.data.len == 0
 
 proc values*[M](a: FenwickTree[M]): lent seq[Value(M)] {.inline.} =
-  ## 現在の値を添字の順に並べた列。
+  ## 現在の列 `@[a[0], a[1], …]` を返す。`O(1)`。`let` や `var` で受けると複製する。
   a.data
 
 proc `[]`*[M](a: FenwickTree[M]; i: int): lent Value(M) {.inline.} =
-  ## 現在の値を返す。範囲外なら `Defect`。更新には `set` などを使う。
+  ## `a[i]` の現在の値を返す。範囲外なら `Defect`（`-d:danger` では検査しない）。`O(1)`。
   a.data[i]
 
 proc hasKey*[M](a: FenwickTree[M]; i: int): bool {.inline.} =
-  ## `i` が有効な添字か。
+  ## `i` が有効な添字（`0 <= i < a.len`）なら `true` を返す。`O(1)`。
   i in 0 ..< a.data.len
 
 proc lookup*[M](a: FenwickTree[M]; i: int): Option[Value(M)] {.inline.} =
-  ## 現在の値の複製を返す。範囲外なら `none`。
+  ## `0 <= i < a.len` なら `some(a[i])`、範囲外なら `none` を返す。値は複製する。`O(1)`。
   if a.hasKey(i): result = some(a.data[i])
 
 proc competitionFenwickTreeEntries[M](a: FenwickTree[M]): auto {.inline.} = a.data.iter.enumerate
 
 template entries*[M](a: FenwickTree[M]): untyped =
-  ## `(添字, 現在の値)` を添字の昇順に返す遅延イテレータ。
+  ## 添字と値の組 `(0, a[0]), (1, a[1]), …` を添字の昇順に返す遅延イテレータ。全体で `O(n)`。
   iterFrom(a, competitionFenwickTreeEntries)
 
 proc addAt*[T](a: var FenwickTree[Additive[T]]; i: int; delta: T) =
-  ## 位置 `i` の値に `delta` を加える。`O(log n)`。範囲外なら変更せずに `Defect`。
+  ## `a[i] ← a[i] + delta`。位置 `i` の値に `delta` を加える。
+  ##
+  ## 範囲外（`i < 0` か `i >= a.len`）なら、何も変更せずに `Defect`。`O(log n)`。
   a.opAt(i, delta)
 
 proc chminAt*[T](a: var FenwickTree[Min[T]]; i: int; x: T): bool {.discardable.} =
-  ## `x` が現在値より小さいときだけ置き換え、`true` を返す。`O(log n)`。範囲外なら変更せずに `Defect`。
+  ## `x < a[i]` のときだけ `a[i] ← x` とする。
+  ##
+  ## 置き換えたら `true`、そうでなければ `false` を返す。戻り値は捨ててよい。
+  ## 範囲外（`i < 0` か `i >= a.len`）なら、何も変更せずに `Defect`。`O(log n)`。
   mixin `<`
   doAssert i in 0 ..< a.data.len, "添字が範囲外です"
   result = x < a.data[i]
@@ -150,7 +196,10 @@ proc chminAt*[T](a: var FenwickTree[Min[T]]; i: int; x: T): bool {.discardable.}
     a.data[i] = x
 
 proc chmaxAt*[T](a: var FenwickTree[Max[T]]; i: int; x: T): bool {.discardable.} =
-  ## `x` が現在値より大きいときだけ置き換え、`true` を返す。`O(log n)`。範囲外なら変更せずに `Defect`。
+  ## `x > a[i]` のときだけ `a[i] ← x` とする。
+  ##
+  ## 置き換えたら `true`、そうでなければ `false` を返す。戻り値は捨ててよい。
+  ## 範囲外（`i < 0` か `i >= a.len`）なら、何も変更せずに `Defect`。`O(log n)`。
   mixin `<`
   doAssert i in 0 ..< a.data.len, "添字が範囲外です"
   result = a.data[i] < x

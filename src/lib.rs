@@ -84,6 +84,45 @@ mod count_table;
 mod depth_first_search;
 mod dijkstra;
 mod display_line;
+/// 添字での書き換え、逆元のない演算での `set`・`fold`、可換と宣言していない演算が使えないことを確かめる。
+///
+/// ```
+/// use competition::{Additive, FenwickTree, Max, Multiplicative, SegmentTree};
+/// let mut a = FenwickTree::new([1_i64], Additive::new());
+/// a.set(0, a[0] + 2);
+/// assert_eq!(a.fold(..), 3);
+/// assert_eq!(FenwickTree::new([1_i64], Max::new()).prefix_fold(1), 1);
+/// let _ = SegmentTree::new([1_i64], Multiplicative::new());
+/// ```
+///
+/// ```compile_fail,E0594
+/// use competition::{Additive, FenwickTree};
+/// let mut a = FenwickTree::new([1_i64], Additive::new());
+/// a[0] = 2;
+/// ```
+///
+/// ```compile_fail,E0594
+/// use competition::{Additive, FenwickTree};
+/// let mut a = FenwickTree::new([1_i64], Additive::new());
+/// a[0] += 2;
+/// ```
+///
+/// ```compile_fail,E0599
+/// use competition::{FenwickTree, Max};
+/// let mut a = FenwickTree::new([1_i64], Max::new());
+/// a.set(0, 2);
+/// ```
+///
+/// ```compile_fail,E0599
+/// use competition::{FenwickTree, Max};
+/// let a = FenwickTree::new([1_i64], Max::new());
+/// a.fold(..);
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::{FenwickTree, Multiplicative};
+/// let a = FenwickTree::new([1_i64], Multiplicative::new());
+/// ```
 mod fenwick_tree;
 mod graph;
 /// 長方形の盤面 [`Grid`] と近傍の種類 [`Dirs`]、座標型 [`grid::Pos`]、盤面操作の自由関数。
@@ -110,6 +149,29 @@ mod monoid;
 /// use competition::*;
 /// let a = PrefixSums::from_unsigned([2_u64, 3, 5]);
 /// fold(&a, 1..);
+/// ```
+///
+/// 静的な列なので、添字での代入と `set` ができないことを確かめる。
+///
+/// ```
+/// use competition::{Additive, PrefixSums, SetExt};
+/// let a = PrefixSums::new([1_i64], Additive::new());
+/// let mut values = a.as_slice().to_vec();
+/// values[0] = 3;
+/// values.set(0, 2);
+/// assert_eq!(a[0], 1);
+/// ```
+///
+/// ```compile_fail,E0594
+/// use competition::{Additive, PrefixSums};
+/// let mut a = PrefixSums::new([1_i64], Additive::new());
+/// a[0] = 2;
+/// ```
+///
+/// ```compile_fail,E0599
+/// use competition::{Additive, PrefixSums, SetExt};
+/// let mut a = PrefixSums::new([1_i64], Additive::new());
+/// a.set(0, 2);
 /// ```
 mod prefix_sums;
 mod prime_field;

@@ -2,7 +2,7 @@
 
 列の要素を更新しながら、連続する区間の値を演算で左から順にまとめた結果（以下、区間の集約）を $O(\log n)$ で求める。演算は、和・最小値・最大値・一次関数の合成など、結合則を満たし単位元があるもの（モノイド）なら何でもよい。可換でなくてもよい。
 
-**使い分け:** 更新がなく、演算に逆元があるなら、区間の集約が $O(1)$ の [`PrefixSums`](../prefix-sums/internals.md#静的な累積和-prefixsums) を使える。演算が可換なら、接頭辞の集約には [`FenwickTree`](../fenwick-tree/README.md) も使え、逆元もあれば任意の区間を集約できる。
+**使い分け:** 更新がなく、演算に逆元があるなら、区間の集約が $O(1)$ の [`PrefixSums`](../prefix-sums/README.md) を使える。演算が可換なら、接頭辞の集約には [`FenwickTree`](../fenwick-tree/README.md) も使え、逆元もあれば任意の区間を集約できる。
 
 - ソース: [Rust](../../../src/segment_tree.rs) · [Nim](../../../nim/src/competition/segment_tree.nim)
 - 内部: [トレイト、正しさ、設計の判断、検証](internals.md)
@@ -179,7 +179,7 @@ proc chmaxAt*[T](a: var SegmentTree[Max[T]]; i: int; x: T): bool {.discardable.}
 | 区間 | `a.fold(l..r)` | `a.fold(l ..< r)` | $a_l \cdot a_{l+1} \cdots a_{r-1}$ | $O(\log n)$ |
 | 全体 | `a.fold_all()` | `a.foldAll` | $a_0 \cdot a_1 \cdots a_{n-1}$ | $O(1)$ |
 
-- **前提:** $0 \le l \le r \le n$ 。満たさなければ、Rust ではパニックし、Nim では `Defect` になる。Rust の `..=usize::MAX` のように、半開区間に直すと添字があふれる範囲でもパニックする（[`FoldExt` の契約](../fold/internals.md#契約)）。
+- **前提:** $0 \le l \le r \le n$ 。満たさなければ、Rust ではパニックし、Nim では `Defect` になる。Rust の `..=usize::MAX` のように、半開区間に直すと添字があふれる範囲でもパニックする。
 - **空の区間:** $l = r$ なら $e$ を返す。列が空のとき（ $n = 0$ ）の全体の集約も $e$ になる。
 - **範囲の書き方:** Rust では `..`・`l..`・`..r`・`l..=r` なども使える。Nim では、両端を含む `l .. r`、末尾までの `l .. ^1`、全体を表す引数なしの `a.fold`（ $O(\log n)$ ）も使える。
 - 全体の集約は、値を複製せずに、Rust では参照、Nim では `lent`（借用）で返す。
