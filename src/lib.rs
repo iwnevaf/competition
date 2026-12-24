@@ -7,30 +7,120 @@ mod breadth_first_search;
 mod chmin_chmax;
 /// コレクションの操作別トレイトと、各操作に対応する自由関数。
 ///
-/// ```compile_fail,E0425
-/// use competition::*;
-/// swap(&mut [1, 2][..], 0, 1);
-/// ```
-///
 /// ```
 /// use competition::*;
 /// collection::swap(&mut [1, 2][..], 0, 1);
 /// ```
 pub mod collection;
 mod coordinate_compression;
+/// 回数表では、最小値・最大値での更新と列の操作が使えないことを確かめる。
+///
+/// ```
+/// use competition::*;
+/// let _ = CountTable::<usize>::new();
+/// fn chminatext<C: ChminAtExt + ?Sized>() {}
+/// chminatext::<Vec<usize>>();
+/// fn chmaxatext<C: ChmaxAtExt + ?Sized>() {}
+/// chmaxatext::<Vec<usize>>();
+/// fn swapext<C: SwapExt + ?Sized>() {}
+/// swapext::<Vec<usize>>();
+/// fn pushext<C: PushExt + ?Sized>() {}
+/// pushext::<Vec<usize>>();
+/// fn popext<C: PopExt + ?Sized>() {}
+/// popext::<Vec<usize>>();
+/// fn insertatext<C: InsertAtExt + ?Sized>() {}
+/// insertatext::<Vec<usize>>();
+/// fn removeatext<C: RemoveAtExt + ?Sized>() {}
+/// removeatext::<Vec<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::ChminAtExt;
+/// fn require<C: ChminAtExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::ChmaxAtExt;
+/// fn require<C: ChmaxAtExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::SwapExt;
+/// fn require<C: SwapExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::PushExt;
+/// fn require<C: PushExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::PopExt;
+/// fn require<C: PopExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::InsertAtExt;
+/// fn require<C: InsertAtExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::RemoveAtExt;
+/// fn require<C: RemoveAtExt + ?Sized>() {}
+/// require::<competition::CountTable<usize>>();
+/// ```
 mod count_table;
 mod depth_first_search;
 mod dijkstra;
 mod display_line;
+/// 添字での書き換え、逆元のない演算での `set`・`fold`、可換と宣言していない演算が使えないことを確かめる。
+///
+/// ```
+/// use competition::{Additive, FenwickTree, Max, Multiplicative, SegmentTree};
+/// let mut a = FenwickTree::new([1_i64], Additive::new());
+/// a.set(0, a[0] + 2);
+/// assert_eq!(a.fold(..), 3);
+/// assert_eq!(FenwickTree::new([1_i64], Max::new()).prefix_fold(1), 1);
+/// let _ = SegmentTree::new([1_i64], Multiplicative::new());
+/// ```
+///
+/// ```compile_fail,E0594
+/// use competition::{Additive, FenwickTree};
+/// let mut a = FenwickTree::new([1_i64], Additive::new());
+/// a[0] = 2;
+/// ```
+///
+/// ```compile_fail,E0594
+/// use competition::{Additive, FenwickTree};
+/// let mut a = FenwickTree::new([1_i64], Additive::new());
+/// a[0] += 2;
+/// ```
+///
+/// ```compile_fail,E0599
+/// use competition::{FenwickTree, Max};
+/// let mut a = FenwickTree::new([1_i64], Max::new());
+/// a.set(0, 2);
+/// ```
+///
+/// ```compile_fail,E0599
+/// use competition::{FenwickTree, Max};
+/// let a = FenwickTree::new([1_i64], Max::new());
+/// a.fold(..);
+/// ```
+///
+/// ```compile_fail,E0277
+/// use competition::{FenwickTree, Multiplicative};
+/// let a = FenwickTree::new([1_i64], Multiplicative::new());
+/// ```
 mod fenwick_tree;
 mod graph;
 /// 長方形の盤面 [`Grid`] と近傍の種類 [`Dirs`]、座標型 [`grid::Pos`]、盤面操作の自由関数。
-///
-/// ```compile_fail,E0425
-/// use competition::*;
-/// let board = Grid::from_vec(1, 2, vec![1, 2]);
-/// let _ = transpose(&board);
-/// ```
 ///
 /// ```
 /// use competition::*;
@@ -42,7 +132,74 @@ mod index_or_minus_one;
 mod integer;
 mod min_max;
 mod monoid;
+/// 自由関数 `fold`・`collection::swap`・`grid::transpose` は、`use competition::*;` では入らないことを確かめる。
+///
+/// ```compile_fail,E0425
+/// use competition::*;
+/// swap(&mut [1, 2][..], 0, 1);
+/// ```
+///
+/// ```compile_fail,E0425
+/// use competition::*;
+/// let board = Grid::from_vec(1, 2, vec![1, 2]);
+/// let _ = transpose(&board);
+/// ```
+///
+/// ```compile_fail,E0425
+/// use competition::*;
+/// let a = PrefixSums::from_unsigned([2_u64, 3, 5]);
+/// fold(&a, 1..);
+/// ```
+///
+/// 静的な列なので、添字での代入と `set` ができないことを確かめる。
+///
+/// ```
+/// use competition::{Additive, PrefixSums, SetExt};
+/// let a = PrefixSums::new([1_i64], Additive::new());
+/// let mut values = a.as_slice().to_vec();
+/// values[0] = 3;
+/// values.set(0, 2);
+/// assert_eq!(a[0], 1);
+/// ```
+///
+/// ```compile_fail,E0594
+/// use competition::{Additive, PrefixSums};
+/// let mut a = PrefixSums::new([1_i64], Additive::new());
+/// a[0] = 2;
+/// ```
+///
+/// ```compile_fail,E0599
+/// use competition::{Additive, PrefixSums, SetExt};
+/// let mut a = PrefixSums::new([1_i64], Additive::new());
+/// a.set(0, 2);
+/// ```
 mod prefix_sums;
+/// `2^31` 未満の素数でない法では、値を作れないことを確かめる。
+///
+/// ```
+/// type F = competition::Fp<2147483647>; // 2^31 - 1 は素数
+/// let _ = (F::new(0), F::ZERO, F::ONE, F::from(0u32), F::default());
+/// ```
+///
+/// ```compile_fail
+/// let _ = competition::Fp::<1>::new(0); // 素数でない
+/// ```
+///
+/// ```compile_fail
+/// let _ = competition::Fp::<4>::ZERO; // 素数でない
+/// ```
+///
+/// ```compile_fail
+/// let _ = competition::Fp::<1000000000>::ONE; // 素数でない
+/// ```
+///
+/// ```compile_fail
+/// let _ = competition::Fp::<{ 1 << 31 }>::from(0u32); // 2^31 以上
+/// ```
+///
+/// ```compile_fail
+/// let _ = competition::Fp::<2147483659>::default(); // 2^31 以上の素数
+/// ```
 mod prime_field;
 mod prime_sieve;
 mod rational;

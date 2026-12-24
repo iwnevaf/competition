@@ -467,13 +467,15 @@ proc competitionLam(isVoid: bool; f, types: NimNode): NimNode =
   newCall(bindSym"competitionBuild", newLit(ord(isVoid)), types, pats, body, newBlockStmt(decl))
 
 macro lam*(f: untyped; types: varargs[untyped]): untyped =
-  ## `x => 式`・手続き・クロージャの変数を `Fn` にする。`types` は引数の型で、変更する引数は `var T`、所有権ごと渡す引数は `sink T` と書く。
+  ## ラムダ `x => 式`、手続き、クロージャの変数のどれかを、`f.call(…)` で呼べる関数の値 `Fn` にする。ラムダを受け取る手続きを自作するときに使う。
+  ##
+  ## `types` には引数の型を並べる。書き換える引数は `var T`、所有権ごと渡す引数は `sink T` と書く。引数がなければ `lam(f)` とし、`f.callNoArg` で呼ぶ。
   let ts = nnkTupleConstr.newTree()
   for t in types: ts.add t
   competitionLam(false, f, ts)
 
 macro lamVoid*(f: untyped; types: varargs[untyped]): untyped =
-  ## 値を返さない関数を作る `lam`。
+  ## 値を返さない関数のための `lam`。使い方は `lam` と同じ。
   let ts = nnkTupleConstr.newTree()
   for t in types: ts.add t
   competitionLam(true, f, ts)

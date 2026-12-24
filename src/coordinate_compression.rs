@@ -1,11 +1,20 @@
 use std::borrow::Borrow;
 
-/// 昇順・重複なしに並べた値の表。値と順位 `0..len()` を対応づける。
+/// 値の列に現れる異なる値を、昇順に並べた表。値と順位 `0..len()` を互いに変換する。
 ///
-/// 同じ値（`Ord` で等しい要素）は 1 つにまとめる。同じ値を区別したいときは、
-/// 利用側で入力を `(値, id)` の組にしてから作る。保持するメモリは異なる値の個数 `k` に対して `O(k)`。
+/// - 作る: [`compress()`]（順位の列も返す）、[`new`](CoordinateCompression::new)（表だけ）
+/// - 順位から値: [`value`](CoordinateCompression::value)、[`values`](CoordinateCompression::values)
+/// - 値から順位: [`rank`](CoordinateCompression::rank)、[`lower_bound`](CoordinateCompression::lower_bound)、[`upper_bound`](CoordinateCompression::upper_bound)
 ///
-/// 値の閉区間 `[lo, hi]` に入る順位は `lower_bound(&lo)..upper_bound(&hi)`。
+/// `lo` 以上 `hi` 以下の値の順位は `lower_bound(&lo)..upper_bound(&hi)`。
+///
+/// ```
+/// use competition::compress;
+/// let (ranks, table) = compress([30, 10, 20, 10]);
+/// assert_eq!(ranks, [2, 0, 1, 0]);
+/// assert_eq!(table.values(), [10, 20, 30]);
+/// assert_eq!(table.rank(&20), Some(1));
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CoordinateCompression<T> {
     values: Vec<T>,
@@ -18,10 +27,9 @@ impl<T> Default for CoordinateCompression<T> {
 }
 
 impl<T: Ord> CoordinateCompression<T> {
-    /// `values` から表を作る。
+    /// `values` に現れる異なる値を昇順に並べた表を返す。空の列なら空の表。O(n log n)。
     ///
-    /// `values` は有限とする。`Ord` で等しい要素が複数あるときは、入力で最初のものを残す。
-    /// 空入力は空の表。`n` 個の入力に対して時間 `O(n log n)`、一時メモリ `O(n)`。
+    /// 大小が等しい値は 1 つにまとめ、最初に現れたものを残す。各要素の順位も欲しいなら [`compress()`] を使う。
     pub fn new(values: impl IntoIterator<Item = T>) -> Self {
         let mut values: Vec<T> = values.into_iter().collect();
         values.sort();
@@ -29,31 +37,27 @@ impl<T: Ord> CoordinateCompression<T> {
         Self { values }
     }
 
-    /// 異なる値の個数 `k` を返す。順位は `0..len()`。
+    /// 異なる値の個数を返す。順位は 0 以上 `len()` 未満。O(1)。
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
-    /// 表が空なら `true`。
+    /// 表が空かを返す。O(1)。
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 
-    /// 順位 `rank` の値を返す。時間計算量は `O(1)`。
-    ///
-    /// # パニック
-    ///
-    /// `rank >= len()` ならパニックする。
+    /// 順位が `rank` の値、つまり `rank + 1` 番目に小さい値を返す。`rank >= len()` ならパニックする。O(1)。
     pub fn value(&self, rank: usize) -> &T {
         &self.values[rank]
     }
 
-    /// 昇順・重複なしの値の列を返す。
+    /// 異なる値を昇順に並べた列を返す。O(1)。
     pub fn values(&self) -> &[T] {
         &self.values
     }
 
-    /// `value` の順位を返す。表に含まれなければ `None`。時間計算量は `O(log k)`。
+    /// `value` の順位、つまり表の中で `value` より小さい値の個数を返す。表になければ `None`。O(log len)。
     pub fn rank<Q>(&self, value: &Q) -> Option<usize>
     where
         T: Borrow<Q>,
@@ -66,10 +70,7 @@ impl<T: Ord> CoordinateCompression<T> {
             .map(|_| rank)
     }
 
-    /// `value` 以上の値のうち最小の順位を返す。無ければ `len()`。
-    ///
-    /// 表に含まれない `value` にも使える。二分探索の
-    /// `first_true(0..len(), |i| *value(i) >= x)` と同じ結果になる。時間計算量は `O(log k)`。
+    /// `value` 以上の最小の値の順位を返す。なければ `len()`。表にない値も渡せる。O(log len)。
     pub fn lower_bound<Q>(&self, value: &Q) -> usize
     where
         T: Borrow<Q>,
@@ -78,10 +79,7 @@ impl<T: Ord> CoordinateCompression<T> {
         self.values.partition_point(|found| found.borrow() < value)
     }
 
-    /// `value` より大きい値のうち最小の順位を返す。無ければ `len()`。
-    ///
-    /// 表に含まれない `value` にも使える。二分探索の
-    /// `first_true(0..len(), |i| *value(i) > x)` と同じ結果になる。時間計算量は `O(log k)`。
+    /// `value` より大きい最小の値の順位を返す。なければ `len()`。表にない値も渡せる。O(log len)。
     pub fn upper_bound<Q>(&self, value: &Q) -> usize
     where
         T: Borrow<Q>,
@@ -98,13 +96,17 @@ impl<T: Ord> FromIterator<T> for CoordinateCompression<T> {
     }
 }
 
-/// `values` の各要素の順位と、順位の表を返す。
+/// `values` の各要素の順位の列と、順位の表の組を返す。O(n log n)。
 ///
-/// 戻り値の `ranks` は入力と同じ長さで、`ranks[i]` は `i` 番目の要素の順位。
-/// 表の `value(ranks[i])` は `i` 番目の要素と `Ord` で等しい。表は
-/// [`CoordinateCompression::new`] で作ったものと同じ。`T: Clone` は要らない。
+/// 順位は、`values` に現れる異なる値を昇順に並べたときの位置（0 始まり）。返す `(ranks, table)` は
+/// `table.value(ranks[i]) == values[i]` を満たす。同じ値を区別したいときは `(値, 番号)` の組にして渡す。
 ///
-/// `values` は有限とする。`n` 個の入力に対して時間 `O(n log n)`、一時メモリ `O(n)`。
+/// ```
+/// use competition::compress;
+/// let (ranks, table) = compress([30, 10, 20, 10]);
+/// assert_eq!(ranks, [2, 0, 1, 0]);
+/// assert_eq!(table.len(), 3);
+/// ```
 pub fn compress<T: Ord>(
     values: impl IntoIterator<Item = T>,
 ) -> (Vec<usize>, CoordinateCompression<T>) {
@@ -133,11 +135,11 @@ pub fn compress<T: Ord>(
     (ranks, CoordinateCompression { values: table })
 }
 
-/// イテレーターチェーンから座標圧縮するための拡張トレイト。
+/// イテレータから `.compress()` を呼べるようにするトレイト。
 pub trait CoordinateCompressionExt: Iterator {
-    /// イテレーターを消費して、各要素の順位と順位の表を返す。
+    /// 各要素の順位の列と、順位の表の組を返す。O(n log n)。
     ///
-    /// 前提条件と計算量は自由関数 [`compress()`] と同じ。
+    /// 順位は、異なる値を昇順に並べたときの位置（0 始まり）。`[30, 10, 20, 10]` の順位は `[2, 0, 1, 0]`。
     fn compress(self) -> (Vec<usize>, CoordinateCompression<Self::Item>)
     where
         Self: Sized,

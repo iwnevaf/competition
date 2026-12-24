@@ -5,19 +5,30 @@ import competition/graph
 
 type
   Dijkstra*[W] = object
-    ## 多始点 Dijkstra 法の結果。`order` 以外の配列の長さは頂点数。
+    ## Dijkstra 法の結果。グラフの頂点を `0 ..< n` とし、各頂点への最短路を 1 本ずつ選んだ木（最短路木）を表す。
+    ##
+    ## `dijkstra` が返す。距離は `r.dist[v]`、経路は `r.pathTo(v)` で得る。
+    ##
+    ## ```nim
+    ## let g = Graph.directed(4, [(0, 1, 5), (0, 2, 1), (2, 1, 2)])
+    ## let r = g.dijkstra([0])
+    ## doAssert r.dist == @[some(0), some(3), some(1), none(int)]
+    ## doAssert r.pathTo(1) == some(@[0, 2, 1])
+    ## ```
     dist*: seq[Option[W]]
-      ## 最も近い始点からの距離。到達不能または型の上限を超えた場合は `none`。
+      ## 長さ `n`。`dist[v]` は、最も近い始点から `v` への重みの和の最小値。到達しないか、型の上限を超えるなら `none`。
     parent*: seq[Option[int]]
-      ## 最短路木の親。始点と距離のない頂点は `none`。
+      ## 長さ `n`。`parent[v]` は、選んだ最短路で `v` の直前に通る頂点。`v` が始点か、距離がなければ `none`。
     parentEdge*: seq[Option[int]]
-      ## 親からの辺の入力時の添字。親がなければ `none`。
+      ## 長さ `n`。`parentEdge[v]` は、`parent[v]` から `v` への、最短路で使う辺の添字（`Edge.id`）。`parent[v]` が `none` なら `none`。
     order*: seq[int]
-      ## 距離のある各頂点を確定順に並べた列。同距離の順は不定。
+      ## 距離のある頂点を、距離の昇順に並べた列。親は子より先に来る。同じ距離の頂点の順は決めていない。
   DijkstraGoal*[W] = object
-    ## ゴールまでの最短距離と経路復元用の情報。
+    ## 1 点 `t` を指定した Dijkstra 法の結果。始点から `t` への距離 `dist` と、最短路を返す `path` を持つ。
+    ##
+    ## `dijkstraTo` が返す。
     dist*: W
-      ## 最も近い始点からゴールまでの距離。
+      ## 最も近い始点から `t` への、重みの和の最小値。
     target: int
     parent: seq[Option[int]]
   CompetitionReach*[W] = object
@@ -31,26 +42,27 @@ proc `<`*[W](a, b: CompetitionReach[W]): bool {.inline.} =
   a.dist < b.dist
 
 proc checkedAdd*[T: SomeInteger](a, b: T): Option[T] {.inline.} =
-  ## 和を返す。型の範囲に収まらなければ `none`。
+  ## 和 `a + b` を返す。型の範囲に収まらなければ `none`。`O(1)`。
   ##
-  ## `dijkstra` の重みと距離に使う。独自の型では `checkedAdd(a, b): Option[T]` を多重定義し、
-  ## 非負値同士の和が型の上限を超えるときだけ `none` を返す。
+  ## `dijkstra` が距離の計算に使う。独自の型を重みにするには、`zero`・`<` と、
+  ## 0 以上の値どうしの和が型の上限を超えるときだけ `none` を返す `checkedAdd(a, b): Option[T]` を定義する。
   let fits = if b < 0: a >= low(T) - b else: a <= high(T) - b
   if fits: result = some(T(a + b))
 
 proc checkedAdd*[T: SomeFloat](a, b: T): Option[T] {.inline.} =
-  ## 和を返す。有限の値同士の和が表せる上限を超えたら `none`。`Inf` を含む和は `some(Inf)`。
+  ## 0 以上の `a`・`b` の和を返す。有限の値どうしの和が表せる上限を超えたら `none`。`Inf` を含む和は `some(Inf)`。`O(1)`。
   let c = a + b
   if c - c == 0 or a - a != 0 or b - b != 0: result = some(c)
 
 proc pathTo*[W](d: Dijkstra[W]; v: int): Option[seq[int]] =
-  ## 始点から `v` までの最短路を両端を含む頂点列で返す。始点なら `[v]`。
-  ## 距離がなければ `none`、範囲外なら `Defect`。返す頂点数 `k` に対し `O(1 + k)`。
+  ## 始点から頂点 `v` への最短路を、両端を含む頂点の列で返す。`v` が始点なら `[v]`、距離がなければ `none`。
+  ##
+  ## `v` が `0 ..< n` の外なら `Defect`。経路の頂点数を `L` として `O(1 + L)`。
   doAssert v >= 0 and v < d.dist.len, "頂点が範囲外"
   if d.dist[v].isSome: result = some(competitionPathTo(d.parent, v))
 
 proc path*[W](d: DijkstraGoal[W]): seq[int] =
-  ## 始点からゴールまでの最短路を両端を含む頂点列で返す。返す頂点数 `k` に対し `O(k)`。
+  ## 始点から `t` への最短路を、両端を含む頂点の列で返す。`t` が始点なら `[t]`。経路の頂点数に比例する時間がかかる。
   competitionPathTo(d.parent, d.target)
 
 proc competitionDijkstraSearch[W, S](r: var Dijkstra[W]; g: Graph[W]; sources: S; target: int;
@@ -91,28 +103,56 @@ proc competitionDijkstraSearch[W, S](r: var Dijkstra[W]; g: Graph[W]; sources: S
       inc result
 
 proc dijkstra*[W, S](g: Graph[W]; sources: S): Dijkstra[W] =
-  ## 非負重みで、いずれかの始点からの最短距離と最短路木を返す。同距離の経路の選択は不定。
+  ## 最も近い始点から各頂点への、重みの和の最小値と最短路を求め、`Dijkstra` で返す。
   ##
-  ## 重みは `zero(W)`・`<`・`checkedAdd` を持つ型。組み込みの整数と浮動小数で使える。
-  ## 始点の列は空でも重複してもよい。到達不能または型の上限超過なら距離は `none`。
-  ## 範囲外の始点や走査した負辺で `Defect`。頂点数 `n`、辺数 `m`、重複込みの始点数 `k` に対し
-  ## 時間 `O(k + (n + m) log(n + m + 2))`、追加領域 `O(n + m)`。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複しても空でもよい。
+  ## 到達しないときと、最小値が重みの型の上限を超えるときは、距離がないものとする。
+  ## 最短路が複数あるとき、どれを選ぶかは決めていない。
+  ## 重みは非負とし、調べた辺の重みが負か `NaN` なら `Defect`。始点は `0 ..< n` とし、範囲外でも `Defect`。
+  ## 時間 `O(k + (n + m) log(n + m + 2))`、追加のメモリ `O(n + m)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 1, 5), (0, 2, 1), (2, 1, 2)])
+  ## let r = g.dijkstra([0])
+  ## doAssert r.dist == @[some(0), some(3), some(1), none(int)]
+  ## doAssert r.pathTo(1) == some(@[0, 2, 1])
+  ## ```
   mixin iter
   discard result.competitionDijkstraSearch(g, iter(sources), -1, true, true)
 
 proc dijkstraDistances*[W, S](g: Graph[W]; sources: S): seq[Option[W]] =
-  ## 非負重みで `dijkstra` と同じ全頂点の距離だけを返す。未到達・上限超過は `none`。
+  ## 最も近い始点から頂点 `v` への、重みの和の最小値を `v` 番目に持つ、長さ `n` の列を返す。距離がなければ `none`。
   ##
-  ## 始点の範囲外・走査した負辺で `Defect`。計算量は `dijkstra` と同じ。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複しても空でもよい。
+  ## 到達しないときと、最小値が重みの型の上限を超えるときは、距離がないものとする。
+  ## 重みは非負とし、調べた辺の重みが負か `NaN` なら `Defect`。始点は `0 ..< n` とし、範囲外でも `Defect`。
+  ## 時間 `O(k + (n + m) log(n + m + 2))`、追加のメモリ `O(n + m)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 1, 5), (0, 2, 1), (2, 1, 2)])
+  ## doAssert g.dijkstraDistances([0]) == @[some(0), some(3), some(1), none(int)]
+  ## ```
   mixin iter
   var r: Dijkstra[W]
   discard r.competitionDijkstraSearch(g, iter(sources), -1, false, false)
   move(r.dist)
 
 proc dijkstraTo*[W, S](g: Graph[W]; sources: S; t: int): Option[DijkstraGoal[W]] =
-  ## 非負重みで `t` までの距離と経路復元用の情報を返し、確定時に終了する。未到達・上限超過は `none`。
+  ## 最も近い始点から頂点 `t` への、重みの和の最小値と最短路を求め、`DijkstraGoal` で返す。距離がなければ `none`。
   ##
-  ## 始点・ゴールの範囲外、走査した負辺で `Defect`。最悪計算量は `dijkstra` と同じ。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複しても空でもよい。
+  ## 到達しないときと、最小値が重みの型の上限を超えるときは、距離がないものとする。
+  ## `t` の距離が決まった時点で探索を終える。
+  ## 最短路が複数あるとき、どれを選ぶかは決めていない。
+  ## 重みは非負とし、調べた辺の重みが負か `NaN` なら `Defect`。始点と `t` は `0 ..< n` とし、範囲外でも `Defect`。
+  ## 時間 `O(k + (n + m) log(n + m + 2))`、追加のメモリ `O(n + m)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 1, 5), (0, 2, 1), (2, 1, 2)])
+  ## let r = g.dijkstraTo([0], 1).get
+  ## doAssert r.dist == 3
+  ## doAssert r.path == @[0, 2, 1]
+  ## ```
   mixin iter
   doAssert t >= 0, "ゴールが範囲外"
   var r: Dijkstra[W]
@@ -120,9 +160,19 @@ proc dijkstraTo*[W, S](g: Graph[W]; sources: S; t: int): Option[DijkstraGoal[W]]
   if r.dist[t].isSome: result = some(DijkstraGoal[W](dist: r.dist[t].get, target: t, parent: move(r.parent)))
 
 proc dijkstraDistance*[W, S](g: Graph[W]; sources: S; t: int): Option[W] =
-  ## 非負重みで `t` までの距離だけを返し、確定時に終了する。未到達・上限超過は `none`。
+  ## 最も近い始点から頂点 `t` への、重みの和の最小値を返す。距離がなければ `none`。
   ##
-  ## 始点・ゴールの範囲外、走査した負辺で `Defect`。最悪計算量は `dijkstra` と同じ。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複しても空でもよい。
+  ## 到達しないときと、最小値が重みの型の上限を超えるときは、距離がないものとする。
+  ## `t` の距離が決まった時点で探索を終える。
+  ## 重みは非負とし、調べた辺の重みが負か `NaN` なら `Defect`。始点と `t` は `0 ..< n` とし、範囲外でも `Defect`。
+  ## 時間 `O(k + (n + m) log(n + m + 2))`、追加のメモリ `O(n + m)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 1, 5), (0, 2, 1), (2, 1, 2)])
+  ## doAssert g.dijkstraDistance([0], 1) == some(3)
+  ## doAssert g.dijkstraDistance([0], 3) == none(int)
+  ## ```
   mixin iter
   doAssert t >= 0, "ゴールが範囲外"
   var r: Dijkstra[W]

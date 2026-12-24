@@ -1,5 +1,5 @@
 ## Library Checker の公式ケースで、Nim の提出例を展開・コンパイルして確かめる。
-## 環境変数 `LIBRARY_CHECKER_PROBLEMS` に library-checker-problems の場所を指定する（docs/library-checker.md）。
+## 環境変数 `LIBRARY_CHECKER_PROBLEMS` に library-checker-problems の場所を指定する（docs/tools/library-checker.md）。
 ## 問題 ID か提出例の名前（`library_checker_` を除く）を引数に書くと、それだけを対象にする。提出例がまだないものは表示して飛ばす。
 import submission_support
 import std/[monotimes, os, osproc, sequtils, strutils, times]

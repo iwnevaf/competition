@@ -21,7 +21,22 @@ type
   SortedTable*[K, V] = object
     ## キーの昇順に並ぶ連想配列。Rust の `BTreeMap` に当たる。
     ##
-    ## キーの順序は `<` で決め、`a < b` でも `b < a` でもないキーは同じとみなす。`var t: SortedTable[K, V]` と宣言しただけの値は空の表。代入すると複製され、確保済みの節の数（空にするまでの最大の要素数）に比例する時間がかかる。
+    ## - 更新: `set`（登録・置き換え）・`addAt`・`chminAt`・`chmaxAt`・`insertIfAbsent`・`erase`・`popFirst`・`popLast`
+    ## - 照会: `t[key]`・`lookup`・`hasKey`・`first`・`last`
+    ## - 走査: `iter`・`range(l, r)`・`rangeFrom(l)`・`rangeUntil(r)`・`rangeThrough(r)`。`rev` で降順になる
+    ##   （`range` 系では、`enumerate` を付けた後は使えない）。走査を使い終わるまで、表を変更しない
+    ##
+    ## `t[key]` は登録済みのキーにだけ使え、登録には `set` を使う。
+    ## キーの順序は `<` で決め、`a < b` でも `b < a` でもないキーは同じとみなす。
+    ## 宣言しただけの値は空の表になる。代入すると複製される。
+    ##
+    ## ```nim
+    ## var t = initSortedTable[int, string]()
+    ## t.set(10, "a")
+    ## t.set(20, "b")
+    ## doAssert t.rangeFrom(15).first == some((20, "b"))        # 15 以上で最小
+    ## doAssert t.rangeThrough(15).rev.first == some((10, "a")) # 15 以下で最大
+    ## ```
     leaves: seq[CompetitionLeaf[K, V]]
     inners: seq[CompetitionInner[K]]
     count, height: int
@@ -29,7 +44,15 @@ type
   SortedSet*[K] = object
     ## 昇順に並ぶ集合。Rust の `BTreeSet` に当たる。
     ##
-    ## 要素の比較、宣言しただけの値、代入の扱いは `SortedTable` と同じ。
+    ## `set(x, true)` で加え、`set(x, false)` か `erase(x)` で取り除く。`hasKey`・`first`・`last`・`popFirst`・`popLast` と、
+    ## `iter`・`range`・`rangeFrom`・`rangeUntil`・`rangeThrough` を使える。
+    ## 要素の比較、宣言しただけの値、代入の扱いは `SortedTable` と同じ。走査を使い終わるまで、集合を変更しない。
+    ##
+    ## ```nim
+    ## var s = initSortedSet[int]()
+    ## for x in [30, 10, 20]: s.set(x, true)
+    ## doAssert s.rangeFrom(15).first == some(20)
+    ## ```
     t: SortedTable[K, tuple[]]
   CompetitionPath = object
     node, at: array[16, int32]
@@ -428,15 +451,15 @@ proc competitionSortedBase*[K](s: SortedSet[K]): lent SortedTable[K, tuple[]] {.
   s.t
 
 proc initSortedTable*[K, V](): SortedTable[K, V] {.inline.} =
-  ## 空の表を作る。
+  ## 空の表を作る。`O(1)`。
   discard
 
 proc initSortedSet*[K](): SortedSet[K] {.inline.} =
-  ## 空の集合を作る。
+  ## 空の集合を作る。`O(1)`。
   discard
 
 template iter*[K, V](t: SortedTable[K, V]): untyped =
-  ## `(キー, 値)` をキーの昇順に返す。`rev` も使える。
+  ## `(キー, 値)` をキーの昇順に返す。`rev` も使える。全体で `O(n)`。
   ##
   ## 変数なら参照し、一時的な値なら所有する。使い終わるまで `t` を変更しない。
   block:
@@ -444,17 +467,17 @@ template iter*[K, V](t: SortedTable[K, V]): untyped =
     iterFrom(t, view)
 
 template iter*[K](s: SortedSet[K]): untyped =
-  ## 要素を昇順に返す。`rev` も使える。
+  ## 要素を昇順に返す。`rev` も使える。全体で `O(n)`。
   block:
     template view(x: untyped): untyped = competitionWhole(competitionSortedBase(x), K)
     iterFrom(s, view)
 
 template entries*[K, V](t: SortedTable[K, V]): untyped =
-  ## `(キー, 値)` をキーの昇順に返す。
+  ## `(キー, 値)` をキーの昇順に返す。`iter` と同じ。全体で `O(n)`。
   iter(t)
 
 template entries*[K](s: SortedSet[K]): untyped =
-  ## `(要素, true)` を要素の昇順に返す。
+  ## `(要素, true)` を要素の昇順に返す。全体で `O(n)`。
   block:
     template view(x: untyped): untyped = competitionWhole(competitionSortedBase(x), (K, bool))
     iterFrom(s, view)
@@ -469,72 +492,86 @@ template range*[K, V](t: SortedTable[K, V]; l, r: K): untyped =
 
 template range*[K](s: SortedSet[K]; l, r: K): untyped =
   ## `l` 以上 `r` 未満の要素を昇順に返す。`rev` も使える。`l > r` は `Defect`。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionBetween(competitionSortedBase(x), K, l, r)
     iterFrom(s, view)
 
 template rangeFrom*[K, V](t: SortedTable[K, V]; l: K): untyped =
   ## キーが `l` 以上の `(キー, 値)` を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionFrom(x, (K, V), l)
     iterFrom(t, view)
 
 template rangeFrom*[K](s: SortedSet[K]; l: K): untyped =
   ## `l` 以上の要素を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionFrom(competitionSortedBase(x), K, l)
     iterFrom(s, view)
 
 template rangeUntil*[K, V](t: SortedTable[K, V]; r: K): untyped =
   ## キーが `r` 未満の `(キー, 値)` を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionTo(x, (K, V), r, false)
     iterFrom(t, view)
 
 template rangeUntil*[K](s: SortedSet[K]; r: K): untyped =
   ## `r` 未満の要素を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionTo(competitionSortedBase(x), K, r, false)
     iterFrom(s, view)
 
 template rangeThrough*[K, V](t: SortedTable[K, V]; r: K): untyped =
   ## キーが `r` 以下の `(キー, 値)` を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionTo(x, (K, V), r, true)
     iterFrom(t, view)
 
 template rangeThrough*[K](s: SortedSet[K]; r: K): untyped =
   ## `r` 以下の要素を昇順に返す。`rev` も使える。
+  ##
+  ## 作るのに `O(log n)`、走査は 1 要素あたり償却 `O(1)`。
   block:
     template view(x: untyped): untyped = competitionTo(competitionSortedBase(x), K, r, true)
     iterFrom(s, view)
 
 proc len*[K, V](t: SortedTable[K, V]): int {.inline.} =
-  ## 登録したキーの個数。
+  ## 登録したキーの個数を返す。`O(1)`。
   t.count
 
 proc len*[K](s: SortedSet[K]): int {.inline.} =
-  ## 要素の個数。
+  ## 要素の個数を返す。`O(1)`。
   s.t.count
 
 proc isEmpty*[K, V](t: SortedTable[K, V]): bool {.inline.} =
-  ## 登録したキーがないか。
+  ## 登録したキーがないかを返す。`O(1)`。
   t.count == 0
 
 proc isEmpty*[K](s: SortedSet[K]): bool {.inline.} =
-  ## 要素がないか。
+  ## 要素がないかを返す。`O(1)`。
   s.t.count == 0
 
 proc hasKey*[K, V](t: SortedTable[K, V]; key: K): bool {.inline.} =
-  ## `key` が登録されているか。`O(log n)`。
+  ## `key` が登録されているかを返す。`O(log n)`。
   competitionValueAt(t, key) != nil
 
 proc hasKey*[K](s: SortedSet[K]; key: K): bool {.inline.} =
-  ## `key` が含まれるか。`O(log n)`。
+  ## `key` が含まれるかを返す。`O(log n)`。
   competitionValueAt(s.t, key) != nil
 
 proc lookup*[K, V](t: SortedTable[K, V]; key: K): Option[V] {.inline.} =
-  ## `key` の値の複製。なければ `none`。`O(log n)`。
+  ## `key` の値の複製を `some` で返す。なければ `none`。`O(log n)`。
   let p = competitionValueAt(t, key)
   if p != nil: result = some(p[])
 
@@ -597,7 +634,7 @@ proc erase*[K, V](t: var SortedTable[K, V]; key: K): Option[V] {.inline, discard
     competitionDelete(t, path, leaf, i)
 
 proc clear*[K, V](t: var SortedTable[K, V]) =
-  ## 空にする。
+  ## 空にする。`O(n)`。
   competitionReset(t)
 
 proc insertIfAbsent*[K](s: var SortedSet[K]; key: sink K; val: bool): bool {.inline, discardable.} =
@@ -614,25 +651,25 @@ proc set*[K](s: var SortedSet[K]; key: sink K; val: bool) {.inline.} =
   else: discard s.t.erase(key)
 
 proc clear*[K](s: var SortedSet[K]) =
-  ## 空にする。
+  ## 空にする。`O(n)`。
   competitionReset(s.t)
 
 proc first*[K, V](t: SortedTable[K, V]): Option[(K, V)] {.inline.} =
-  ## 最小のキーとその値。空なら `none`。`O(1)`。
+  ## 最小のキーとその値を返す。空なら `none`。`O(1)`。
   if t.count > 0: result = some((competitionLeafAt(t, 0).keys[0], competitionLeafAt(t, 0).vals[0]))
 
 proc last*[K, V](t: SortedTable[K, V]): Option[(K, V)] {.inline.} =
-  ## 最大のキーとその値。空なら `none`。`O(1)`。
+  ## 最大のキーとその値を返す。空なら `none`。`O(1)`。
   if t.count > 0:
     let i = competitionLeafAt(t, t.tail).n - 1
     result = some((competitionLeafAt(t, t.tail).keys[i], competitionLeafAt(t, t.tail).vals[i]))
 
 proc first*[K](s: SortedSet[K]): Option[K] {.inline.} =
-  ## 最小の要素。空なら `none`。`O(1)`。
+  ## 最小の要素を返す。空なら `none`。`O(1)`。
   if s.t.count > 0: result = some(competitionLeafAt(s.t, 0).keys[0])
 
 proc last*[K](s: SortedSet[K]): Option[K] {.inline.} =
-  ## 最大の要素。空なら `none`。`O(1)`。
+  ## 最大の要素を返す。空なら `none`。`O(1)`。
   if s.t.count > 0:
     result = some(competitionLeafAt(s.t, s.t.tail).keys[competitionLeafAt(s.t, s.t.tail).n - 1])
 
@@ -678,29 +715,29 @@ template competitionSame(s, t, T: untyped): bool =
     same
 
 proc `==`*[K, V](a, b: SortedTable[K, V]): bool =
-  ## 登録した `(キー, 値)` がすべて等しいか。作り方によらない。`O(n)`。
+  ## 登録した `(キー, 値)` がすべて等しいかを返す。作り方によらない。`O(n)`。
   mixin `==`
   competitionSame(a, b, (K, V))
 
 proc `==`*[K](a, b: SortedSet[K]): bool =
-  ## 要素がすべて等しいか。作り方によらない。`O(n)`。
+  ## 要素がすべて等しいかを返す。作り方によらない。`O(n)`。
   mixin `==`
   competitionSame(a.t, b.t, K)
 
 proc hash*[K, V](t: SortedTable[K, V]): Hash =
-  ## `==` と矛盾しないハッシュ値。`O(n)`。
+  ## `==` と矛盾しないハッシュ値を返す。`O(n)`。
   mixin hash
   for x in competitionWhole(t, (K, V)).iterEach: result = result !& hash(x[0]) !& hash(x[1])
   result = !$result
 
 proc hash*[K](s: SortedSet[K]): Hash =
-  ## `==` と矛盾しないハッシュ値。`O(n)`。
+  ## `==` と矛盾しないハッシュ値を返す。`O(n)`。
   mixin hash
   for x in competitionWhole(s.t, K).iterEach: result = result !& hash(x)
   result = !$result
 
 proc `$`*[K, V](t: SortedTable[K, V]): string =
-  ## `{1: 2, 3: 4}` の形にする。
+  ## `{1: 2, 3: 4}` の形の文字列を返す。
   mixin `$`
   if t.count == 0: return "{:}"
   result = "{"
@@ -712,7 +749,7 @@ proc `$`*[K, V](t: SortedTable[K, V]): string =
   result.add "}"
 
 proc `$`*[K](s: SortedSet[K]): string =
-  ## `{1, 2}` の形にする。
+  ## `{1, 2}` の形の文字列を返す。
   mixin `$`
   result = "{"
   for x in competitionWhole(s.t, K).iterEach:

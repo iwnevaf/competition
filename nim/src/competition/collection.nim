@@ -5,32 +5,32 @@ import competition/lambda
 import competition/lazy_iterator
 
 proc isEmpty*[T](a: openArray[T]): bool {.inline.} =
-  ## 要素がないか。`O(1)`。
+  ## 要素がないかを返す。`O(1)`。
   a.len == 0
 
 proc isEmpty*[K, V](t: Table[K, V]): bool {.inline.} =
-  ## 登録したキーがないか。`O(1)`。
+  ## 登録したキーがないかを返す。`O(1)`。
   t.len == 0
 
 proc isEmpty*[K](s: HashSet[K]): bool {.inline.} =
-  ## 要素がないか。`O(1)`。
+  ## 要素がないかを返す。`O(1)`。
   s.len == 0
 
 proc hasKey*[T](a: openArray[T]; i: int): bool {.inline.} =
-  ## 添字 `i` が範囲内か。要素の値を探す `contains` とは違う。`O(1)`。
+  ## 添字 `i` が範囲内かを返す。要素の値を探す `contains` とは違う。`O(1)`。
   i >= 0 and i < a.len
 
 proc hasKey*[K](s: HashSet[K]; key: K): bool {.inline.} =
-  ## `key` が含まれるか。期待 `O(1)`。
+  ## `key` が含まれるかを返す。期待 `O(1)`。
   mixin hash, `==`
   s.contains(key)
 
 proc lookup*[T](a: openArray[T]; i: int): Option[T] {.inline.} =
-  ## `a[i]` の複製。範囲外なら `none`。`O(1)`。
+  ## `a[i]` の複製を `some` で返す。範囲外なら `none`。`O(1)`。
   if i >= 0 and i < a.len: result = some(a[i])
 
 proc lookup*[K, V](t: Table[K, V]; key: K): Option[V] {.inline.} =
-  ## `key` の値の複製。なければ `none`。期待 `O(1)`。
+  ## `key` の値の複製を `some` で返す。なければ `none`。期待 `O(1)`。
   mixin hash, `==`
   if t.hasKey(key): result = some(t[key])
 
@@ -40,23 +40,23 @@ proc lookup*[K](s: HashSet[K]; key: K): Option[bool] {.inline.} =
   if s.contains(key): result = some(true)
 
 template entries*[T](a: seq[T]): untyped =
-  ## `(添字, 要素)` を添字の昇順に返す。
+  ## `(添字, 要素)` を添字の昇順に返す。全体で `O(n)`。走査し終えるまで、長さを変えない。
   iter(a).enumerate
 
 template entries*[N, T](a: array[N, T]): untyped =
-  ## `(0 からの番号, 要素)` を順に返す。
+  ## `(0 からの番号, 要素)` を順に返す。全体で `O(n)`。
   iter(a).enumerate
 
 template entries*[T](a: openArray[T]): untyped =
-  ## `(添字, 要素)` を添字の昇順に返す。
+  ## `(添字, 要素)` を添字の昇順に返す。全体で `O(n)`。走査し終えるまで、長さを変えない。
   iter(a).enumerate
 
 template entries*[K, V](t: Table[K, V]): untyped =
-  ## `(キー, 値)` を順不同で返す。
+  ## `(キー, 値)` を順不同で返す。全体で、確保している容量に比例する時間がかかる。走査し終えるまで、追加・削除・`clear` をしない。
   iter(t)
 
 template entries*[K](s: HashSet[K]): untyped =
-  ## `(要素, true)` を順不同で返す。
+  ## `(要素, true)` を順不同で返す。全体で、確保している容量に比例する時間がかかる。走査し終えるまで、追加・削除・`clear` をしない。
   iter(s).map(x => (x, true))
 
 proc set*[T](a: var openArray[T]; i: int; val: sink T) {.inline.} =
@@ -143,7 +143,7 @@ proc erase*[K](s: var HashSet[K]; key: K): Option[bool] {.inline, discardable.} 
   if not s.missingOrExcl(key): result = some(true)
 
 proc clear*[T](a: var seq[T]) {.inline.} =
-  ## 長さを 0 にする。
+  ## 長さを 0 にする。`O(n)`。
   a.setLen(0)
 
 proc insertAt*[T](a: var seq[T]; i: int; val: sink T) =

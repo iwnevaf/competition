@@ -4,7 +4,7 @@
 
 ## Rust のトレイト
 
-操作の一部は、データ構造を差し替えても同じ書き方ができるように、[コレクションの操作別トレイト](../../collection.md)と[区間集約トレイト `FoldExt`](../../fold.md) のメソッドとして提供する。
+操作の一部は、データ構造を差し替えても同じ書き方ができるように、[コレクションの操作別トレイト](../collection/README.md)と[区間集約トレイト `FoldExt`](../fold/README.md) のメソッドとして提供する。
 
 | 条件 | 実装するトレイト | 備考 |
 |---|---|---|
@@ -86,7 +86,7 @@ let a = tokens
 let a = segment_tree([3_i64, 1, 4], Additive::new());
 ```
 
-ヘルパーで書く量はほとんど減らない。チェーンを書き進めた後に先頭へ戻って包まなくて済むようにするために両方を提供する（#43 の検討で決定）。[`FenwickTree`](../../fenwick-tree.md) にも同じ形を用意する。Nim では統一呼出構文でどちらの順でも書けるので、`segmentTree` の 1 つだけを置く。
+ヘルパーで書く量はほとんど減らない。チェーンを書き進めた後に先頭へ戻って包まなくて済むようにするために両方を提供する（#43 の検討で決定）。[`FenwickTree`](../fenwick-tree/README.md) にも同じ形を用意する。Nim では統一呼出構文でどちらの順でも書けるので、`segmentTree` の 1 つだけを置く。
 
 ### 用意していない操作
 
@@ -101,7 +101,7 @@ let a = segment_tree([3_i64, 1, 4], Additive::new());
 
 - **固定ケースの長さ:** 0、1、2、3、4、5、7、8、9。2 のべきとその前後を含める。
 - **愚直解との比較:** 固定例と乱択（長さ 0〜20、シード固定、失敗時に再現できる情報を出力）で、`set`・`op_at`・`swap`・`add_at`・`chmin_at`・`chmax_at` を試し、各操作の後に全要素と全区間を、列を左から畳み込んだ結果と比べる。
-- **区間集約の契約:** すべての区間を、その言語で書ける範囲の各形で照会する。加法と、非可換な一次関数の合成に適用し、更新を挟んだ後にも適用する。検査には、集約できる他の構造と共通の関数（[Rust](../../../tests/support/fold.rs)・[Nim](../../../nim/tests/fold_contract.nim)、[内容](../../fold.md#契約テスト)）を使う。
+- **区間集約の契約:** すべての区間を、その言語で書ける範囲の各形で照会する。加法と、非可換な一次関数の合成に適用し、更新を挟んだ後にも適用する。検査には、集約できる他の構造と共通の関数（[Rust](../../../tests/support/fold.rs)・[Nim](../../../nim/tests/fold_contract.nim)、[内容](../fold/internals.md#検証条件)）を使う。
 - **空の列:** 長さが 0、全体と空区間の集約が単位元、一点の参照と更新が失敗、`lookup` が「なし」。
 - **境界:** 両端の更新、同じ添字の反復更新。範囲外の `i == n` と `i == s - 1`（余分な葉）で更新が失敗し、内容が変わらない。
 - **型:** 複製できない値で構築・`set`・`op_at`・`swap`・`fold` ができる。`a[i] = x` がコンパイルエラーになる。
@@ -127,7 +127,7 @@ Rust の提出形では、[展開処理](../../../tests/support/expand.rs)が依
 
 ## 検証の方法と結果
 
-公式ケースの用意は [Library Checker で検証する](../../library-checker.md#segmenttree-と-fenwicktree-を検証する)に従う。
+公式ケースの用意は [Library Checker で検証する](../../tools/library-checker.md#segmenttree-と-fenwicktree-を検証する)に従う。
 
 ```bash
 # Rust
@@ -162,4 +162,4 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/l
 | `point_set_range_composite`（公式 16 ケース） | 5 秒 | 198 ms |
 | `segment_tree_range_min`（生成した上限ケース） | release 5 秒、debug 15 秒 | 97 ms |
 
-Nim の提出形は、個別の最長時間を記録していない。提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力である（[計測](../../nim/modules.md#探索列)）。
+Nim の提出形は、個別の最長時間を記録していない。提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力である（2026-12-23、Linux、GCC 15、`-d:release`、他の処理と並行）。

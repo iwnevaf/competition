@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `segment_tree_range_min`）
 
-使うモジュール: [`SegmentTree`](../modules/segment-tree/README.md)
+使うモジュール: [`SegmentTree`](../modules/segment-tree/README.md)、[代数構造](../modules/algebra/README.md)
 
 ## 問題文
 

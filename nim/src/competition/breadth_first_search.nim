@@ -4,32 +4,44 @@ import competition/graph
 
 type
   Bfs* = object
-    ## BFS・0-1 BFS の結果。`order` 以外の配列の長さはグラフの頂点数。
+    ## 幅優先探索の結果。グラフの頂点を `0 ..< n` とし、各頂点への最短路を 1 本ずつ選んだ木（最短路木）を表す。
+    ##
+    ## `bfs`・`zeroOneBfs` が返す。距離は `r.dist[v]`、経路は `r.pathTo(v)` で得る。
+    ##
+    ## ```nim
+    ## let g = Graph.undirected(4, [(0, 1), (0, 2)])
+    ## let r = g.bfs([0])
+    ## doAssert r.dist == @[some(0), some(1), some(1), none(int)]
+    ## doAssert r.pathTo(2) == some(@[0, 2])
+    ## ```
     dist*: seq[Option[int]]
-      ## 最も近い始点からの距離。到達しない頂点は `none`。
+      ## 長さ `n`。`dist[v]` は、最も近い始点から `v` への距離。到達しなければ `none`。
     parent*: seq[Option[int]]
-      ## 最短路木の親。始点と到達しない頂点は `none`。
+      ## 長さ `n`。`parent[v]` は、選んだ最短路で `v` の直前に通る頂点。`v` が始点か、到達しなければ `none`。
     parentEdge*: seq[Option[int]]
-      ## 親からの辺の入力時の添字（`Edge.id`）。親がなければ `none`。
+      ## 長さ `n`。`parentEdge[v]` は、`parent[v]` から `v` への、最短路で使う辺の添字（`Edge.id`）。`parent[v]` が `none` なら `none`。
     order*: seq[int]
-      ## 到達した各頂点を距離の確定順に並べた列。距離は広義単調増加。
+      ## 到達した頂点を、距離の昇順に並べた列。親は子より先に来る。
+      ##
+      ## 同じ距離の頂点は、`bfs` では見つけた順（始点は与えた順）に並び、`zeroOneBfs` では順を決めていない。
   BfsGoal* = object
-    ## ゴールまでの探索結果。距離と経路復元に必要な親だけを保持する。
+    ## 1 点 `t` を指定した幅優先探索の結果。始点から `t` への距離 `dist` と、最短路を返す `path` を持つ。
+    ##
+    ## `bfsTo`・`zeroOneBfsTo` が返す。
     dist*: int
-      ## 最も近い始点からゴールまでの距離。
+      ## 最も近い始点から `t` への距離。
     target: int
     parent: seq[Option[int]]
 
 proc pathTo*(b: Bfs; v: int): Option[seq[int]] =
-  ## 始点から `v` への最短路を両端を含む頂点列で返す。
-  ## 始点なら `[v]`、到達しないなら `none`。範囲外なら `Defect`。
-  ## 時間計算量は経路の頂点数を `k` として `O(k + 1)`。
+  ## 始点から頂点 `v` への最短路を、両端を含む頂点の列で返す。`v` が始点なら `[v]`、到達しなければ `none`。
+  ##
+  ## `v` が `0 ..< n` の外なら `Defect`。経路の頂点数を `L` として `O(1 + L)`。
   doAssert v >= 0 and v < b.dist.len, "頂点が範囲外"
   if b.dist[v].isSome: result = some(competitionPathTo(b.parent, v))
 
 proc path*(b: BfsGoal): seq[int] =
-  ## 始点からゴールまでの両端を含む最短路。ゴールが始点ならゴールだけを返す。
-  ## 時間と追加領域は経路の頂点数に比例する。
+  ## 始点から `t` への最短路を、両端を含む頂点の列で返す。`t` が始点なら `[t]`。経路の頂点数に比例する時間がかかる。
   competitionPathTo(b.parent, b.target)
 
 proc competitionCostsOne[W](w: W): bool {.inline.} =
@@ -96,77 +108,135 @@ proc competitionBfsDistance[W, S](g: Graph[W]; sources: S; t: int; weighted: sta
   b.dist[t]
 
 proc bfs*[W, S](g: Graph[W]; sources: S): Bfs =
-  ## 辺の重みを無視し、いずれかの始点からの最小辺数と最短路木を返す。
+  ## 最も近い始点から各頂点への、辺の本数の最小値（重みは無視する）と最短路を求め、`Bfs` で返す。
   ##
-  ## 同じ距離の候補は始点の順、次に各頂点の辺の入力順で探索して先に見つけたものを選ぶ。
-  ## 始点の列は空でも重複してもよい。範囲外の始点があれば `Defect`。
-  ## 頂点数 `n`、辺数 `m`、重複込みの始点数 `k` に対して時間計算量は `O(n + m + k)`。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複してもよく、空なら全頂点が未到達になる。
+  ## 最短路が複数あれば、始点の順、辺の添字の順に調べて先に見つけたものを選ぶ。
+  ## 始点は `0 ..< n` とし、範囲外なら `Defect`。
+  ## 時間 `O(n + m + k)`、追加のメモリ `O(n)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 1), (1, 2)])
+  ## let r = g.bfs([0])
+  ## doAssert r.dist == @[some(0), some(1), some(2), none(int)]
+  ## doAssert r.pathTo(2) == some(@[0, 1, 2])
+  ## ```
   mixin iter
   discard result.competitionBfsSearch(g, iter(sources), -1, false, true, true)
 
 proc zeroOneBfs*[W, S](g: Graph[W]; sources: S): Bfs =
-  ## 重みが 0 か 1 のグラフで、いずれかの始点からの最小重み和と最短路木を返す。
+  ## 最も近い始点から各頂点への、重みの和の最小値（重みは 0 か 1）と最短路を求め、`Bfs` で返す。
   ##
-  ## 同じ距離の候補の選び方は不定。始点の列は空でも重複してもよい。
-  ## 範囲外の始点があるか、到達した頂点から出る辺の重みが 0・1 以外なら `Defect`。
-  ## 頂点数 `n`、辺数 `m`、重複込みの始点数 `k` に対して時間計算量は `O(n + m + k)`。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複してもよく、空なら全頂点が未到達になる。
+  ## 最短路が複数あるとき、どれを選ぶかは決めていない。
+  ## 始点は `0 ..< n` とし、範囲外なら `Defect`。調べた辺の重みが 0・1 以外でも `Defect`。
+  ## 時間 `O(n + m + k)`、追加のメモリ `O(n)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 2, 1), (0, 1, 0), (1, 2, 0)])
+  ## let r = g.zeroOneBfs([0])
+  ## doAssert r.dist == @[some(0), some(0), some(0), none(int)]
+  ## doAssert r.pathTo(2) == some(@[0, 1, 2])
+  ## ```
   mixin iter
   discard result.competitionBfsSearch(g, iter(sources), -1, true, true, true)
 
 proc bfsDistances*[W, S](g: Graph[W]; sources: S): seq[Option[int]] =
-  ## 重みを無視し、最も近い始点からの最小辺数を各頂点について返す。未到達は `none`。
+  ## 最も近い始点から頂点 `v` への、辺の本数の最小値（重みは無視する）を `v` 番目に持つ、長さ `n` の列を返す。到達しなければ `none`。
   ##
-  ## 始点の列は空でも重複してもよい。範囲外の始点があれば `Defect`。
-  ## 頂点数 `n`、辺数 `m`、重複込みの始点数 `k` に対して時間 `O(n + m + k)`、追加領域 `O(n)`。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複してもよく、空なら全頂点が `none` になる。
+  ## 始点は `0 ..< n` とし、範囲外なら `Defect`。
+  ## 時間 `O(n + m + k)`、追加のメモリ `O(n)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 1), (1, 2)])
+  ## doAssert g.bfsDistances([0]) == @[some(0), some(1), some(2), none(int)]
+  ## ```
   mixin iter
   var b: Bfs
   discard b.competitionBfsSearch(g, iter(sources), -1, false, false, false)
   move(b.dist)
 
 proc bfsDistance*[W, S](g: Graph[W]; sources: S; t: int): Option[int] =
-  ## 重みを無視し、最も近い始点からの最小辺数をゴール `t` について返す。未到達は `none`。
+  ## 最も近い始点から頂点 `t` への、辺の本数の最小値（重みは無視する）を返す。到達しなければ `none`。
   ##
-  ## `t` の確定直後に出辺を調べずに終了する。
-  ## 始点の列は空でも重複してもよい。始点または `t` が範囲外なら `Defect`。
-  ## 頂点数 `n`、辺数 `m`、重複込みの始点数 `k` に対して時間 `O(n + m + k)`、追加領域 `O(n)`。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複してもよく、空なら全頂点が未到達になる。
+  ## `t` の距離が決まった時点で探索を終える。
+  ## 始点と `t` は `0 ..< n` とし、範囲外なら `Defect`。
+  ## 時間 `O(n + m + k)`、追加のメモリ `O(n)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 1), (1, 2)])
+  ## doAssert g.bfsDistance([0], 2) == some(2)
+  ## doAssert g.bfsDistance([0], 3) == none(int)
+  ## ```
   mixin iter
   competitionBfsDistance(g, iter(sources), t, false)
 
 proc bfsTo*[W, S](g: Graph[W]; sources: S; t: int): Option[BfsGoal] =
-  ## 重みを無視し、最も近い始点からの最小辺数とゴール `t` までの経路復元用の情報を返す。未到達は `none`。
+  ## 最も近い始点から頂点 `t` への、辺の本数の最小値（重みは無視する）と最短路を求め、`BfsGoal` で返す。到達しなければ `none`。
   ##
-  ## 同距離では始点順・辺の入力順に従う。`t` の確定直後に出辺を調べずに終了する。
-  ## 始点の列は空でも重複してもよい。始点または `t` が範囲外なら `Defect`。
-  ## 頂点数 `n`、辺数 `m`、重複込みの始点数 `k` に対して時間 `O(n + m + k)`、追加領域 `O(n)`。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複してもよく、空なら全頂点が未到達になる。
+  ## `t` の距離が決まった時点で探索を終える。
+  ## 最短路が複数あれば、始点の順、辺の添字の順に調べて先に見つけたものを選ぶ。
+  ## 始点と `t` は `0 ..< n` とし、範囲外なら `Defect`。
+  ## 時間 `O(n + m + k)`、追加のメモリ `O(n)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 1), (1, 2)])
+  ## let r = g.bfsTo([0], 2).get
+  ## doAssert r.dist == 2
+  ## doAssert r.path == @[0, 1, 2]
+  ## ```
   mixin iter
   competitionBfsGoal(g, iter(sources), t, false)
 
 proc zeroOneBfsDistances*[W, S](g: Graph[W]; sources: S): seq[Option[int]] =
-  ## 最も近い始点からの重み 0・1 の最小和を各頂点について返す。未到達は `none`。
+  ## 最も近い始点から頂点 `v` への、重みの和の最小値（重みは 0 か 1）を `v` 番目に持つ、長さ `n` の列を返す。到達しなければ `none`。
   ##
-  ## 走査した辺の重みが 0・1 以外なら `Defect`。
-  ## 始点の列は空でも重複してもよい。範囲外の始点があれば `Defect`。
-  ## 頂点数 `n`、辺数 `m`、重複込みの始点数 `k` に対して時間 `O(n + m + k)`、追加領域 `O(n)`。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複してもよく、空なら全頂点が `none` になる。
+  ## 始点は `0 ..< n` とし、範囲外なら `Defect`。調べた辺の重みが 0・1 以外でも `Defect`。
+  ## 時間 `O(n + m + k)`、追加のメモリ `O(n)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 2, 1), (0, 1, 0), (1, 2, 0)])
+  ## doAssert g.zeroOneBfsDistances([0]) == @[some(0), some(0), some(0), none(int)]
+  ## ```
   mixin iter
   var b: Bfs
   discard b.competitionBfsSearch(g, iter(sources), -1, true, false, false)
   move(b.dist)
 
 proc zeroOneBfsDistance*[W, S](g: Graph[W]; sources: S; t: int): Option[int] =
-  ## 最も近い始点からの重み 0・1 の最小和をゴール `t` について返す。未到達は `none`。
+  ## 最も近い始点から頂点 `t` への、重みの和の最小値（重みは 0 か 1）を返す。到達しなければ `none`。
   ##
-  ## 走査した辺の重みが 0・1 以外なら `Defect`。`t` の確定直後に出辺を調べずに終了する。
-  ## 始点の列は空でも重複してもよい。始点または `t` が範囲外なら `Defect`。
-  ## 頂点数 `n`、辺数 `m`、重複込みの始点数 `k` に対して時間 `O(n + m + k)`、追加領域 `O(n)`。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複してもよく、空なら全頂点が未到達になる。
+  ## `t` の距離が決まった時点で探索を終える。
+  ## 始点と `t` は `0 ..< n` とし、範囲外なら `Defect`。調べた辺の重みが 0・1 以外でも `Defect`。
+  ## 時間 `O(n + m + k)`、追加のメモリ `O(n)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 2, 1), (0, 1, 0), (1, 2, 0)])
+  ## doAssert g.zeroOneBfsDistance([0], 2) == some(0)
+  ## doAssert g.zeroOneBfsDistance([0], 3) == none(int)
+  ## ```
   mixin iter
   competitionBfsDistance(g, iter(sources), t, true)
 
 proc zeroOneBfsTo*[W, S](g: Graph[W]; sources: S; t: int): Option[BfsGoal] =
-  ## 最も近い始点からの重み 0・1 の最小和とゴール `t` までの経路復元用の情報を返す。未到達は `none`。
+  ## 最も近い始点から頂点 `t` への、重みの和の最小値（重みは 0 か 1）と最短路を求め、`BfsGoal` で返す。到達しなければ `none`。
   ##
-  ## 同距離の最短路の選び方は不定。走査した辺の重みが 0・1 以外なら `Defect`。
-  ## `t` の確定直後に出辺を調べずに終了する。
-  ## 始点の列は空でも重複してもよい。始点または `t` が範囲外なら `Defect`。
-  ## 頂点数 `n`、辺数 `m`、重複込みの始点数 `k` に対して時間 `O(n + m + k)`、追加領域 `O(n)`。
+  ## 始点は `[s]` のように列で渡す。複数あれば、すべて距離 0 から同時に始める。重複してもよく、空なら全頂点が未到達になる。
+  ## `t` の距離が決まった時点で探索を終える。
+  ## 最短路が複数あるとき、どれを選ぶかは決めていない。
+  ## 始点と `t` は `0 ..< n` とし、範囲外なら `Defect`。調べた辺の重みが 0・1 以外でも `Defect`。
+  ## 時間 `O(n + m + k)`、追加のメモリ `O(n)`（`n` は頂点数、`m` は辺の数、`k` は始点の数）。
+  ##
+  ## ```nim
+  ## let g = Graph.directed(4, [(0, 2, 1), (0, 1, 0), (1, 2, 0)])
+  ## let r = g.zeroOneBfsTo([0], 2).get
+  ## doAssert r.dist == 0
+  ## doAssert r.path == @[0, 1, 2]
+  ## ```
   mixin iter
   competitionBfsGoal(g, iter(sources), t, true)

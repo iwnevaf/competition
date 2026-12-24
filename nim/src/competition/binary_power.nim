@@ -2,26 +2,33 @@ import competition/monoid
 
 type
   BinaryPower*[M] = object
-    ## 固定した底のべき乗をモノイドの演算で求める。二乗した値は必要な分だけ保持して再利用する。
+    ## 底を固定して、いろいろな指数のべき乗を求める表。計算した二乗を保持して使い回す。
+    ##
+    ## 作るには `initBinaryPower`（任意のモノイド）か `initBinaryPowerMul`（乗算）、求めるには `pow` を使う。
+    ## 1 回だけ求めるなら `binaryPow`・`binaryPowMul` を使う。
+    ##
+    ## ```nim
+    ## var powers = initBinaryPowerMul(3)
+    ## doAssert powers.pow(4) == 81
+    ## ```
     squares: seq[Value(M)]
     monoid: M
 
 proc initBinaryPower*[V; M: Monoid](base: sink V; m: M): BinaryPower[M] =
-  ## 底 `base` とモノイド `m` を保持する。構築時に演算は行わない。
+  ## 底を `base`、演算を `m` とする表を作る。演算はまだ行わない。
   ##
-  ## 二乗した値を再利用するため、使っている間は単位元と演算の結果を決める文脈（法など）を変えてはならない。
+  ## 使っている間に、`m` の演算の文脈（法など）を変えてはならない。変わる場合は作り直す。
   var first: Value(M) = base
   BinaryPower[M](squares: @[move(first)], monoid: m)
 
 proc initBinaryPowerMul*[T](base: sink T): BinaryPower[Multiplicative[T]] =
-  ## 乗算 `*` と単位元 `one(T)` で `initBinaryPower(base, Multiplicative[T]())` を作る。
+  ## 底を `base`、演算を乗算 `*` とする表を作る。`initBinaryPower(base, Multiplicative[T]())` と同じ。
   initBinaryPower(base, Multiplicative[T]())
 
 proc pow*[M](p: var BinaryPower[M]; e: int): Value(M) =
-  ## 底の `e` 乗を返す。`e` が 0 なら演算せず単位元を返す。負なら `Defect`。
+  ## 底の `e` 乗、つまり底を `e` 個並べて演算した値を返す。0 乗は単位元を返す。負の `e` は `Defect`。
   ##
-  ## `e` のビット長を `L` とすると、未計算の二乗を最大 `L - 1` 回行い、さらに立っているビットごとに 1 回演算する。
-  ## 演算は左から順に適用するため、可換でなくてよい。
+  ## 演算は `e` の二進数での桁数 `L` に対して `O(L)` 回で、計算済みの二乗は使い回す。可換でなくてよい。
   mixin identity, op
   doAssert e >= 0, "指数は 0 以上"
   result = identity(p.monoid)
@@ -33,10 +40,13 @@ proc pow*[M](p: var BinaryPower[M]; e: int): Value(M) =
     inc i
 
 proc binaryPow*[V; M: Monoid](base: sink V; e: int; m: M): Value(M) =
-  ## モノイド `m` の演算で `base` の `e` 乗を返す。`e` が 0 なら単位元を返す。負なら `Defect`。
+  ## `base` の `e` 乗、つまり `base` を `e` 個並べて `m` で演算した値を返す。0 乗は単位元を返す。負の `e` は `Defect`。
   ##
-  ## 正の `e` のビット長を `L` とすると、二乗を `L - 1` 回と、立っているビットごとに 1 回の演算を行う。
-  ## 演算は左から順に適用するため、可換でなくてよい。
+  ## 演算は `O(log e)` 回で、可換でなくてよい。演算が普通の乗算なら `binaryPowMul`、同じ底で何度も求めるなら `BinaryPower` を使う。
+  ##
+  ## ```nim
+  ## doAssert binaryPow(3, 4, Additive[int]()) == 12 # 3 + 3 + 3 + 3
+  ## ```
   mixin identity, op
   doAssert e >= 0, "指数は 0 以上"
   result = identity(m)
@@ -50,5 +60,11 @@ proc binaryPow*[V; M: Monoid](base: sink V; e: int; m: M): Value(M) =
     square = op(m, square, square)
 
 proc binaryPowMul*[T](base: sink T; e: int): T =
-  ## 乗算 `*` と単位元 `one(T)` で `base` の `e` 乗を返す。`binaryPow(base, e, Multiplicative[T]())` と同じ。
+  ## `base` の `e` 乗を、乗算 `*` で求めて返す。0 乗は 1 を返す。負の `e` は `Defect`。
+  ##
+  ## 乗算は `O(log e)` 回。余りを求めるなら `Fp` を使う。
+  ##
+  ## ```nim
+  ## doAssert binaryPowMul(3, 4) == 81
+  ## ```
   binaryPow(base, e, Multiplicative[T]())

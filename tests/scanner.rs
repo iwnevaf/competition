@@ -375,7 +375,7 @@ fn evaluation_order() {
     let grid = [[0, 1, 2], [3, 4, 5]];
     assert_eq!(grid[sc.usize1()][sc.usize1()], 1);
 
-    // docs/scanner.md の注意: プリミティブ型の複合代入は右辺を先に評価する。
+    // docs/modules/scanner/internals.md の注意: プリミティブ型の複合代入は右辺を先に評価する。
     let mut sc = Scanner::new("2 5");
     let mut cnt = [0u64; 10];
     cnt[sc.usize1()] += sc.u64();

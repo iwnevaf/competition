@@ -2,7 +2,7 @@
 
 [Library Checker: Point Add Range Sum](https://judge.yosupo.jp/problem/point_add_range_sum)（問題 ID `point_add_range_sum`）
 
-使うモジュール: [`SegmentTree`](../modules/segment-tree/README.md)、[`FenwickTree`](../fenwick-tree.md)
+使うモジュール: [`SegmentTree`](../modules/segment-tree/README.md)、[`FenwickTree`](../modules/fenwick-tree/README.md)、[代数構造](../modules/algebra/README.md)
 
 ## 問題の要約
 

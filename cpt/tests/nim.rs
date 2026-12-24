@@ -586,7 +586,7 @@ fn bundles_file_with_config_in_its_directory() {
     assert!(!contest.path("").exists());
 }
 
-/// 総和が 64 ビットを超えるので対象外のサンプル（`docs/nim/modules.md` の「検証条件」）。
+/// 総和が 64 ビットを超えるので対象外のサンプル（`docs/nim/README.md` の「検証条件」）。
 const EXCLUDED: [&str; 2] = [
     "scanner_signed_sum/over_i64",
     "scanner_signed_sum/under_i64",

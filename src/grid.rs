@@ -1,15 +1,15 @@
 use crate::Graph;
 use std::ops::{Index, IndexMut};
 
-/// マスの座標 `(行, 列)`。0 始まり。
+/// マスの座標 `(行, 列)`。左上を `(0, 0)` とし、行は下へ、列は右へ増える。
 pub type Pos = (usize, usize);
 
-/// 近傍の種類。
+/// 隣り合うマスの種類。[`Grid::neighbors`]・[`Grid::to_graph`]・[`Grid::to_graph_by`] に渡す。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dirs {
-    /// 上・右・下・左。
+    /// 上下左右の 4 マス。上・右・下・左の順。
     Four,
-    /// 上・右上・右・右下・下・左下・左・左上。
+    /// 斜めも含む 8 マス。上・右上・右・右下・下・左下・左・左上の順。
     Eight,
 }
 
@@ -25,7 +25,27 @@ const EIGHT: [(isize, isize); 8] = [
     (-1, -1),
 ];
 
-/// 高さ `height`・幅 `width` の長方形の盤面。要素を行優先の 1 本の列で持つ。
+/// 高さ `height`・幅 `width` の長方形の盤面。マス `(r, c)` の値を `g[(r, c)]` で読み書きする（0 始まり）。範囲外ならパニックする。
+///
+/// マスの番号は、左上から 1 行ずつ数えた `r * width + c`。グラフに変換したときの頂点番号になる。
+///
+/// - 作る: [`Grid::from_rows`]（行の列）・[`Grid::from_vec`]（1 本の列）
+/// - 調べる: [`height`](Self::height)・[`width`](Self::width)・[`len`](Self::len)・[`id`](Self::id)・[`pos`](Self::pos)
+/// - 列挙する: [`positions`](Self::positions)・[`rows`](Self::rows)・[`neighbors`](Self::neighbors)
+/// - グラフにする: [`to_graph`](Self::to_graph)・[`to_graph_by`](Self::to_graph_by)
+/// - 変形する: [`transpose`](Self::transpose)・[`rotate_cw`](Self::rotate_cw)・[`padded`](Self::padded)・[`unpadded`](Self::unpadded)
+///
+/// ```
+/// use competition::{Dirs, Grid};
+///
+/// // 入力からは Grid::from_rows(sc.vec(h, Scanner::bytes)) と作る
+/// let g = Grid::from_rows(["..#", "#.."].map(str::bytes));
+/// assert_eq!(g[(0, 2)], b'#');
+///
+/// // `#` 以外を通る、左上から右下までの最短手数
+/// let graph = g.to_graph(Dirs::Four, |&c| c != b'#');
+/// assert_eq!(graph.bfs_distance([g.id((0, 0))], g.id((1, 2))), Some(3));
+/// ```
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Grid<T> {
     height: usize,
@@ -34,10 +54,9 @@ pub struct Grid<T> {
 }
 
 impl<T> Grid<T> {
-    /// 行優先の要素列 `cells` から高さ `height`・幅 `width` の盤面を作る。
+    /// 高さ `height`、幅 `width` と、左上から 1 行ずつ並べた値の列 `cells` から盤面を作る。`(r, c)` の値は `cells[r * width + c]` になる。
     ///
-    /// `height * width` が `usize` に収まらないか、`cells.len()` と一致しなければパニックする。
-    /// `0 × w` や `h × 0` でも与えた高さ・幅を保つ。時間計算量は `O(1)`。
+    /// `cells` の長さが `height * width` と異なるか、この積が `usize` に収まらなければパニックする。高さか幅が 0 でもよい。`O(1)`。
     pub fn from_vec(height: usize, width: usize, cells: Vec<T>) -> Self {
         let expected = height
             .checked_mul(width)
@@ -55,11 +74,18 @@ impl<T> Grid<T> {
         }
     }
 
-    /// 各行を左から並べた列から盤面を作る。
+    /// 行の列から盤面を作る。`(r, c)` の値は、`r` 番目の行の `c` 番目の要素になる。
     ///
-    /// 行が 1 つもなければ `0 × 0`、要素数 0 の行が `h` 個なら `h × 0`。
-    /// 要素数が最初の行と異なる行があればパニックする。
-    /// 要素数 `n`、行数 `height` に対して時間計算量は `O(n + height)`。
+    /// 幅は最初の行の長さとし、長さの異なる行があればパニックする。行がなければ `0 × 0`。
+    /// マスの個数を `n` として `O(height + n)`。
+    ///
+    /// ```
+    /// use competition::{Grid, Scanner};
+    ///
+    /// let mut sc = Scanner::new("ab\ncd");
+    /// let g = Grid::from_rows(sc.vec(2, Scanner::bytes));
+    /// assert_eq!(g[(1, 0)], b'c');
+    /// ```
     pub fn from_rows<R: IntoIterator<Item = T>>(rows: impl IntoIterator<Item = R>) -> Self {
         let mut height = 0;
         let mut width = None;
@@ -84,29 +110,29 @@ impl<T> Grid<T> {
         }
     }
 
-    /// 盤面の高さ（行数）を返す。時間計算量は `O(1)`。
+    /// 高さ（行の数）を返す。`O(1)`。
     pub fn height(&self) -> usize {
         self.height
     }
 
-    /// 盤面の幅（列数）を返す。時間計算量は `O(1)`。
+    /// 幅（列の数）を返す。`O(1)`。
     pub fn width(&self) -> usize {
         self.width
     }
 
-    /// 盤面のマス数 `height * width` を返す。時間計算量は `O(1)`。
+    /// マスの個数 `height * width` を返す。`O(1)`。
     pub fn len(&self) -> usize {
         self.cells.len()
     }
 
-    /// マス数が 0 かどうかを返す。時間計算量は `O(1)`。
+    /// マスの個数が 0 かを返す。`O(1)`。
     pub fn is_empty(&self) -> bool {
         self.cells.is_empty()
     }
 
-    /// 座標 `p = (r, c)` を行優先の頂点番号 `r * width + c` に変換する。
+    /// マス `(r, c)` の番号 `r * width + c` を返す。グラフに変換したときの頂点番号になる。
     ///
-    /// `r >= height` または `c >= width` ならパニックする。時間計算量は `O(1)`。
+    /// 範囲外ならパニックする。`O(1)`。
     pub fn id(&self, (r, c): Pos) -> usize {
         assert!(
             r < self.height && c < self.width,
@@ -117,9 +143,9 @@ impl<T> Grid<T> {
         r * self.width + c
     }
 
-    /// 行優先の頂点番号 `id` を座標 `(r, c)` に変換する。
+    /// 番号 `id` のマスの座標 `(r, c)` を返す。[`id`](Self::id) の逆。
     ///
-    /// `id >= len()` ならパニックする。時間計算量は `O(1)`。
+    /// `id` が [`len`](Self::len) 以上ならパニックする。`O(1)`。
     pub fn pos(&self, id: usize) -> Pos {
         assert!(
             id < self.cells.len(),
@@ -129,32 +155,78 @@ impl<T> Grid<T> {
         (id / self.width, id % self.width)
     }
 
-    /// [`positions`] と同じ。全マスを行優先（`id` の昇順）に返す。盤面を借用しない。
+    /// すべてのマスの座標 `(r, c)` を、番号 `r * width + c` の昇順に返すイテレータ。
+    ///
+    /// 盤面を借用しないので、回しながら `g[p] = x` と書き換えられる。全体で `O(n)`（`n` はマスの個数）。
+    ///
+    /// ```
+    /// use competition::Grid;
+    ///
+    /// let g = Grid::from_rows([[1, 2], [3, 4]]);
+    /// assert_eq!(g.positions().find(|&p| g[p] == 3), Some((1, 0)));
+    /// ```
     pub fn positions(&self) -> impl Iterator<Item = Pos> + use<T> {
         positions(self)
     }
 
-    /// [`rows`] と同じ。各行を長さ `width` のスライスとして上から `height` 個返す。
+    /// 各行を、長さ `width` のスライスとして、上から順に `height` 個返すイテレータ。
+    ///
+    /// 全体で `O(height)`。
     pub fn rows(&self) -> impl ExactSizeIterator<Item = &[T]> + '_ {
         rows(self)
     }
 
-    /// [`neighbors`] と同じ。`p` の盤内の近傍を `dirs` の順で返す。盤面を借用しない。
+    /// マス `p` に隣り合うマスの座標のうち、盤面にあるものを返すイテレータ。
+    ///
+    /// `Dirs::Four` は上・右・下・左、`Dirs::Eight` は上・右上・右・右下・下・左下・左・左上の順。
+    /// 盤面を借用しない。`p` が範囲外ならパニックする。全体で `O(1)`。
+    ///
+    /// ```
+    /// use competition::{Dirs, Grid};
+    ///
+    /// let g = Grid::from_rows([[1, 2], [3, 4]]);
+    /// assert_eq!(g.neighbors((0, 0), Dirs::Four).collect::<Vec<_>>(), [(0, 1), (1, 0)]);
+    /// ```
     pub fn neighbors(&self, p: Pos, dirs: Dirs) -> impl Iterator<Item = Pos> + use<T> {
         neighbors(self, p, dirs)
     }
 
-    /// [`to_graph_by`] と同じ。隣接マス間の辺を `edge` で決めて有向グラフに変換する。
+    /// マスを頂点とする有向グラフを返す。隣り合うマス `p`・`q` について、`edge(p, q)` が `Some(w)` のとき、`p` から `q` への重み `w` の辺を張る。
+    ///
+    /// マス `p` の頂点番号は `g.id(p)`、頂点数は `g.len()`。両方の向きを別々に調べる。
+    /// `edge` は、`p` を番号の昇順に、`q` を `neighbors(p, dirs)` の順に見て、1 回ずつ呼ぶ。辺の添字は加えた順に付く。
+    /// 時間・メモリとも `O(n)`（`edge` が `O(1)` のとき）。
+    ///
+    /// ```
+    /// use competition::{Dirs, Grid};
+    ///
+    /// // 壁 `#` に入る移動の重みを 1 とする
+    /// let g = Grid::from_rows([".#."].map(str::bytes));
+    /// let graph = g.to_graph_by(Dirs::Four, |_, q| Some(u8::from(g[q] == b'#')));
+    /// assert_eq!(graph.zero_one_bfs_distance([g.id((0, 0))], g.id((0, 2))), Some(1));
+    /// ```
     pub fn to_graph_by<W>(&self, dirs: Dirs, edge: impl FnMut(Pos, Pos) -> Option<W>) -> Graph<W> {
         to_graph_by(self, dirs, edge)
     }
 
-    /// [`to_graph`] と同じ。両端が通行可能な隣接にだけ重みなしの有向辺を張る。
+    /// マスを頂点とする重みなしの有向グラフを返す。隣り合うマス `p`・`q` のうち、`passable` が両方の値で `true` のものに、`p` から `q` への辺を張る。
+    ///
+    /// マス `p` の頂点番号は `g.id(p)`、頂点数は `g.len()`。通れないマスは、辺のない頂点になる。
+    /// `passable` は、同じマスに対していつも同じ結果を返すこと。
+    /// 時間・メモリとも `O(n)`（`passable` が `O(1)` のとき）。
+    ///
+    /// ```
+    /// use competition::{Dirs, Grid};
+    ///
+    /// let g = Grid::from_rows(["..#", "#.."].map(str::bytes));
+    /// let graph = g.to_graph(Dirs::Four, |&c| c != b'#');
+    /// assert_eq!(graph.bfs_distance([g.id((0, 0))], g.id((1, 2))), Some(3));
+    /// ```
     pub fn to_graph(&self, dirs: Dirs, passable: impl Fn(&T) -> bool) -> Graph<()> {
         to_graph(self, dirs, passable)
     }
 
-    /// [`transpose`] と同じ。行と列を入れ替えた `width × height` の盤面を返す。
+    /// 行と列を入れ替えた、高さ `width`・幅 `height` の盤面を返す。元の `(r, c)` の値は `(c, r)` に移る。`O(n)`。
     pub fn transpose(&self) -> Self
     where
         T: Clone,
@@ -162,7 +234,16 @@ impl<T> Grid<T> {
         transpose(self)
     }
 
-    /// [`rotate_cw`] と同じ。時計回りに 90 度回した `width × height` の盤面を返す。
+    /// 時計回りに 90 度回した、高さ `width`・幅 `height` の盤面を返す。元の `(r, c)` の値は `(c, height - 1 - r)` に移る。`O(n)`。
+    ///
+    /// 180 度の回転は 2 回、反時計回りの回転は 3 回使う。
+    ///
+    /// ```
+    /// use competition::Grid;
+    ///
+    /// let g = Grid::from_rows([[1, 2, 3], [4, 5, 6]]);
+    /// assert_eq!(g.rotate_cw(), Grid::from_rows([[4, 1], [5, 2], [6, 3]]));
+    /// ```
     pub fn rotate_cw(&self) -> Self
     where
         T: Clone,
@@ -170,7 +251,9 @@ impl<T> Grid<T> {
         rotate_cw(self)
     }
 
-    /// [`padded`] と同じ。全周に厚さ 1 の枠 `border` を加えた盤面を返す。
+    /// 周りに厚さ 1 の枠を加えた、高さ `height + 2`・幅 `width + 2` の盤面を返す。元の `(r, c)` の値は `(r + 1, c + 1)` に移り、枠の値は `border` になる。
+    ///
+    /// 大きさが `usize` に収まらなければパニックする。返す盤面のマス数に比例する時間がかかる。
     pub fn padded(&self, border: T) -> Self
     where
         T: Clone,
@@ -178,7 +261,9 @@ impl<T> Grid<T> {
         padded(self, border)
     }
 
-    /// [`unpadded`] と同じ。全周を 1 マスずつ除いた盤面を返す。
+    /// 周りの 1 マスずつを除いた、高さ `height - 2`・幅 `width - 2` の盤面を返す。元の `(r, c)` の値は `(r - 1, c - 1)` に移り、外周の値は捨てる。
+    ///
+    /// 高さか幅が 2 未満ならパニックする。返す盤面のマス数に比例する時間がかかる。
     pub fn unpadded(&self) -> Self
     where
         T: Clone,
@@ -190,6 +275,7 @@ impl<T> Grid<T> {
 impl<T> Index<Pos> for Grid<T> {
     type Output = T;
 
+    /// マス `p = (r, c)` の値への参照を返す。`g[(r, c)]` と書く。範囲外ならパニックする。`O(1)`。
     fn index(&self, p: Pos) -> &Self::Output {
         let index = self.id(p);
         &self.cells[index]
@@ -197,32 +283,39 @@ impl<T> Index<Pos> for Grid<T> {
 }
 
 impl<T> IndexMut<Pos> for Grid<T> {
+    /// マス `p = (r, c)` の値を書き換えられる参照を返す。`g[(r, c)] = x` と書く。範囲外ならパニックする。`O(1)`。
     fn index_mut(&mut self, p: Pos) -> &mut Self::Output {
         let index = self.id(p);
         &mut self.cells[index]
     }
 }
 
-/// 全マスを行優先（`id` の昇順）に `len()` 個返す。盤面を借用しない。
+/// 盤面 `board` の自由関数版。[`Grid::positions`] と同じ結果を返す。
 ///
-/// 最後まで回す時間計算量はマス数 `n` に対して `O(n)`。
+/// すべてのマスの座標 `(r, c)` を、番号 `r * width + c` の昇順に返すイテレータ。
+///
+/// 盤面を借用しないので、回しながら `board[p] = x` と書き換えられる。全体で `O(n)`（`n` はマスの個数）。
 pub fn positions<T>(board: &Grid<T>) -> impl Iterator<Item = Pos> + use<T> {
     let (len, width) = (board.cells.len(), board.width);
     (0..len).map(move |i| (i / width, i % width))
 }
 
-/// 各行を長さ `width` のスライスとして上から `height` 個返す。
+/// 盤面 `board` の自由関数版。[`Grid::rows`] と同じ結果を返す。
 ///
-/// `h × 0` では空のスライスを `h` 個返す。最後まで回す時間計算量は `O(height)`。
+/// 各行を、長さ `width` のスライスとして、上から順に `height` 個返すイテレータ。
+///
+/// 全体で `O(height)`。
 pub fn rows<T>(board: &Grid<T>) -> impl ExactSizeIterator<Item = &[T]> + '_ {
     let width = board.width;
     (0..board.height).map(move |r| &board.cells[r * width..(r + 1) * width])
 }
 
-/// `p` の近傍のうち盤内にあるマスを返す。盤面を借用しない。
+/// 盤面 `board` の自由関数版。[`Grid::neighbors`] と同じ結果を返す。
 ///
-/// `Dirs::Four` は上・右・下・左、`Dirs::Eight` は上から時計回りの順。
-/// `p` が範囲外ならパニックする。最後まで回す時間計算量は `O(1)`。
+/// マス `p` に隣り合うマスの座標のうち、盤面にあるものを返すイテレータ。
+///
+/// `Dirs::Four` は上・右・下・左、`Dirs::Eight` は上・右上・右・右下・下・左下・左・左上の順。
+/// 盤面を借用しない。`p` が範囲外ならパニックする。全体で `O(1)`。
 pub fn neighbors<T>(board: &Grid<T>, p: Pos, dirs: Dirs) -> impl Iterator<Item = Pos> + use<T> {
     let _ = board.id(p);
     let (height, width) = (board.height, board.width);
@@ -238,12 +331,13 @@ pub fn neighbors<T>(board: &Grid<T>, p: Pos, dirs: Dirs) -> impl Iterator<Item =
     })
 }
 
-/// 盤面を頂点数 `len()` の有向グラフに変換する。マス `p` の頂点番号は `id(p)`。
+/// 盤面 `board` の自由関数版。[`Grid::to_graph_by`] と同じ結果を返す。
 ///
-/// `positions` の順に `p` を、各 `p` について `neighbors(p, dirs)` の順に `q` を見て、
-/// `edge(p, q)` をこの順にちょうど 1 回ずつ呼ぶ。`Some(w)` なら重み `w` の辺を加え、
-/// 辺の添字（`Edge::id`）を加えた順に 0 から振る。
-/// `edge` が `O(1)` なら時間計算量は `O(n)`、追加のメモリは辺数 `m` に対して `O(n + m)`。
+/// マスを頂点とする有向グラフを返す。隣り合うマス `p`・`q` について、`edge(p, q)` が `Some(w)` のとき、`p` から `q` への重み `w` の辺を張る。
+///
+/// マス `p` の頂点番号は `board.id(p)`、頂点数は `board.len()`。両方の向きを別々に調べる。
+/// `edge` は、`p` を番号の昇順に、`q` を `neighbors(p, dirs)` の順に見て、1 回ずつ呼ぶ。辺の添字は加えた順に付く。
+/// 時間・メモリとも `O(n)`（`edge` が `O(1)` のとき）。
 pub fn to_graph_by<T, W>(
     board: &Grid<T>,
     dirs: Dirs,
@@ -286,19 +380,22 @@ pub fn to_graph_by<T, W>(
     Graph::directed(board.len(), edges)
 }
 
-/// 両端が通行可能な隣接にだけ重みなしの有向辺を張る。通行できないマスは孤立頂点になる。
+/// 盤面 `board` の自由関数版。[`Grid::to_graph`] と同じ結果を返す。
 ///
-/// `passable` は同じマスに対して常に同じ結果を返すことを前提とする。
-/// `passable` が `O(1)` なら時間計算量は `O(n)`、追加のメモリは辺数 `m` に対して `O(n + m)`。
+/// マスを頂点とする重みなしの有向グラフを返す。隣り合うマス `p`・`q` のうち、`passable` が両方の値で `true` のものに、`p` から `q` への辺を張る。
+///
+/// マス `p` の頂点番号は `board.id(p)`、頂点数は `board.len()`。通れないマスは、辺のない頂点になる。
+/// `passable` は、同じマスに対していつも同じ結果を返すこと。
+/// 時間・メモリとも `O(n)`（`passable` が `O(1)` のとき）。
 pub fn to_graph<T>(board: &Grid<T>, dirs: Dirs, passable: impl Fn(&T) -> bool) -> Graph<()> {
     to_graph_by(board, dirs, |p, q| {
         (passable(&board[p]) && passable(&board[q])).then_some(())
     })
 }
 
-/// 行と列を入れ替えた `width × height` の盤面を返す。元の `(r, c)` を `(c, r)` に置く。
+/// 盤面 `board` の自由関数版。[`Grid::transpose`] と同じ結果を返す。
 ///
-/// 要素の複製を `O(1)` として時間計算量は `O(n)`、追加のメモリは `n` 要素。
+/// 行と列を入れ替えた、高さ `width`・幅 `height` の盤面を返す。元の `(r, c)` の値は `(c, r)` に移る。`O(n)`。
 pub fn transpose<T: Clone>(board: &Grid<T>) -> Grid<T> {
     let (height, width) = (board.width, board.height);
     let cells = (0..board.cells.len())
@@ -307,9 +404,11 @@ pub fn transpose<T: Clone>(board: &Grid<T>) -> Grid<T> {
     Grid::from_vec(height, width, cells)
 }
 
-/// 時計回りに 90 度回した `width × height` の盤面を返す。元の `(r, c)` を `(c, height - 1 - r)` に置く。
+/// 盤面 `board` の自由関数版。[`Grid::rotate_cw`] と同じ結果を返す。
 ///
-/// 要素の複製を `O(1)` として時間計算量は `O(n)`、追加のメモリは `n` 要素。
+/// 時計回りに 90 度回した、高さ `width`・幅 `height` の盤面を返す。元の `(r, c)` の値は `(c, height - 1 - r)` に移る。`O(n)`。
+///
+/// 180 度の回転は 2 回、反時計回りの回転は 3 回使う。
 pub fn rotate_cw<T: Clone>(board: &Grid<T>) -> Grid<T> {
     let (height, width) = (board.width, board.height);
     let cells = (0..board.cells.len())
@@ -318,11 +417,11 @@ pub fn rotate_cw<T: Clone>(board: &Grid<T>) -> Grid<T> {
     Grid::from_vec(height, width, cells)
 }
 
-/// 全周に厚さ 1 の枠 `border` を加えた `(height + 2) × (width + 2)` の盤面を返す。
+/// 盤面 `board` の自由関数版。[`Grid::padded`] と同じ結果を返す。
 ///
-/// 元の `(r, c)` を `(r + 1, c + 1)` に置き、枠は `border` の複製で埋める。
-/// 出力の高さ・幅・面積が `usize` に収まらなければパニックする。
-/// 出力の要素数 `n'` に対して時間計算量は `O(n' + 1)`、追加のメモリは `n'` 要素。
+/// 周りに厚さ 1 の枠を加えた、高さ `height + 2`・幅 `width + 2` の盤面を返す。元の `(r, c)` の値は `(r + 1, c + 1)` に移り、枠の値は `border` になる。
+///
+/// 大きさが `usize` に収まらなければパニックする。返す盤面のマス数に比例する時間がかかる。
 pub fn padded<T: Clone>(board: &Grid<T>, border: T) -> Grid<T> {
     let height = board
         .height
@@ -348,10 +447,11 @@ pub fn padded<T: Clone>(board: &Grid<T>, border: T) -> Grid<T> {
     Grid::from_vec(height, width, cells)
 }
 
-/// 値を検査せずに全周を 1 マスずつ除いた `(height - 2) × (width - 2)` の盤面を返す。
+/// 盤面 `board` の自由関数版。[`Grid::unpadded`] と同じ結果を返す。
 ///
-/// 高さか幅が 2 未満ならパニックする。
-/// 出力の要素数 `n'` に対して時間計算量は `O(n' + 1)`、追加のメモリは `n'` 要素。
+/// 周りの 1 マスずつを除いた、高さ `height - 2`・幅 `width - 2` の盤面を返す。元の `(r, c)` の値は `(r - 1, c - 1)` に移り、外周の値は捨てる。
+///
+/// 高さか幅が 2 未満ならパニックする。返す盤面のマス数に比例する時間がかかる。
 pub fn unpadded<T: Clone>(board: &Grid<T>) -> Grid<T> {
     let height = board
         .height

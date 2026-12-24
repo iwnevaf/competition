@@ -31,10 +31,14 @@ fn trial_factorize(mut n: u64) -> Vec<(u64, u32)> {
     factors
 }
 
-/// `n` が素数か。0 と 1 は `false`。`O(√n)` 時間。
+/// `n` が素数なら `true` を返す。0 と 1 は `false`。前処理はいらない。O(√n)。
 ///
-/// # Panics
-/// `n` が負、または `u64::MAX` を超えるとき。
+/// `n` が負か `u64::MAX` を超えるならパニックする。
+///
+/// ```
+/// use competition::is_prime;
+/// assert!(is_prime(998_244_353_u64));
+/// ```
 pub fn is_prime<T>(n: T) -> bool
 where
     T: Integer + TryInto<u64> + TryFrom<u64>,
@@ -49,10 +53,15 @@ where
                 .all(|p| !n.is_multiple_of(p))
 }
 
-/// `(素数, 指数)` を素数の昇順で返す。1 は空。`O(√n)` 時間。
+/// `n` の素因数分解を、`(素数, 指数)` を素数の昇順に並べた列で返す。`n == 1` なら空。前処理はいらない。O(√n)。
 ///
-/// # Panics
-/// `n` が 0 以下、または `u64::MAX` を超えるとき。
+/// `n <= 0` か `n` が `u64::MAX` を超えるならパニックする。
+/// 多数の値を分解するなら [`SpfSieve`](crate::SpfSieve) を使う。
+///
+/// ```
+/// use competition::factorize;
+/// assert_eq!(factorize(360_u64), [(2, 3), (3, 2), (5, 1)]); // 2^3 · 3^2 · 5
+/// ```
 pub fn factorize<T>(n: T) -> Vec<(T, u32)>
 where
     T: Integer + TryInto<u64> + TryFrom<u64>,
@@ -63,10 +72,14 @@ where
         .collect()
 }
 
-/// 正の約数を昇順で返す。`O(√n + τ log τ)` 時間（`τ` は約数の個数）。
+/// `n` の正の約数を、昇順に重複なく並べた列で返す。前処理はいらない。O(√n + τ log τ)（`τ` は約数の個数）。
 ///
-/// # Panics
-/// `n` が 0 以下、または `u64::MAX` を超えるとき。
+/// `n <= 0` か `n` が `u64::MAX` を超えるならパニックする。
+///
+/// ```
+/// use competition::divisors;
+/// assert_eq!(divisors(12_u64), [1, 2, 3, 4, 6, 12]);
+/// ```
 pub fn divisors<T>(n: T) -> Vec<T>
 where
     T: Integer + TryInto<u64> + TryFrom<u64>,
@@ -74,17 +87,21 @@ where
     crate::prime_sieve::divisors_from_factors(T::one(), &factorize(n))
 }
 
-/// [`is_prime`]・[`factorize`]・[`divisors`] のメソッド形。
+/// 整数から `n.is_prime()`・`n.factorize()`・`n.divisors()` を呼べるようにするトレイト。
 pub trait FactorizeExt: Integer + TryInto<u64> + TryFrom<u64> {
-    /// [`is_prime`] と同じ。
+    /// `self` が素数なら `true` を返す。0 と 1 は `false`。O(√n)。負か `u64::MAX` を超えるならパニックする。
     fn is_prime(self) -> bool {
         is_prime(self)
     }
-    /// [`factorize`] と同じ。
+    /// 素因数分解を、`(素数, 指数)` を素数の昇順に並べた列で返す。1 なら空。O(√n)。
+    ///
+    /// 0 以下か `u64::MAX` を超えるならパニックする。
     fn factorize(self) -> Vec<(Self, u32)> {
         factorize(self)
     }
-    /// [`divisors`] と同じ。
+    /// 正の約数を、昇順に重複なく並べた列で返す。O(√n + τ log τ)（`τ` は約数の個数）。
+    ///
+    /// 0 以下か `u64::MAX` を超えるならパニックする。
     fn divisors(self) -> Vec<Self> {
         divisors(self)
     }

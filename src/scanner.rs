@@ -3,14 +3,29 @@ use std::fmt::Debug;
 use std::io::{self, BufRead};
 use std::str::FromStr;
 
-/// 空白（ASCII の空白文字）で区切られたトークンを先頭から順に読む。
+/// 入力を空白と改行で区切り、先頭から 1 つずつ、指定した型で読む。
+///
+/// 連続した空白や空行は 1 つの区切りとみなすので、行を意識しなくてよい。値は、メソッドを呼んだ順に読まれる。
+///
+/// - 作る: [`Scanner::new`]（入力の全体を渡す）・[`Scanner::interactive`]（インタラクティブ問題）
+/// - 整数: `sc.usize()`・`sc.i64()`・`sc.u64()` など、型の名前のメソッド。`n` 個なら `sc.i64s(n)`
+/// - 1 始まりの番号: `sc.usize1()`（1 を引いて返す）
+/// - 文字列: [`string`](Self::string)・[`chars`](Self::chars)・[`bytes`](Self::bytes)・[`char`](Self::char)
+/// - ほかの型: `sc.read::<T>()`。くり返し: [`sc.vec(n, f)`](Self::vec)
+///
+/// トークンが足りないときと、型に合わないときはパニックする。
+///
+/// `cnt[sc.usize1()] += sc.u64();` のような組み込みの数値型の複合代入では、右辺が先に読まれる。先に `let` で受ける。
 ///
 /// ```
 /// use competition::Scanner;
-/// let mut sc = Scanner::new("3 2\n1 -2 3\n");
+///
+/// // 提出コードでは Scanner::new(std::io::read_to_string(std::io::stdin()).unwrap())
+/// let mut sc = Scanner::new("3 2\n1 -2 3\nabc\n");
 /// let (n, k) = (sc.usize(), sc.usize1());
 /// assert_eq!((n, k), (3, 1));
 /// assert_eq!(sc.i64s(n), [1, -2, 3]);
+/// assert_eq!(sc.string(), "abc");
 /// ```
 pub struct Scanner {
     buf: String,
@@ -19,7 +34,9 @@ pub struct Scanner {
 }
 
 impl Scanner {
-    /// 入力全体を受け取る。提出コードでは main で標準入力を読み切って渡す。
+    /// 入力の全体 `input` を先頭から読む `Scanner` を返す。入力の長さに比例する時間がかかる。
+    ///
+    /// 提出コードでは `Scanner::new(std::io::read_to_string(std::io::stdin()).unwrap())` と書く。
     pub fn new(input: impl Into<String>) -> Self {
         Self {
             buf: input.into(),
@@ -28,8 +45,9 @@ impl Scanner {
         }
     }
 
-    /// `reader` から、トークンが必要になったときだけ 1 行ずつ読み足す。
-    /// EOF でトークンがない・I/O エラー・UTF-8 でない行は、読もうとした時点で panic する。
+    /// `reader` から、トークンが必要になったときだけ 1 行ずつ読む `Scanner` を返す。
+    ///
+    /// 入力が尽きたとき、読み取りに失敗したとき、UTF-8 でない行を読んだときは、値を読む時点でパニックする。
     pub fn from_reader(reader: impl BufRead + 'static) -> Self {
         Self {
             buf: String::new(),
@@ -38,14 +56,14 @@ impl Scanner {
         }
     }
 
-    /// 標準入力を [`Scanner::from_reader`] で読む。インタラクティブ問題で使う。
-    /// 標準入力のロックを持ち続けるので、この `Scanner` を使う間は `io::stdin()` を直接読まない。
+    /// 標準入力から、トークンが必要になったときだけ 1 行ずつ読む `Scanner` を返す。インタラクティブ問題で使う。
+    ///
+    /// 出力には、行ごとに送り出す `println!` を使う。この `Scanner` を使う間は `io::stdin()` を直接読まない（止まる）。
     pub fn interactive() -> Self {
         Self::from_reader(io::stdin().lock())
     }
 
-    /// 次のトークンを返し、読み取り位置を進める。トークンが残っていなければ panic する。
-    /// 長さ `L` のトークンの前に `S` バイトの空白があれば `O(S + L)`。
+    /// 次のトークンを、変換せずに文字列のまま返す。残っていなければパニックする。読む長さに比例する時間がかかる。
     pub fn next_token(&mut self) -> &str {
         loop {
             let bytes = self.buf.as_bytes();
@@ -74,8 +92,18 @@ impl Scanner {
         &self.buf[start..self.pos]
     }
 
-    /// 次のトークンを `T` に変換する。`let x: T = sc.read();` でも `sc.read::<T>()` でも使える。
-    /// 変換に失敗したら、トークンと型名を含むメッセージで panic する。
+    /// 次のトークンを `T` に変換して返す。`T` は `FromStr` を実装した型。`sc.read::<T>()` か `let x: T = sc.read();` と書く。
+    ///
+    /// トークンが残っていないか、変換できなければパニックする。
+    ///
+    /// ```
+    /// use competition::{Fp, Scanner};
+    ///
+    /// let mut sc = Scanner::new("1.5 -1");
+    /// assert_eq!(sc.read::<f64>(), 1.5);
+    /// let x: Fp<998_244_353> = sc.read();
+    /// assert_eq!(x.value(), 998_244_352);
+    /// ```
     pub fn read<T>(&mut self) -> T
     where
         T: FromStr,
@@ -91,39 +119,47 @@ impl Scanner {
         }
     }
 
-    /// `f` を `n` 回呼んだ結果を、呼んだ順に Vec にする。`n == 0` なら `f` を呼ばない。
+    /// `f(sc)` を `n` 回呼び、戻り値を呼んだ順に並べて返す。`n = 0` なら何も読まない。
+    ///
+    /// ```
+    /// use competition::Scanner;
+    ///
+    /// let mut sc = Scanner::new("ab cd 1 2 2 3");
+    /// assert_eq!(sc.vec(2, Scanner::string), ["ab", "cd"]);
+    /// assert_eq!(sc.vec(2, |sc| (sc.usize1(), sc.usize1())), [(0, 1), (1, 2)]);
+    /// ```
     pub fn vec<T>(&mut self, n: usize, mut f: impl FnMut(&mut Self) -> T) -> Vec<T> {
         (0..n).map(|_| f(self)).collect()
     }
 
-    /// `f64` を読む。`read::<f64>()` と同じ。
+    /// 次のトークンを `f64` として読んで返す。トークンが残っていないか、変換できなければパニックする。
     pub fn f64(&mut self) -> f64 {
         self.read()
     }
 
-    /// 1 文字のトークンを読む。`read::<char>()` と同じで、2 文字以上なら panic する。
+    /// 次のトークンを 1 文字として読んで返す。トークンが残っていないか、2 文字以上ならパニックする。
     pub fn char(&mut self) -> char {
         self.read()
     }
 
-    /// トークンを `String` として読む。`read::<String>()` と同じ。
+    /// 次のトークンを `String` で返す。残っていなければパニックする。
     pub fn string(&mut self) -> String {
         self.read()
     }
 
-    /// 1 始まりの値を読んで 0 始まりにする。0 を読んだら panic する。
+    /// 次のトークンを整数として読み、1 を引いて返す。1 始まりの番号を 0 始まりに直すのに使う。0 か、整数でなければパニックする。
     pub fn usize1(&mut self) -> usize {
         self.usize()
             .checked_sub(1)
             .expect("Scanner: usize1 read 0, which is not a 1-indexed value")
     }
 
-    /// 次のトークンを文字（Unicode のスカラー値）の列にする。
+    /// 次のトークンを文字の列 `Vec<char>` で返す。`"abc"` なら `['a', 'b', 'c']`。残っていなければパニックする。
     pub fn chars(&mut self) -> Vec<char> {
         self.next_token().chars().collect()
     }
 
-    /// 次のトークンをバイト列にする。
+    /// 次のトークンをバイトの列 `Vec<u8>` で返す。`"abc"` なら `[b'a', b'b', b'c']`。残っていなければパニックする。
     pub fn bytes(&mut self) -> Vec<u8> {
         self.next_token().bytes().collect()
     }
@@ -133,12 +169,16 @@ macro_rules! impl_integer_helpers {
     ($($one:ident $many:ident),*) => {
         impl Scanner {
             $(
-                /// メソッド名の整数型を読む。`read` と同じ。
+                /// 次のトークンを、メソッドの名前の整数型として読んで返す。
+                ///
+                /// トークンが残っていないか、その型の整数でなければ（範囲外も含む）パニックする。
                 pub fn $one(&mut self) -> $one {
                     self.read()
                 }
 
-                /// メソッド名の整数型を `n` 個読む。`vec(n, Self::<単数形>)` と同じ。
+                /// 次の `n` 個のトークンを、メソッドの名前から `s` を除いた整数型として読み、順に並べて返す。
+                ///
+                /// トークンが足りないか、その型の整数でなければ（範囲外も含む）パニックする。
                 pub fn $many(&mut self, n: usize) -> Vec<$one> {
                     self.vec(n, Self::$one)
                 }

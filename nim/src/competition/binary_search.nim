@@ -53,18 +53,30 @@ proc competitionLastTrue[A, B, F](range: HSlice[A, B]; f: F): auto {.inline.} =
   else: some(last)
 
 template firstTrue*[A, B: SomeInteger](range: HSlice[A, B]; f: untyped): untyped =
-  ## 範囲内で最初に `f` が真となる値を返す。`firstTrue(l ..< r, x => a[x] >= k)` と書く。
+  ## 範囲の中で `f` が初めて真になる値を返す。なければ範囲の次の値（`l ..< r` なら `r`）を返す。
   ##
-  ## 判定結果は偽から真の順とする。該当する値がなければ、範囲の次の値（`l ..< r` なら `r`）を返す。
-  ## `l .. high(T)` のように次の値を表せない範囲で、該当する値がなければ `Defect`。
-  ## 空の範囲では判定を呼ばない。始端が終端より大きい範囲は `Defect`。
-  ## 範囲の長さを `n` とすると判定は O(log(n + 1)) 回、追加メモリは O(1)。
+  ## `f` は `x => 条件` の形で書く。範囲の中で偽から真へ一度だけ切り替わる（全部が偽、全部が真でもよい）こと。
+  ## 空の範囲では `f` を呼ばない。始端が終端より大きい範囲と、`l .. high(T)` で該当する値がない場合は `Defect`。
+  ## 範囲の両端は同じ整数型にする（`int` と `int64` は混ぜてよい）。
+  ## 判定は `O(log(n + 1))` 回（`n` は範囲の長さ）。
+  ##
+  ## ```nim
+  ## let a = [2, 5, 7, 11]
+  ## doAssert firstTrue(0 ..< a.len, i => a[i] >= 5) == 1  # 5 以上の最初の位置
+  ## doAssert firstTrue(0 ..< a.len, i => a[i] >= 12) == 4 # なければ終端
+  ## ```
   competitionFirstTrue(range, lam(f, competitionSearchInt(A, B)))
 
 template lastTrue*[A, B: SomeInteger](range: HSlice[A, B]; f: untyped): untyped =
-  ## 範囲内で最後に `f` が真となる値を返す。`lastTrue(l ..< r, x => x * x <= n)` と書く。
+  ## 範囲の中で `f` が最後に真になる値を `some` で返す。なければ `none` を返す。
   ##
-  ## 判定結果は真から偽の順とする。該当する値がなければ `none` を返す。
-  ## 空の範囲では判定を呼ばない。始端が終端より大きい範囲は `Defect`。
-  ## 範囲の長さを `n` とすると判定は O(log(n + 1)) 回、追加メモリは O(1)。
+  ## `f` は `x => 条件` の形で書く。範囲の中で真から偽へ一度だけ切り替わる（全部が真、全部が偽でもよい）こと。
+  ## 空の範囲では `f` を呼ばずに `none` を返す。始端が終端より大きい範囲は `Defect`。
+  ## 範囲の両端は同じ整数型にする（`int` と `int64` は混ぜてよい）。
+  ## 判定は `O(log(n + 1))` 回（`n` は範囲の長さ）。
+  ##
+  ## ```nim
+  ## doAssert lastTrue(0 ..< 100, x => x * x <= 20) == some(4) # 4 * 4 <= 20 < 5 * 5
+  ## doAssert lastTrue(0 ..< 100, x => x < 0).isNone
+  ## ```
   competitionLastTrue(range, lam(f, competitionSearchInt(A, B)))

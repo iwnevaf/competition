@@ -4,20 +4,34 @@ use std::fmt;
 use std::iter::{Product, Sum};
 use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
-/// 既約で分母が正の形に、常に正規化した有理数。0 は 0/1。
+/// いつも既約で、分母が正の分数。`type Q = Rational<i64>;` のように別名を付けて使う。
 ///
-/// `T` は符号付きのプリミティブ整数型。分子・分母と演算の結果に `T::MIN` が現れる入力は対象外。
-/// 演算の途中の値が `T` に収まらないときの挙動は `T` の演算に従う（debug は panic）。
-/// 収まる条件はメソッドごとに記す。
+/// `T` は符号付きの整数型。同じ数の表し方が 1 つに決まるので、`HashMap` などのキーにできる。
 ///
-/// 生成と四則は `O(log)`（`gcd` を使う）、右辺が `T` の加減算は `O(1)`、
-/// 比較は連分数展開で `O(log min(b, d))`（`b`・`d` は分母）で、どの値でも桁あふれしない。
-/// 表現が一意なので、`Eq`・`Hash` はフィールドの比較になる。
+/// | 操作 | 意味 |
+/// |---|---|
+/// | `Q::new(a, b)` | `a / b`。`b == 0` ならパニックする |
+/// | `Q::from(n)` | 整数 `n` |
+/// | `x + y`・`x - y`・`x * y`・`x / y` | 四則。右辺は整数でもよい。O(log) |
+/// | `x < y`・`x == y` | 数としての比較。桁あふれしない。大小は O(log)、`==` は O(1) |
+/// | `x.numer()`・`x.denom()` | 既約の分子・分母（分母は正） |
+/// | `x.floor()`・`x.ceil()`・`x.abs()`・`x.recip()` | 切り捨て・切り上げ・絶対値・逆数 |
 ///
-/// # Panics
+/// `+=` などと、`iter.sum::<Q>()`・`iter.product::<Q>()` も使える。出力は `a/b`（整数でも `3/1`）。
+/// 0 で割ると、release ビルドでもパニックする。
 ///
-/// 分母が 0 の `new`、0 による `/`・`/=`（右辺が `Rational<T>` でも `T` でも）、0 の `recip`。
-/// release ビルドでも panic する。
+/// 積と商は、結果の分子・分母が `T` に収まれば正しい。`a/b` と `c/d` の和・差では、`g` を `b`・`d` の最大公約数として、途中の値
+/// `a·(d/g)`・`c·(b/g)` とそれらの和・差も収まること。収まらなければ `T` の演算と同じくあふれる。
+/// 分子・分母に `T::MIN` は使えない。
+/// 比較やソートだけなら、約分しない [`LazyRational`] が速い。
+///
+/// ```
+/// use competition::Rational;
+/// type Q = Rational<i64>;
+/// let x = Q::new(1, 2) + Q::new(1, 6);
+/// assert_eq!((x.numer(), x.denom()), (2, 3));
+/// assert!(x > Q::new(1, 3) && x + 1 == Q::new(5, 3));
+/// ```
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Rational<T> {
     num: T,
@@ -40,12 +54,14 @@ impl<T: Integer + Neg<Output = T>> Rational<T> {
         Self { num, den }
     }
 
-    /// `num / den` を既約にして作る。`den == 0` で panic。O(log min(|num|, |den|)) 時間。
+    /// 分数 `num / den` を既約にして作る。`den < 0` でもよい。O(log)。
+    ///
+    /// `den == 0` ならパニックする。
     pub fn new(num: T, den: T) -> Self {
         Self::checked_new(num, den).expect("有理数の分母が 0")
     }
 
-    /// `num / den` を既約にして作る。`den == 0` なら `None`。O(log min(|num|, |den|)) 時間。
+    /// 分数 `num / den` を既約にして `Some` で返す。`den == 0` なら `None`。O(log)。
     pub fn checked_new(num: T, den: T) -> Option<Self> {
         if den == T::zero() {
             return None;
@@ -59,32 +75,32 @@ impl<T: Integer + Neg<Output = T>> Rational<T> {
         })
     }
 
-    /// `n / 1`。O(1) 時間。
+    /// 整数 `n` を表す分数 `n / 1` を返す。O(1)。
     pub fn from_integer(n: T) -> Self {
         Self::from_reduced(n, T::one())
     }
 
-    /// 既約の分子。O(1) 時間。
+    /// 既約の分子を返す。O(1)。
     pub fn numer(self) -> T {
         self.num
     }
 
-    /// 既約の分母。常に正。O(1) 時間。
+    /// 既約の分母を返す。いつも正。O(1)。
     pub fn denom(self) -> T {
         self.den
     }
 
-    /// ⌊self⌋。O(1) 時間。
+    /// `self` 以下の最大の整数を返す。負の値でも正しい（`-1/2` なら `-1`）。O(1)。
     pub fn floor(self) -> T {
         floor_div(self.num, self.den)
     }
 
-    /// ⌈self⌉。O(1) 時間。
+    /// `self` 以上の最小の整数を返す。負の値でも正しい（`-1/2` なら `0`）。O(1)。
     pub fn ceil(self) -> T {
         ceil_div(self.num, self.den)
     }
 
-    /// 逆数。0 で panic。O(1) 時間。
+    /// 逆数 `1 / self` を返す。`self` が 0 ならパニックする。O(1)。
     pub fn recip(self) -> Self {
         let zero = T::zero();
         assert!(self.num != zero, "0 の逆数は存在しない");
@@ -95,7 +111,7 @@ impl<T: Integer + Neg<Output = T>> Rational<T> {
         }
     }
 
-    /// 絶対値。O(1) 時間。
+    /// 絶対値を返す。O(1)。
     pub fn abs(self) -> Self {
         if self.num < T::zero() { -self } else { self }
     }
@@ -108,12 +124,14 @@ impl<T: Integer + Neg<Output = T>> Default for Rational<T> {
 }
 
 impl<T: Integer + Neg<Output = T>> Zero for Rational<T> {
+    /// `0/1` を返す。`Zero::zero()` と書くには `use competition::Zero;` が要る。O(1)。
     fn zero() -> Self {
         Self::from_integer(T::zero())
     }
 }
 
 impl<T: Integer + Neg<Output = T>> One for Rational<T> {
+    /// `1/1` を返す。`One::one()` と書くには `use competition::One;` が要る。O(1)。
     fn one() -> Self {
         Self::from_integer(T::one())
     }
@@ -132,7 +150,7 @@ impl<T: Integer + Neg<Output = T>> Neg for Rational<T> {
     }
 }
 
-/// Knuth の方法。途中の値 `a·(d/g)`・`c·(b/g)`・その和と、結果の分母が `T` に収まること。
+/// Knuth の方法。途中の値 `a·(d/g)`・`c·(b/g)`・その和と、結果の分母が `T` に収まること（`self` を `a/b`、`rhs` を `c/d`、`g` を分母の最大公約数とする）。
 impl<T: Integer + Neg<Output = T>> Add for Rational<T> {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
@@ -300,20 +318,32 @@ impl<'a, T: Integer + Neg<Output = T>> Product<&'a Self> for Rational<T> {
     }
 }
 
-/// 分母が正の有理数。約分は [`reduce`](Self::reduce) と [`Rational`] への変換のときだけ行う。
+/// 分母が正の分数。約分は [`reduce`](Self::reduce) と [`Rational`] への変換のときだけ行う。
 ///
-/// `T` は符号付きのプリミティブ整数型。分子・分母と演算の結果に `T::MIN` が現れる入力は対象外。
-/// 生成・四則・比較はすべて `O(1)`。四則は公式どおりに計算するので、約分した結果が収まっても途中で桁あふれしうる。
-/// 演算を重ねると分母が積で増えるので、必要なら途中で `reduce` するか `Rational` を使う。
-/// 比較 `a/b` 対 `c/d` は交差積 `a·d` と `c·b` で行い、`|a|·d`・`|c|·b` が `T` に収まれば正しい。
-/// 桁あふれ時の挙動は `T` の演算に従う（debug は panic）。
+/// `T` は符号付きの整数型。作るのも比べるのも O(1) なので、比のソートに向く。
 ///
-/// 同じ値でも表現が一つに決まらないので、`Hash` は実装しない。キーにするときは `Rational` に変換する。
+/// | 操作 | 意味 |
+/// |---|---|
+/// | `LazyRational::new(a, b)` | `a / b`。`b == 0` ならパニックする |
+/// | `x < y`・`x == y` | 数としての比較（`2/4 == 1/2`）。O(1) |
+/// | `x + y`・`x - y`・`x * y`・`x / y` | 四則。右辺は整数でもよい。O(1) |
+/// | `x.numer()`・`x.denom()` | 分子・分母。既約とは限らない |
+/// | `x.floor()`・`x.ceil()`・`x.abs()`・`x.recip()` | 切り捨て・切り上げ・絶対値・逆数 |
+/// | `x.reduce()`・`Rational::from(x)` | 既約にする。O(log) |
 ///
-/// # Panics
+/// `a/b` と `c/d` は `a·d` と `c·b` で比べる。`|a|·d` と `|c|·b` が `T` に収まること。`i64` なら、分子・分母の
+/// 絶対値が 3×10⁹ 以下で足りる。四則も、公式どおりの分子・分母と途中の値が収まること。
+/// 演算を重ねると分母が積で増えるので、和を重ねるなら `Rational` を使う。
+/// 0 で割ると、release ビルドでもパニックする。分子・分母に `T::MIN` は使えない。
 ///
-/// 分母が 0 の `new`、0 による `/`・`/=`（右辺が `LazyRational<T>` でも `T` でも）、0 の `recip`。
-/// release ビルドでも panic する。
+/// `Hash` は実装しない。`HashMap` などのキーにするときは `Rational` に変換する。
+///
+/// ```
+/// use competition::LazyRational;
+/// let mut v = [(1, 2), (3, 4), (2, 3)].map(|(a, b)| LazyRational::new(a, b));
+/// v.sort();
+/// assert_eq!(v.map(|x| (x.numer(), x.denom())), [(1, 2), (2, 3), (3, 4)]);
+/// ```
 #[derive(Clone, Copy)]
 pub struct LazyRational<T> {
     num: T,
@@ -326,12 +356,14 @@ impl<T: Integer + Neg<Output = T>> LazyRational<T> {
         Self { num, den }
     }
 
-    /// `num / den` を、分母が正になるよう符号だけ直して作る（約分しない）。`den == 0` で panic。O(1) 時間。
+    /// 分数 `num / den` を、約分せずに作る。`den < 0` なら分子・分母の符号を反転する。O(1)。
+    ///
+    /// `den == 0` ならパニックする。
     pub fn new(num: T, den: T) -> Self {
         Self::checked_new(num, den).expect("有理数の分母が 0")
     }
 
-    /// `num / den` を、分母が正になるよう符号だけ直して作る。`den == 0` なら `None`。O(1) 時間。
+    /// 分数 `num / den` を、約分せずに `Some` で返す。`den == 0` なら `None`。O(1)。
     pub fn checked_new(num: T, den: T) -> Option<Self> {
         let zero = T::zero();
         if den == zero {
@@ -343,32 +375,32 @@ impl<T: Integer + Neg<Output = T>> LazyRational<T> {
         }
     }
 
-    /// `n / 1`。O(1) 時間。
+    /// 整数 `n` を表す分数 `n / 1` を返す。O(1)。
     pub fn from_integer(n: T) -> Self {
         Self::from_raw(n, T::one())
     }
 
-    /// 分子。既約とは限らない。O(1) 時間。
+    /// 持っている分子を返す。既約とは限らない。O(1)。
     pub fn numer(self) -> T {
         self.num
     }
 
-    /// 分母。常に正だが、既約とは限らない。O(1) 時間。
+    /// 持っている分母を返す。いつも正だが、既約とは限らない。O(1)。
     pub fn denom(self) -> T {
         self.den
     }
 
-    /// ⌊self⌋。O(1) 時間。
+    /// `self` 以下の最大の整数を返す。負の値でも正しい（`-1/2` なら `-1`）。O(1)。
     pub fn floor(self) -> T {
         floor_div(self.num, self.den)
     }
 
-    /// ⌈self⌉。O(1) 時間。
+    /// `self` 以上の最小の整数を返す。負の値でも正しい（`-1/2` なら `0`）。O(1)。
     pub fn ceil(self) -> T {
         ceil_div(self.num, self.den)
     }
 
-    /// 逆数。0 で panic。O(1) 時間。
+    /// 逆数 `1 / self` を返す。`self` が 0 ならパニックする。O(1)。
     pub fn recip(self) -> Self {
         let zero = T::zero();
         assert!(self.num != zero, "0 の逆数は存在しない");
@@ -379,12 +411,12 @@ impl<T: Integer + Neg<Output = T>> LazyRational<T> {
         }
     }
 
-    /// 絶対値。O(1) 時間。
+    /// 絶対値を返す。O(1)。
     pub fn abs(self) -> Self {
         if self.num < T::zero() { -self } else { self }
     }
 
-    /// 既約にした値を返す。分母は正のまま。O(log min(|num|, den)) 時間。
+    /// 同じ値を既約の分子・分母で表した `LazyRational` を返す。O(log)。
     pub fn reduce(self) -> Self {
         let g = gcd(self.num, self.den);
         Self::from_raw(self.num / g, self.den / g)
@@ -398,12 +430,14 @@ impl<T: Integer + Neg<Output = T>> Default for LazyRational<T> {
 }
 
 impl<T: Integer + Neg<Output = T>> Zero for LazyRational<T> {
+    /// `0/1` を返す。`Zero::zero()` と書くには `use competition::Zero;` が要る。O(1)。
     fn zero() -> Self {
         Self::from_integer(T::zero())
     }
 }
 
 impl<T: Integer + Neg<Output = T>> One for LazyRational<T> {
+    /// `1/1` を返す。`One::one()` と書くには `use competition::One;` が要る。O(1)。
     fn one() -> Self {
         Self::from_integer(T::one())
     }
@@ -437,7 +471,7 @@ impl<T: Integer + Neg<Output = T>> Neg for LazyRational<T> {
     }
 }
 
-/// `(a·d + c·b) / (b·d)`。途中の値と結果が `T` に収まること。
+/// `self` を `a/b`、`rhs` を `c/d` として `(a·d + c·b) / (b·d)`。途中の値と結果が `T` に収まること。
 impl<T: Integer + Neg<Output = T>> Add for LazyRational<T> {
     type Output = Self;
     fn add(self, rhs: Self) -> Self {
@@ -445,7 +479,7 @@ impl<T: Integer + Neg<Output = T>> Add for LazyRational<T> {
     }
 }
 
-/// `(a·d − c·b) / (b·d)`。途中の値と結果が `T` に収まること。
+/// `self` を `a/b`、`rhs` を `c/d` として `(a·d − c·b) / (b·d)`。途中の値と結果が `T` に収まること。
 impl<T: Integer + Neg<Output = T>> Sub for LazyRational<T> {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self {
@@ -528,7 +562,7 @@ impl_lazy_assign!(
     DivAssign, div_assign, div
 );
 
-/// 交差積 `a·d == c·b` で比べる（`2/4 == 1/2`）。O(1) 時間。
+/// `a/b` と `c/d` を、交差積 `a·d == c·b` で比べる（`2/4 == 1/2`）。O(1) 時間。
 impl<T: Integer + Neg<Output = T>> PartialEq for LazyRational<T> {
     fn eq(&self, other: &Self) -> bool {
         self.num * other.den == other.num * self.den
@@ -537,7 +571,7 @@ impl<T: Integer + Neg<Output = T>> PartialEq for LazyRational<T> {
 
 impl<T: Integer + Neg<Output = T>> Eq for LazyRational<T> {}
 
-/// 交差積 `a·d` と `c·b` で比べる。`|a|·d`・`|c|·b` が `T` に収まること。O(1) 時間。
+/// `a/b` と `c/d` を、交差積 `a·d` と `c·b` で比べる。`|a|·d`・`|c|·b` が `T` に収まること。O(1) 時間。
 impl<T: Integer + Neg<Output = T>> Ord for LazyRational<T> {
     fn cmp(&self, other: &Self) -> Ordering {
         (self.num * other.den).cmp(&(other.num * self.den))

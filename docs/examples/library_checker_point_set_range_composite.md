@@ -2,7 +2,7 @@
 
 [Library Checker: Point Set Range Composite](https://judge.yosupo.jp/problem/point_set_range_composite)（問題 ID `point_set_range_composite`）
 
-使うモジュール: [`SegmentTree`](../modules/segment-tree/README.md)、[`Monoid`](../monoid.md)、[`Fp`](../prime-field.md)
+使うモジュール: [`SegmentTree`](../modules/segment-tree/README.md)、[`Monoid`](../modules/monoid/README.md)、[`Fp`](../modules/prime-field/README.md)
 
 ## 問題の要約
 

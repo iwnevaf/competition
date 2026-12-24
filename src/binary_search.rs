@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-/// 整数の半開区間を二分探索するために必要な演算。
+/// [`first_true`]・[`last_true`] で探せる整数の型。組み込みの整数型すべてに実装している。
 pub trait BinarySearchInteger: Copy + Ord {
     /// `self < upper` のとき、数学上の `floor((self + upper) / 2)` を返す。
     fn midpoint_floor(self, upper: Self) -> Self;
@@ -29,28 +29,33 @@ impl_binary_search_integer!(
     i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize
 );
 
-/// 半開区間内で最初に `predicate` が真となる値を返す。
+/// `range` の中で `predicate` が初めて真になる値を返す。なければ範囲の終端を返す。
 ///
-/// 判定結果は偽から真の順とする。該当する値がない場合は区間の終端を返す。
-/// 終端は判定せず、空区間では判定を呼ばない。
-/// 区間の長さを `n` とすると判定は O(log(n + 1)) 回、追加メモリは O(1)。
+/// `predicate` は、範囲の中で偽から真へ一度だけ切り替わる（全部が偽、全部が真でもよい）こと。
+/// 終端は判定しない。空の範囲では判定を呼ばずに終端を返す。始端が終端より大きければパニックする。
+/// 判定は O(log(n + 1)) 回（`n` は範囲の長さ）。
 ///
-/// # パニック
-///
-/// 区間の始端が終端より大きいときにパニックする。
+/// ```
+/// use competition::first_true;
+/// let a = [2, 5, 7, 11];
+/// assert_eq!(first_true(0..a.len(), |i| a[i] >= 5), 1); // 5 以上の最初の位置
+/// assert_eq!(first_true(0..a.len(), |i| a[i] >= 12), 4); // なければ終端
+/// ```
 pub fn first_true<T: BinarySearchInteger>(range: Range<T>, predicate: impl FnMut(T) -> bool) -> T {
     partition_point(range, predicate)
 }
 
-/// 半開区間内で最後に `predicate` が真となる値を返す。
+/// `range` の中で `predicate` が最後に真になる値を `Some` で返す。なければ `None` を返す。
 ///
-/// 判定結果は真から偽の順とする。該当する値がない場合は `None` を返す。
-/// 終端は判定せず、空区間では判定を呼ばない。
-/// 区間の長さを `n` とすると判定は O(log(n + 1)) 回、追加メモリは O(1)。
+/// `predicate` は、範囲の中で真から偽へ一度だけ切り替わる（全部が真、全部が偽でもよい）こと。
+/// 終端は判定しない。空の範囲では判定を呼ばずに `None` を返す。始端が終端より大きければパニックする。
+/// 判定は O(log(n + 1)) 回（`n` は範囲の長さ）。
 ///
-/// # パニック
-///
-/// 区間の始端が終端より大きいときにパニックする。
+/// ```
+/// use competition::last_true;
+/// assert_eq!(last_true(0..100, |x| x * x <= 20), Some(4)); // 4 * 4 <= 20 < 5 * 5
+/// assert_eq!(last_true(0..100, |x| x < 0), None);
+/// ```
 pub fn last_true<T: BinarySearchInteger>(
     range: Range<T>,
     mut predicate: impl FnMut(T) -> bool,
@@ -84,25 +89,54 @@ fn partition_point<T: BinarySearchInteger>(
     lo
 }
 
-/// 整数の半開区間に境界探索を追加する拡張トレイト。
+/// 整数の範囲から `(l..r).first_true(p)`・`(l..r).last_true(p)` を呼べるようにするトレイト。
 pub trait BinarySearchRangeExt {
     /// 区間の端点と判定に使う整数型。
     type Integer: BinarySearchInteger;
 
-    /// 最初に真となる値を返す。前提条件と挙動は [`first_true`] と同じ。
+    /// この範囲の中で `predicate` が初めて真になる値を返す。なければ範囲の終端を返す。
+    ///
+    /// `predicate` は、範囲の中で偽から真へ一度だけ切り替わる（全部が偽、全部が真でもよい）こと。
+    /// 終端は判定しない。空の範囲では判定を呼ばずに終端を返す。始端が終端より大きければパニックする。
+    /// 判定は O(log(n + 1)) 回（`n` は範囲の長さ）。
+    ///
+    /// ```
+    /// use competition::BinarySearchRangeExt;
+    /// let a = [2, 5, 7, 11];
+    /// assert_eq!((0..a.len()).first_true(|i| a[i] >= 5), 1); // 5 以上の最初の位置
+    /// assert_eq!((0..a.len()).first_true(|i| a[i] >= 12), 4); // なければ終端
+    /// ```
     fn first_true(self, predicate: impl FnMut(Self::Integer) -> bool) -> Self::Integer;
 
-    /// 最後に真となる値を返す。前提条件と挙動は [`last_true`] と同じ。
+    /// この範囲の中で `predicate` が最後に真になる値を `Some` で返す。なければ `None` を返す。
+    ///
+    /// `predicate` は、範囲の中で真から偽へ一度だけ切り替わる（全部が真、全部が偽でもよい）こと。
+    /// 終端は判定しない。空の範囲では判定を呼ばずに `None` を返す。始端が終端より大きければパニックする。
+    /// 判定は O(log(n + 1)) 回（`n` は範囲の長さ）。
+    ///
+    /// ```
+    /// use competition::BinarySearchRangeExt;
+    /// assert_eq!((0..100).last_true(|x| x * x <= 20), Some(4)); // 4 * 4 <= 20 < 5 * 5
+    /// assert_eq!((0..100).last_true(|x| x < 0), None);
+    /// ```
     fn last_true(self, predicate: impl FnMut(Self::Integer) -> bool) -> Option<Self::Integer>;
 }
 
 impl<T: BinarySearchInteger> BinarySearchRangeExt for Range<T> {
     type Integer = T;
 
+    /// 範囲 `l..r` の中で `predicate` が初めて真になる値を返す。なければ `r`。
+    ///
+    /// 範囲の中で偽から真へ一度だけ切り替わる（全部が偽、全部が真でもよい）こと。`l > r` ならパニックする。
+    /// 判定は O(log(r - l + 1)) 回。
     fn first_true(self, predicate: impl FnMut(T) -> bool) -> T {
         first_true(self, predicate)
     }
 
+    /// 範囲 `l..r` の中で `predicate` が最後に真になる値を `Some` で返す。なければ `None`。
+    ///
+    /// 範囲の中で真から偽へ一度だけ切り替わる（全部が真、全部が偽でもよい）こと。`l > r` ならパニックする。
+    /// 判定は O(log(r - l + 1)) 回。
     fn last_true(self, predicate: impl FnMut(T) -> bool) -> Option<T> {
         last_true(self, predicate)
     }

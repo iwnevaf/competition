@@ -5,7 +5,7 @@ proc competitionToUint64[T: SomeInteger](n: T): uint64 {.inline.} =
   uint64(n)
 
 proc isPrime*[T: SomeInteger](n: T): bool =
-  ## `n` が素数か。0 と 1 は `false`。`n` が負なら `Defect`。`O(√n)` 時間。
+  ## `n` が素数なら `true` を返す。0 と 1 は `false`。`n` が負なら `Defect`。前処理はいらない。`O(√n)`。
   let n = competitionToUint64(n)
   if n < 2 or n mod 2 == 0: return n == 2
   var p = 3'u64
@@ -15,7 +15,10 @@ proc isPrime*[T: SomeInteger](n: T): bool =
   true
 
 proc factorize*[T: SomeInteger](n: T): seq[(T, int)] =
-  ## `(素数, 指数)` を素数の昇順で返す。1 は空。`n` が 0 以下なら `Defect`。`O(√n)` 時間。
+  ## `n` の素因数分解を、`(素数, 指数)` を素数の昇順に並べた列で返す。`n = 1` なら空。`O(√n)`。
+  ##
+  ## `360 = 2^3 · 3^2 · 5` なら `@[(2, 3), (3, 2), (5, 1)]`。`n` が 0 以下なら `Defect`。
+  ## 前処理はいらない。多数の値を分解するなら `SpfSieve` を使う。
   var n = competitionToUint64(n)
   doAssert n > 0, "0 は素因数分解できない"
   var p = 2'u64
@@ -29,5 +32,7 @@ proc factorize*[T: SomeInteger](n: T): seq[(T, int)] =
   if n > 1: result.add (T(n), 1)
 
 proc divisors*[T: SomeInteger](n: T): seq[T] =
-  ## 正の約数を昇順で返す。`n` が 0 以下なら `Defect`。`O(√n + τ log τ)` 時間（`τ` は約数の個数）。
+  ## `n` の正の約数を、昇順に重複なく並べた列で返す。`O(√n + τ log τ)`（`τ` は約数の個数）。
+  ##
+  ## `12.divisors` は `@[1, 2, 3, 4, 6, 12]`。`n` が 0 以下なら `Defect`。前処理はいらない。
   competitionDivisorsOf(factorize(n))
