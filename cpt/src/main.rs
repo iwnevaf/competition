@@ -90,7 +90,7 @@ fn new(args: Vec<OsString>) -> Result<ExitCode, String> {
                 println!("{NEW_USAGE}");
                 return Ok(ExitCode::SUCCESS);
             }
-            text if text.len() > 1 && text[1..].bytes().all(|b| b == b'f') => force = true,
+            text if text.starts_with("-f") && text[1..].bytes().all(|b| b == b'f') => force = true,
             text if text.starts_with('-') => {
                 return Err(format!("不明な引数 {text}\n{NEW_USAGE}"));
             }

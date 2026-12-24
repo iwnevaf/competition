@@ -223,6 +223,7 @@ cpt bundle <NAME | FILE> [--lang <rust|nim>] [-o <OUT>] [--codeforces] [--librar
 
 - 旧 `scripts/new-contest` と同じ挙動（`cpt/tests/new.rs`）。
 - `-f` の位置（名前の前・後）、`-ff`、`--`。
+- `af`・`ff` のように `-` で始まらない引数は `-f` とみなさず、既にある解答を上書きしない。ASCII でない名前は、何も作らずに失敗する（#154）。
 - 途中で書き込みに失敗しても、それまでに作成した解答が表示される。
 - 雛形の `.gitignore` に `/cases/` がある。
 - 雛形をコピーした直後に、`cpt new` → `cpt bundle` → `cpt test`（ケースを置いた状態）が通る。
