@@ -138,7 +138,7 @@ proc clear*[K](t: var SortedCountTable[K])
 - `t.entries()`（Rust では `use competition::EntriesExt;`、Nim では `t.entries`）は、`iter` と同じ組を同じ順に返す。Rust の `iter` は回数を値で、`entries` は回数も参照で返す。
 - `==` は、すべてのキーの回数が等しいかを返す。作った順序にはよらない。
 - **Rust:** `lookup`・`has_key`・`len` には、それぞれ `use competition::LookupExt;`・`HasKeyExt`・`LenExt` が要る。`for (x, k) in t` と書くと、キーを所有して昇順に走査する。`String` のキーは `t.count("a")`・`t.remove("a")` のように `&str` で引ける（`lookup`・`has_key`・`erase` は `&String` で渡す）。
-- **Nim:** `t.iter` は `rev` で降順にも走査できる。`$` と `hash` も使える。
+- **Nim:** `t.iter` は `rev` で降順にも走査できる。`iter`・`entries` を[走査し終えるまで、表を変更しない](../lazy-iterator/README.md#守ること)。`$` と `hash` も使える。
 
 ```rust
 pub fn count<Q>(&self, key: &Q) -> usize

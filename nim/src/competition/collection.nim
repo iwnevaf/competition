@@ -40,7 +40,7 @@ proc lookup*[K](s: HashSet[K]; key: K): Option[bool] {.inline.} =
   if s.contains(key): result = some(true)
 
 template entries*[T](a: seq[T]): untyped =
-  ## `(添字, 要素)` を添字の昇順に返す。全体で `O(n)`。
+  ## `(添字, 要素)` を添字の昇順に返す。全体で `O(n)`。走査し終えるまで、長さを変えない。
   iter(a).enumerate
 
 template entries*[N, T](a: array[N, T]): untyped =
@@ -48,15 +48,15 @@ template entries*[N, T](a: array[N, T]): untyped =
   iter(a).enumerate
 
 template entries*[T](a: openArray[T]): untyped =
-  ## `(添字, 要素)` を添字の昇順に返す。全体で `O(n)`。
+  ## `(添字, 要素)` を添字の昇順に返す。全体で `O(n)`。走査し終えるまで、長さを変えない。
   iter(a).enumerate
 
 template entries*[K, V](t: Table[K, V]): untyped =
-  ## `(キー, 値)` を順不同で返す。全体で、確保している容量に比例する時間がかかる。
+  ## `(キー, 値)` を順不同で返す。全体で、確保している容量に比例する時間がかかる。走査し終えるまで、追加・削除・`clear` をしない。
   iter(t)
 
 template entries*[K](s: HashSet[K]): untyped =
-  ## `(要素, true)` を順不同で返す。全体で、確保している容量に比例する時間がかかる。
+  ## `(要素, true)` を順不同で返す。全体で、確保している容量に比例する時間がかかる。走査し終えるまで、追加・削除・`clear` をしない。
   iter(s).map(x => (x, true))
 
 proc set*[T](a: var openArray[T]; i: int; val: sink T) {.inline.} =

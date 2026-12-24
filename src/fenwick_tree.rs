@@ -151,7 +151,8 @@ impl<M: Commutative + Group> FenwickTree<M> {
 
     /// `a[i]` と `a[j]` の値を交換する。逆元のある演算（符号付き整数の `Additive` など）で使える。
     ///
-    /// `i` か `j` が `a.len()` 以上なら、何も変更せずにパニックする。O(log n)。差 `a[j] - a[i]` も値の型で表せること。
+    /// `i` か `j` が `a.len()` 以上なら、何も変更せずにパニックする。O(log n)。
+    /// 差 `a[j] - a[i]` と、その逆元 `a[i] - a[j]` も値の型で表せること。符号付き整数の和では、差が型の最小値になってもいけない。
     pub fn swap(&mut self, i: usize, j: usize) {
         assert!(i < self.len() && j < self.len(), "添字が範囲外です");
         if i == j {

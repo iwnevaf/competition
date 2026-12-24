@@ -88,6 +88,7 @@ doAssert t["x"] == 6
 | 値 | `a.lookup(&k)` | `a.lookup(k)` | $k \in K$ なら $a[k]$ を `Some`・`some` で返す。なければ `None`・`none` | `LookupExt` |
 | すべて | `a.entries()` | `a.entries` | $(k, a[k])$ をすべて返すイテレータ。ハッシュ表では順不同、他はキーの昇順 | `EntriesExt` |
 
+- **Nim:** `entries` は元の変数を参照する。[走査し終えるまで、追加・削除・`clear` をしない](../lazy-iterator/README.md#守ること)。
 - `len`・`is_empty` は $O(1)$ 。`entries` の走査は全体で $O(n)$ （ハッシュ表では、確保している容量に比例する）。
 - `lookup` は、Rust では値への参照を、Nim では値の複製を返す。登録がないときの値を決めて読むには、Rust では `a.lookup(&k).copied().unwrap_or(0)`、Nim では `a.lookup(k).get(0)` と書く。
 - 標準の型に同じ名前のメソッド（`Vec::len` など）があれば、`use` しなくてもそれが呼ばれ、結果は同じになる。

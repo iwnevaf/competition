@@ -85,13 +85,13 @@ proc lookup*[K](t: SortedCountTable[K]; key: K): Option[int] {.inline.} =
   t.counts.lookup(key)
 
 template iter*[K](t: SortedCountTable[K]): untyped =
-  ## `(キー, 回数)` をキーの昇順に返す。回数は 1 以上。`rev` も使える。全体で `O(d)`（`d` はキーの種類数）。
+  ## `(キー, 回数)` をキーの昇順に返す。回数は 1 以上。`rev` も使える。全体で `O(d)`（`d` はキーの種類数）。走査し終えるまで、表を変更しない。
   block:
     template view(x: untyped): untyped = competitionWhole(competitionCountsOf(x), (K, int))
     iterFrom(t, view)
 
 template entries*[K](t: SortedCountTable[K]): untyped =
-  ## `(キー, 回数)` をキーの昇順に返す。`iter` と同じ。全体で `O(d)`（`d` はキーの種類数）。
+  ## `(キー, 回数)` をキーの昇順に返す。`iter` と同じ。全体で `O(d)`（`d` はキーの種類数）。走査し終えるまで、表を変更しない。
   iter(t)
 
 proc mode*[K](t: SortedCountTable[K]): Option[(K, int)] {.inline.} =

@@ -117,7 +117,8 @@ proc set*[M](a: var FenwickTree[M]; i: int; x: sink Value(M)) =
 proc swap*[M](a: var FenwickTree[M]; i, j: int) =
   ## `a[i]` と `a[j]` の値を交換する。逆元のある演算（符号付き整数の `Additive` など）で使える。
   ##
-  ## `i` か `j` が範囲外なら、何も変更せずに `Defect`。`O(log n)`。差 `a[j] - a[i]` も値の型で表せること。
+  ## `i` か `j` が範囲外なら、何も変更せずに `Defect`。`O(log n)`。
+  ## 差 `a[j] - a[i]` と、その逆元 `a[i] - a[j]` も値の型で表せること。符号付き整数の和では、差が型の最小値になってもいけない。
   mixin inv, op
   competitionNeedsGroup(M)
   doAssert i in 0 ..< a.data.len and j in 0 ..< a.data.len, "添字が範囲外です"

@@ -19,19 +19,29 @@ fn source_link(line: &str) -> Option<&str> {
     (!label.contains(']') && !target.contains(['(', ')'])).then_some(target)
 }
 
+/// 正本に合わせた例題の文書。
+#[derive(Default)]
+struct Embedded {
+    doc: String,
+    /// コードブロックに載せた正本。
+    sources: Vec<String>,
+    /// コードブロックを除いた部分。
+    prose: String,
+}
+
 /// 各コードブロックの中身を、直前のリンクの参照先の内容に置き換えた文書を返す。
 ///
 /// 直前にリンクのないコードブロックは、入力の形式などを書く `text` のものと、
 /// [`PLANNED`] の行がある文書でだけ許す。`text` のものも、サンプルの節には置けない。
-fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<String, String> {
+fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<Embedded, String> {
     let planned = doc.lines().any(|line| line == PLANNED);
-    let mut result = String::new();
+    let mut result = Embedded::default();
     let mut previous = "";
     let mut samples = false;
     let mut lines = doc.lines().enumerate();
     while let Some((index, line)) = lines.next() {
-        result.push_str(line);
-        result.push('\n');
+        result.doc.push_str(line);
+        result.doc.push('\n');
         if !line.starts_with("```") {
             if line.trim_start().starts_with("```") || line.trim_start().starts_with("~~~") {
                 return Err(format!(
@@ -46,6 +56,8 @@ fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<Str
                 without_block(previous)?;
                 previous = line;
             }
+            result.prose.push_str(line);
+            result.prose.push('\n');
             continue;
         }
         let mut body = String::new();
@@ -62,12 +74,13 @@ fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<Str
         match source_link(previous) {
             Some(target) => {
                 let source = read(target)?;
-                result.push_str(&source);
+                result.sources.push(target.to_string());
+                result.doc.push_str(&source);
                 if !source.is_empty() && !source.ends_with('\n') {
-                    result.push('\n');
+                    result.doc.push('\n');
                 }
             }
-            None if planned || (line == "```text" && !samples) => result.push_str(&body),
+            None if planned || (line == "```text" && !samples) => result.doc.push_str(&body),
             None => {
                 return Err(format!(
                     "{} 行目: コードブロックの直前に、正本へのリンクだけの行がない",
@@ -75,7 +88,7 @@ fn embed(doc: &str, read: impl Fn(&str) -> Result<String, String>) -> Result<Str
                 ));
             }
         }
-        result.push_str("```\n");
+        result.doc.push_str("```\n");
         previous = "";
     }
     without_block(previous)?;
@@ -132,12 +145,21 @@ fn markdown(directory: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// 更新中の文書をほかの検査が読まないように、1 つのテストの中で順に実行する。
 #[test]
-fn code_blocks_match_their_sources() {
+fn documents_match_the_repository() {
+    let documents = code_blocks_match_their_sources();
+    every_source_is_documented(&documents);
+    math_is_rendered_on_github();
+}
+
+/// 例題の文書を正本と比べ、`UPDATE_DOCS=1` なら書き換える。正本に合わせた文書を返す。
+fn code_blocks_match_their_sources() -> Vec<(PathBuf, Embedded)> {
     let update = std::env::var_os("UPDATE_DOCS").is_some_and(|value| value == "1");
     let directory = Path::new("docs/examples");
     let files = markdown(directory);
     assert!(!files.is_empty(), "例題の文書がない");
+    let mut documents = Vec::new();
     for path in files {
         let doc = fs::read_to_string(&path).unwrap();
         let name = path.file_stem().unwrap().to_str().unwrap();
@@ -155,34 +177,34 @@ fn code_blocks_match_their_sources() {
             fs::read_to_string(directory.join(target)).map_err(|err| format!("{target}: {err}"))
         })
         .unwrap_or_else(|err| panic!("{}: {err}", path.display()));
-        if update && doc != expected {
-            fs::write(&path, expected).unwrap();
+        if update && doc != expected.doc {
+            fs::write(&path, &expected.doc).unwrap();
         } else {
             assert!(
-                doc == expected,
+                doc == expected.doc,
                 "{} が正本と異なる。`UPDATE_DOCS=1 cargo test --test example_docs` で更新する",
                 path.display()
             );
         }
+        documents.push((path, expected));
     }
+    documents
 }
 
-#[test]
-fn every_source_is_documented() {
-    let files = markdown(Path::new("docs/examples"));
+/// すべての例題が一覧にあり、すべての提出例とサンプルがどれかの文書に載っていることを確かめる。
+fn every_source_is_documented(documents: &[(PathBuf, Embedded)]) {
     let index = fs::read_to_string("docs/examples/README.md").unwrap();
     let mut embedded = HashSet::new();
     let mut mentioned = String::new();
-    for path in &files {
+    for (path, document) in documents {
         let name = path.file_name().unwrap().to_str().unwrap();
         assert!(
             name == "README.md" || index.contains(&format!("]({name})")),
             "docs/examples/README.md に {name} がない"
         );
         if name != "README.md" {
-            let doc = fs::read_to_string(path).unwrap();
-            embedded.extend(doc.lines().filter_map(source_link).map(String::from));
-            mentioned += &doc;
+            embedded.extend(&document.sources);
+            mentioned += &document.prose;
         }
     }
     let mut directories = vec![PathBuf::from("examples"), PathBuf::from("nim/examples")];
@@ -217,7 +239,6 @@ fn every_source_is_documented() {
     }
 }
 
-#[test]
 fn math_is_rendered_on_github() {
     for directory in ["docs/modules", "docs/examples"] {
         for path in markdown(Path::new(directory)) {
@@ -229,6 +250,10 @@ fn math_is_rendered_on_github() {
             );
         }
     }
+}
+
+#[test]
+fn unrendered_math_finds_full_width_punctuation() {
     let doc = "値、$x$\n値、 $x$、 $y$。\n値、`$x`\n```\n、$x$\n```\n（$x$）\n";
     assert_eq!(unrendered_math(doc), [1, 7]);
 }
@@ -244,8 +269,8 @@ fn embed_replaces_only_linked_blocks() {
     };
     let doc = "本文 [x](b.rs)\n\n[`a.rs`](a.rs)\n\n```rust\nold\n```\n\n終わり\n";
     let expected = "本文 [x](b.rs)\n\n[`a.rs`](a.rs)\n\n```rust\nnew\n\nbody\n```\n\n終わり\n";
-    assert_eq!(embed(doc, read).unwrap(), expected);
-    assert_eq!(embed(expected, read).unwrap(), expected);
+    assert_eq!(embed(doc, read).unwrap().doc, expected);
+    assert_eq!(embed(expected, read).unwrap().doc, expected);
 
     assert!(embed("[`b.rs`](b.rs)\n\n```rust\n```\n", read).is_err());
     assert!(embed("[`a.rs`](a.rs)\n\n```rust\nold\n", read).is_err());
@@ -254,17 +279,17 @@ fn embed_replaces_only_linked_blocks() {
     // 本文に語が出てくるだけでは許さない。
     assert!(embed(&format!("別解は未実装。\n\n{unlinked}"), read).is_err());
     let format = "### 入力\n\n```text\nN\n```\n";
-    assert_eq!(embed(format, read).unwrap(), format);
+    assert_eq!(embed(format, read).unwrap().doc, format);
     assert!(embed(&format!("## サンプル\n\n{format}"), read).is_err());
     let planned = format!("{PLANNED}\n\n{unlinked}");
-    assert_eq!(embed(&planned, read).unwrap(), planned);
+    assert_eq!(embed(&planned, read).unwrap().doc, planned);
 
     // 末尾の空行も含めて載せる。
-    let blank = embed("[a](blank.in)\n\n```text\n```\n", read).unwrap();
+    let blank = embed("[a](blank.in)\n\n```text\n```\n", read).unwrap().doc;
     assert_eq!(blank, "[a](blank.in)\n\n```text\n0\n\n```\n");
     let empty = "[a](empty.out)\n\n```text\n```\n";
-    assert_eq!(embed(empty, read).unwrap(), empty);
-    let open = embed("[a](open.out)\n\n```text\n```\n", read).unwrap();
+    assert_eq!(embed(empty, read).unwrap().doc, empty);
+    let open = embed("[a](open.out)\n\n```text\n```\n", read).unwrap().doc;
     assert_eq!(open, "[a](open.out)\n\n```text\n0\n```\n");
 
     assert!(embed("[a](a.rs)\n\n本文\n", read).is_err());
@@ -272,4 +297,10 @@ fn embed_replaces_only_linked_blocks() {
     assert!(embed("[a](https://example.com)\n\n本文\n", read).is_ok());
     assert!(embed("- x\n\n  ```rust\n  ```\n", read).is_err());
     assert!(embed("~~~rust\n~~~\n", read).is_err());
+
+    // コードブロックの中のリンクは、載せた正本とも、文中のリンクともみなさない。
+    let quoted = embed("```text\n[a](a.rs)\n```\n\n[b](a.rs) の例\n", read).unwrap();
+    assert!(quoted.sources.is_empty());
+    assert_eq!(quoted.prose, "\n[b](a.rs) の例\n");
+    assert_eq!(embed(doc, read).unwrap().sources, ["a.rs"]);
 }

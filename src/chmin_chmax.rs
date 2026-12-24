@@ -45,7 +45,7 @@ pub trait ChminChmax: PartialOrd + Sized {
     /// 自分を、`value` の方が小さければ `value` に置き換え、置き換えたかを返す。
     ///
     /// 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。比較は 1 回だけ行う。
-    /// `dp[i].chmin(dp[j] + cost)` のように同じ配列を読む形はコンパイルできないので、マクロの `chmin!` を使う。
+    /// `dp` が `Vec` のとき、`dp[i].chmin(dp[j] + cost)` のように同じ列を読む形はコンパイルできないので、マクロの `chmin!` を使う。
     fn chmin(&mut self, value: Self) -> bool {
         chmin(self, value)
     }
@@ -53,7 +53,7 @@ pub trait ChminChmax: PartialOrd + Sized {
     /// 自分を、`value` の方が大きければ `value` に置き換え、置き換えたかを返す。
     ///
     /// 等しいときや、`NaN` のように比較できないときは変えずに `false` を返す。比較は 1 回だけ行う。
-    /// `dp[i].chmax(dp[j] + cost)` のように同じ配列を読む形はコンパイルできないので、マクロの `chmax!` を使う。
+    /// `dp` が `Vec` のとき、`dp[i].chmax(dp[j] + cost)` のように同じ列を読む形はコンパイルできないので、マクロの `chmax!` を使う。
     fn chmax(&mut self, value: Self) -> bool {
         chmax(self, value)
     }

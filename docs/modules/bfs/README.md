@@ -115,7 +115,7 @@ proc zeroOneBfsDistance*[W, S](g: Graph[W]; sources: S; t: int): Option[int]
 | `dist` | 長さ $n$ の列。`dist[v]` は $d(v)$ 。到達しなければ `None`・`none` |
 | `parent` | 長さ $n$ の列。`parent[v]` は $v$ の親。始点と、到達しない頂点では `None`・`none` |
 | `parent_edge` ／ `parentEdge` | 長さ $n$ の列。`parent[v]` から $v$ への、最短路で使う辺の添字。親がなければ `None`・`none` |
-| `order` | 到達した頂点を、距離の昇順に並べた列。始点や親は、子より先に来る。同じ距離の頂点は、`bfs` では見つけた順（始点は与えた順）に並び、`zero_one_bfs` では順を決めていない。 |
+| `order` | 到達した頂点を、距離の昇順に並べた列。各頂点の親は、その頂点より先に来る。`bfs` では、始点が与えた順に先頭に並び、同じ距離の頂点は見つけた順に並ぶ。`zero_one_bfs` では、同じ距離の頂点の順を決めていない。重み 0 の辺があると、始点より先に、ほかの始点の子が来ることもある。 |
 
 | Rust | Nim | 返す値 | 計算量 |
 |---|---|---|---|

@@ -86,7 +86,7 @@ for (i, x) in a.iter.enumerate.take(2):
 - `take`・`skip` に負の値、`stepBy` に $0$ 以下の値を渡すと `Defect` になる。
 - **`rev` を使える列:** 範囲、`seq` などの列、`Deque`、`Option`、[`SortedTable`・`SortedSet`](../sorted-table/README.md)、`once`、`windows`・`chunks` と、それらに `map`・`filter`・`filterMap`・`inspect`・`chain`・`rev` をつなげたもの。長さが分かるものは、`enumerate`・`zip`・`take`・`skip`・`stepBy` の後でも使える。それ以外ではコンパイルエラーになる。個数が `high(int)` 以上の範囲では、`enumerate`・`zip`・`stepBy` などの後の `rev` は `Defect` になる。
 - `mapWhile`・`scan` は、`none` になった後も `next` を呼び続けると、残りの要素を処理する（`takeWhile` は終わったままになる）。`for` や結果を取り出す操作では、`none` で終わる。
-- **計算量:** 作る操作は $O(1)$ で、要素を取り出すたびに、つなげた操作の数に比例する時間がかかる（ラムダの計算は別）。範囲と `seq` などの列に対する `skip`・`stepBy` は、飛ばす個数によらず $O(1)$ で進む。`map`・`filter` などの後では、1 つずつ進める。`filter` などは、条件に合う要素まで進める。
+- **計算量:** 作る操作は $O(1)$ 。回す時間は、返す要素の個数ではなく、元の列から調べる要素の個数で決まる。調べる要素 1 つにつき、つなげた操作の数に比例する時間がかかる（ラムダの計算は別）。範囲と `seq` などの列に対する `skip`・`stepBy` は、飛ばす個数によらず $O(1)$ で進む。`map`・`filter` などの後では、1 つずつ進める。`filter` などは、条件に合う要素まで進める。
 
 ## 結果を取り出す
 
@@ -116,7 +116,7 @@ for (i, x) in a.iter.enumerate.take(2):
 - 同じ値が複数あるとき、`min` 系は最初、`max` 系は最後の要素を選ぶ。
 - `all`・`any`・`find`・`findMap`・`position` は、答えが決まったら残りの要素を計算しない。
 - `nth(i)` は、 $i < 0$ なら `Defect` になる。
-- **計算量:** 最後まで回す操作は、取り出す要素の個数を $n$ として $O(n)$ 。`nth(i)` は $O(i)$ で、範囲と `seq` などの列では $O(1)$ 。途中で打ち切る操作は、調べた個数に比例する。ハッシュ表への `collect` は期待 $O(n)$ 、`SortedSet`・`SortedTable` へは $O(n \log n)$ 。
+- **計算量:** 元の列から調べる要素の個数を $m$ として、どの操作も $O(m)$ 。最後まで回す操作では、結果が空でも、元の列の全要素を調べる。途中で打ち切る操作では、答えが決まるまでに調べた個数になる。`nth(i)` は、範囲や `seq` などの列に直接使えば $O(1)$ で、`filter` の後では条件に合う $i + 1$ 個目まで調べる。集める要素の個数を $n$ として、ハッシュ表への `collect` は期待 $O(n)$ 、`SortedSet`・`SortedTable` へは $O(n \log n)$ の時間が加わる。
 - `collect(HashSet)`・`collect(Table)`・`collect(Deque)` には、それぞれ `std/sets`・`std/tables`・`std/deques` の `import` が要る。`collect(Table)` は組の列を集め、同じキーでは後の値が残る。
 - `for (i, x) in it.enumerate:` のように回せる。`seq` のような重い値を持つ組を `for` で分解すると、要素ごとに複製する。避けたいときは `forEach` を使う。
 
@@ -182,7 +182,7 @@ doAssert it.collect == @[5]
 - `flatMap` のラムダが返すイテレータでは、上に加えて、ラムダの引数とラムダの中で宣言した `let` も捕捉してよい。捕捉ではなく `iter` で参照するのは許されない。`x => (let t = f(x); t.iter)` ではなく `x => f(x).iter` と書く。
 - 一時的な値から作った `windows`・`chunks` の要素（ビュー）は、イテレータより長く使わない。`f(x).windows(2).collect` の結果は使えない。
 - 一時的な値から借りたもの（`f(x).get.iter`、`{1: @[2]}.toTable[1].iter`）は、変数と区別できない。先に `let` に入れる。
-- 使っている間は、元の `seq` の長さを変えない。
+- **使い終えるまで、元のコレクションを変更しない。** `seq` の長さを変えること、`Table`・`HashSet`・`Deque`・`SortedTable`・`SortedSet`・`SortedCountTable` への追加・削除・`clear`、変数への別の値の代入が当てはまる。`entries` で回すときも同じである。走査しながら更新するには、先に `let keys = t.iter.map((k, _) => k).collect` のように必要なものを取り出し、その列を回す。
 
 ```nim
 proc multiples(k: int): auto = (0 ..< 4).iter.map(x => x * k)   # よい

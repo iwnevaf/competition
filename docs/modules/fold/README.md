@@ -2,13 +2,13 @@
 
 列の連続する区間の値を、演算で左から順にまとめる。[`PrefixSums`](../prefix-sums/README.md)・[`SegmentTree`](../segment-tree/README.md)・[`FenwickTree`](../fenwick-tree/README.md) に共通の操作で、データ構造を差し替えても、照会の行は `a.fold(l..r)` のまま変わらない。
 
-**使い分け:** 次の表から、更新の有無と演算の性質で選ぶ。演算の性質は[代数構造](../algebra/README.md#可換性と逆元)で説明する。
+**使い分け:** 次の表から、更新の有無と演算の性質で選ぶ。演算は、どれも結合則を満たすものとする。演算の性質は[代数構造](../algebra/README.md#可換性と逆元)で説明する。
 
 | 更新 | 演算に必要な性質 | データ構造 | 照会 | 更新 1 回 |
 |---|---|---|---|---|
-| なし | 逆元がある | [`PrefixSums`](../prefix-sums/README.md) | $O(1)$ | — |
-| 一点を足す | 可換で、逆元がある | [`FenwickTree`](../fenwick-tree/README.md) | $O(\log n)$ | $O(\log n)$ |
-| 一点を置き換える | 結合則だけ | [`SegmentTree`](../segment-tree/README.md) | $O(\log n)$ | $O(\log n)$ |
+| なし | 群（単位元と逆元がある） | [`PrefixSums`](../prefix-sums/README.md) | $O(1)$ | — |
+| 一点を足す | 可換群（可換で、単位元と逆元がある） | [`FenwickTree`](../fenwick-tree/README.md) | $O(\log n)$ | $O(\log n)$ |
+| 一点を置き換える | モノイド（単位元がある） | [`SegmentTree`](../segment-tree/README.md) | $O(\log n)$ | $O(\log n)$ |
 
 逆元のない可換な演算（`Min`・`Max` など）の `FenwickTree` では、先頭からの区間を集約する `prefix_fold`・`prefixFold` だけを使える。
 

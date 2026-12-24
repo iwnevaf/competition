@@ -1163,14 +1163,15 @@ proc iter*[A, B: Ordinal](a: HSlice[A, B]): auto {.inline.} =
 
 template iter*[K, V](t: Table[K, V]): untyped =
   ## 組 `(キー, 値)` を返すイテレータを作る。順序は決まっていない。
+  ## 使い終えるまで、表に追加・削除・`clear` をしない。
   iterFrom(t, competitionTableOf)
 
 template iter*[K](t: HashSet[K]): untyped =
-  ## 要素を返すイテレータを作る。順序は決まっていない。
+  ## 要素を返すイテレータを作る。順序は決まっていない。使い終えるまで、集合に追加・削除・`clear` をしない。
   iterFrom(t, competitionSetOf)
 
 template iter*[T](a: Deque[T]): untyped =
-  ## 要素を先頭から順に返すイテレータを作る。
+  ## 要素を先頭から順に返すイテレータを作る。使い終えるまで、`a` に追加・削除・`clear` をしない。
   iterFrom(a, competitionDequeOf)
 
 template iter*[T](a: Option[T]): untyped =
@@ -1752,7 +1753,9 @@ proc last*[X: Iter](it: X): Option[IterItem(X)] {.inline.} =
   competitionPick(it, x, y, true)
 
 proc nth*[X: Iter](it: X; n: int): Option[IterItem(X)] {.inline.} =
-  ## 0 から数えて `n` 番目の要素を `some` で返す。なければ `none`。`n < 0` は `Defect`。`it` は進まない。範囲や `seq` では `O(1)`。
+  ## 0 から数えて `n` 番目の要素を `some` で返す。なければ `none`。`n < 0` は `Defect`。`it` は進まない。
+  ##
+  ## 範囲や `seq` に直接使えば `O(1)`。`filter` などの後では、元の列から調べた要素の個数に比例する。
   doAssert n >= 0, "nth の番号は 0 以上"
   mixin next
   var c = it
