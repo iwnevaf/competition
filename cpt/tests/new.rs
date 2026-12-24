@@ -96,6 +96,35 @@ fn applies_template_without_overwriting() {
 }
 
 #[test]
+fn names_of_f_are_not_force() {
+    let temp = Temp::new("force-name");
+    let contest = temp.0.join("contest");
+    let run = |args: &[&str]| cpt(&contest, &temp.0, args);
+    let solution = fs::read_to_string(template().join("src/bin/a.rs")).unwrap();
+    let path = |name: &str| contest.join(format!("src/bin/{name}.rs"));
+    assert!(run(&["new", "a"]).status.success());
+    fs::write(path("a"), "solved").unwrap();
+
+    // 2 文字目以降がすべて f でも、- で始まらなければ問題名とみなす。
+    for name in ["f", "af", "ff", "aff"] {
+        assert!(run(&["new", "a", name]).status.success(), "{name}");
+        assert_eq!(fs::read_to_string(path("a")).unwrap(), "solved", "{name}");
+        assert_eq!(fs::read_to_string(path(name)).unwrap(), solution, "{name}");
+    }
+    fs::write(path("af"), "solved").unwrap();
+    assert!(run(&["new", "-f", "af"]).status.success());
+    assert_eq!(fs::read_to_string(path("af")).unwrap(), solution);
+
+    // -f に似た引数と ASCII でない名前は、何も書かずに失敗する。
+    for arg in ["-", "--f", "-fx", "-あ", "あ", "あf", "éf"] {
+        let output = run(&["new", "a", "d", arg]);
+        assert_eq!(output.status.code(), Some(2), "{arg}");
+        assert_eq!(fs::read_to_string(path("a")).unwrap(), "solved", "{arg}");
+        assert!(!path("d").exists(), "{arg}");
+    }
+}
+
+#[test]
 fn reports_files_created_before_failure() {
     let temp = Temp::new("partial");
     let contest = temp.0.join("contest");
