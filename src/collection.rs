@@ -40,9 +40,9 @@ pub fn is_empty<C: IsEmptyExt + ?Sized>(a: &C) -> bool {
 
 /// キーが登録済みかを返す。
 pub trait HasKeyExt: CollectionTypes {
-    /// キーが登録済みかを返す。
-    /// 列では添字が範囲内かを調べる。
-    /// 列は O(1)、ハッシュ表は期待償却 O(1)、木・回数表は登録数に対して対数時間。
+    /// `key` が登録済み（列では添字が範囲内）なら `true` を返す。
+    /// `Vec`・スライス・`PrefixSums`・`SegmentTree`・`FenwickTree` は O(1)、
+    /// ハッシュ表は期待償却 O(1)、`BTreeMap`・`BTreeSet`・`CountTable` は O(log n)。
     fn has_key(&self, key: &Self::Key) -> bool;
 }
 
@@ -53,10 +53,10 @@ pub fn has_key<C: HasKeyExt + ?Sized>(a: &C, k: &C::Key) -> bool {
 
 /// 登録値を借用する。
 pub trait LookupExt: CollectionTypes {
-    /// 登録値を借用する。
-    /// 未登録・範囲外なら `None`。
+    /// `key` の現在の値を `Some(&a[key])` で返す。未登録・範囲外なら `None`。
     /// 集合の登録値は `true`。
-    /// 列は O(1)、ハッシュ表は期待償却 O(1)、木・回数表は登録数に対して対数時間。
+    /// `Vec`・スライス・`PrefixSums`・`SegmentTree`・`FenwickTree` は O(1)、
+    /// ハッシュ表は期待償却 O(1)、`BTreeMap`・`BTreeSet`・`CountTable` は O(log n)。
     fn lookup(&self, key: &Self::Key) -> Option<&Self::Value>;
 }
 
@@ -127,11 +127,12 @@ pub fn fold<C: FoldExt + ?Sized>(a: &C, range: impl RangeBounds<usize>) -> C::Va
 
 /// 型ごとの登録規則に従って代入する。
 pub trait SetExt: CollectionTypes {
-    /// 指定した値を代入する。
+    /// `a[key] ← value`。`key` の値を `value` に置き換える。
     /// Map は 0 や `false` も登録し、集合の `false` と回数表の 0 は登録を消す。
     /// 回数表は総数が `usize` に収まること。
     /// 列の範囲外は変更前にパニックする。
-    /// 列は O(1)、ハッシュ表は期待償却 O(1)、木・回数表は登録数に対して対数時間。
+    /// `Vec`・スライスは O(1)、ハッシュ表は期待償却 O(1)、
+    /// `SegmentTree`・`FenwickTree`・`BTreeMap`・`BTreeSet`・`CountTable` は O(log n)。
     fn set(&mut self, key: Self::Key, value: Self::Value);
 }
 
@@ -195,11 +196,12 @@ pub fn set<C: SetExt + ?Sized>(a: &mut C, k: C::Key, v: C::Value) {
 /// require::<std::collections::BTreeMap<usize, Value>>();
 /// ```
 pub trait AddAtExt: CollectionTypes {
-    /// 登録値に `+=` で加算する。
+    /// `a[key] ← a[key] + delta`。`key` の値に `delta` を加える。
     /// 未登録の Map は増分をそのまま登録する。
     /// 回数表は 0 件を無視し、総数が `usize` に収まること。
     /// 列の範囲外は変更前にパニックする。
-    /// 列は O(1)、ハッシュ表は期待償却 O(1)、木・回数表は登録数に対して対数時間。
+    /// `Vec`・スライスは O(1)、ハッシュ表は期待償却 O(1)、
+    /// `SegmentTree`・`FenwickTree`・`BTreeMap`・`CountTable` は O(log n)。
     fn add_at(&mut self, key: Self::Key, delta: Self::Value);
 }
 
@@ -270,10 +272,11 @@ pub fn add_at<C: AddAtExt + ?Sized>(a: &mut C, k: C::Key, delta: C::Value) {
 /// require::<std::collections::BTreeMap<usize, Value>>();
 /// ```
 pub trait ChminAtExt: CollectionTypes {
-    /// 未登録の Map には候補を挿入し、登録済みなら候補が現在値より小さいときだけ置換する。
-    /// 挿入・置換したときだけ `true`。
+    /// `value < a[key]` のときだけ `a[key] ← value` とし、置き換えたら `true` を返す。
+    /// 未登録の Map には `value` を挿入して `true` を返す。
     /// 列の範囲外は変更前にパニックする。
-    /// 列は O(1)、ハッシュ表は期待償却 O(1)、木は登録数に対して対数時間。
+    /// `Vec`・スライスは O(1)、ハッシュ表は期待償却 O(1)、
+    /// `SegmentTree`・`FenwickTree`・`BTreeMap` は O(log n)。
     fn chmin_at(&mut self, key: Self::Key, value: Self::Value) -> bool;
 }
 
@@ -344,10 +347,11 @@ pub fn chmin_at<C: ChminAtExt + ?Sized>(a: &mut C, k: C::Key, v: C::Value) -> bo
 /// require::<std::collections::BTreeMap<usize, Value>>();
 /// ```
 pub trait ChmaxAtExt: CollectionTypes {
-    /// 未登録の Map には候補を挿入し、登録済みなら候補が現在値より大きいときだけ置換する。
-    /// 挿入・置換したときだけ `true`。
+    /// `value > a[key]` のときだけ `a[key] ← value` とし、置き換えたら `true` を返す。
+    /// 未登録の Map には `value` を挿入して `true` を返す。
     /// 列の範囲外は変更前にパニックする。
-    /// 列は O(1)、ハッシュ表は期待償却 O(1)、木は登録数に対して対数時間。
+    /// `Vec`・スライスは O(1)、ハッシュ表は期待償却 O(1)、
+    /// `SegmentTree`・`FenwickTree`・`BTreeMap` は O(log n)。
     fn chmax_at(&mut self, key: Self::Key, value: Self::Value) -> bool;
 }
 
@@ -399,9 +403,9 @@ pub fn chmax_at<C: ChmaxAtExt + ?Sized>(a: &mut C, k: C::Key, v: C::Value) -> bo
 /// require::<competition::CountTable<usize>>();
 /// ```
 pub trait SwapExt: CollectionTypes<Key = usize> {
-    /// 列の 2 位置を交換する。
+    /// `a[i]` と `a[j]` の値を交換する。
     /// 同じ位置なら何もせず、どちらかが範囲外なら変更前にパニックする。
-    /// O(1)。
+    /// `Vec`・スライスは O(1)、`SegmentTree`・`FenwickTree` は O(log n)。
     fn swap(&mut self, i: usize, j: usize);
 }
 

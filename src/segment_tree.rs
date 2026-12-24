@@ -22,7 +22,7 @@ use std::ops::{Index, RangeBounds};
 /// | `a[i]` | 現在の値を読む |
 ///
 /// 添字は 0 始まりで、長さは構築後に変わらない。計算量は、演算を O(1) とした場合の値。
-/// 集約した値と、その計算の途中で作る値は、値の型で表せること。
+/// 構築と更新では、照会しない区間の値も計算する。連続するどの区間の値も、値の型で表せること。
 ///
 /// ```
 /// use competition::{AddAtExt, Additive, SegmentTree};
@@ -36,18 +36,6 @@ use std::ops::{Index, RangeBounds};
 ///
 /// `a[i] = x` や `a[i] += x` とは書けない。現在の値から計算して代入するときは
 /// `a.set(i, f(&a[i]))` と書く。
-///
-/// ```compile_fail,E0594
-/// use competition::{Additive, SegmentTree};
-/// let mut a = SegmentTree::new([1_i64], Additive::new());
-/// a[0] = 2;
-/// ```
-///
-/// ```compile_fail,E0594
-/// use competition::{Additive, SegmentTree};
-/// let mut a = SegmentTree::new([1_i64], Additive::new());
-/// a[0] += 2;
-/// ```
 #[derive(Clone, Debug)]
 pub struct SegmentTree<M: Monoid> {
     len: usize,
@@ -86,7 +74,7 @@ impl<M: Monoid> SegmentTree<M> {
         tree
     }
 
-    /// 長さ `n` で、全要素が単位元 `e` の木を作る。O(n)。
+    /// 長さ `n` で、全要素が演算の単位元（`Additive` なら 0）の木を作る。O(n)。
     ///
     /// ```
     /// use competition::{Additive, SegmentTree};
@@ -100,16 +88,16 @@ impl<M: Monoid> SegmentTree<M> {
 
     /// `a[i] ← x`。位置 `i` の値を `x` に置き換える。
     ///
-    /// `i >= n` なら、何も変更せずにパニックする。O(log n)。
+    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
     pub fn set(&mut self, i: usize, x: M::Value) {
         self.check(i);
         self.nodes[self.size + i] = x;
         self.pull_ancestors(i);
     }
 
-    /// `a[i] ← a[i] · x`。位置 `i` の値に、右から `x` を演算する。
+    /// `a[i] ← a[i] · x`。`·` は木に渡した演算（`Additive` なら `+`、`Min` なら `min`）。
     ///
-    /// `i >= n` なら、何も変更せずにパニックする。O(log n)。
+    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
     ///
     /// ```
     /// use competition::{Max, SegmentTree};
@@ -125,7 +113,7 @@ impl<M: Monoid> SegmentTree<M> {
 
     /// `a[i]` と `a[j]` の値を交換する。`i == j` なら何もしない。
     ///
-    /// `i >= n` か `j >= n` なら、何も変更せずにパニックする。O(log n)。
+    /// `i` か `j` が `a.len()` 以上なら、何も変更せずにパニックする。O(log n)。
     pub fn swap(&mut self, i: usize, j: usize) {
         self.check(i);
         self.check(j);
@@ -139,8 +127,10 @@ impl<M: Monoid> SegmentTree<M> {
 
     /// 区間 `[l, r)` の値を左から順に演算した `a[l] · a[l+1] · … · a[r-1]` を返す。
     ///
+    /// `·` は木に渡した演算（`Additive` なら `+`、`Min` なら `min`）。
     /// `a.fold(l..r)` のほか、`..`・`l..`・`..r`・`l..=r` などの範囲を渡せる。
-    /// 空の区間（`l == r`）では単位元 `e` を返す。`l > r` か `r > n` ならパニックする。O(log n)。
+    /// 空の区間（`l == r`）では単位元（`Additive` なら 0、`Min` なら型の最大値、`Max` なら型の最小値）を返す。
+    /// `l > r` か `r > a.len()` ならパニックする。O(log n)。
     ///
     /// ```
     /// use competition::{Additive, SegmentTree};
@@ -168,24 +158,24 @@ impl<M: Monoid> SegmentTree<M> {
         self.monoid.op(&left, &right)
     }
 
-    /// 列の全体を演算した `a[0] · a[1] · … · a[n-1]` への参照を返す。
+    /// 列の全体を左から順に演算した値への参照を返す。O(1)。
     ///
-    /// `a.fold(..)` と同じ値を O(1) で返す。空の列では単位元 `e`。
+    /// 値は `a.fold(..)` と同じ。空の列では演算の単位元（`Additive` なら 0）。
     pub fn fold_all(&self) -> &M::Value {
         &self.nodes[1]
     }
 
-    /// 列の長さ `n` を返す。O(1)。
+    /// 列の長さを返す。O(1)。
     pub fn len(&self) -> usize {
         self.len
     }
 
-    /// `n == 0` なら `true` を返す。O(1)。
+    /// 長さが 0 なら `true` を返す。O(1)。
     pub fn is_empty(&self) -> bool {
         self.len == 0
     }
 
-    /// 現在の列 `[a[0], a[1], …, a[n-1]]` をスライスとして返す。O(1)。
+    /// 現在の列 `[a[0], a[1], …]` をスライスとして返す。O(1)。
     pub fn as_slice(&self) -> &[M::Value] {
         &self.nodes[self.size..self.size + self.len]
     }
@@ -246,7 +236,7 @@ impl<I: Iterator> SegmentTreeExt for I {}
 impl<M: Monoid> Index<usize> for SegmentTree<M> {
     type Output = M::Value;
 
-    /// `a[i]` の現在の値への参照を返す。`i >= n` ならパニックする。O(1)。
+    /// `a[i]` の現在の値への参照を返す。`i >= a.len()` ならパニックする。O(1)。
     fn index(&self, index: usize) -> &M::Value {
         &self.as_slice()[index]
     }
@@ -270,14 +260,14 @@ impl<M: Monoid> IsEmptyExt for SegmentTree<M> {
 }
 
 impl<M: Monoid> HasKeyExt for SegmentTree<M> {
-    /// `key` が有効な添字（`key < n`）なら `true` を返す。O(1)。
+    /// `key` が有効な添字（`key < a.len()`）なら `true` を返す。O(1)。
     fn has_key(&self, key: &usize) -> bool {
         *key < self.len
     }
 }
 
 impl<M: Monoid> LookupExt for SegmentTree<M> {
-    /// `key < n` なら `Some(&a[key])`、範囲外なら `None` を返す。O(1)。
+    /// `key < a.len()` なら `Some(&a[key])`、範囲外なら `None` を返す。O(1)。
     fn lookup(&self, key: &usize) -> Option<&M::Value> {
         self.as_slice().get(*key)
     }
@@ -317,11 +307,11 @@ impl<T> AddAtExt for SegmentTree<Additive<T>>
 where
     Additive<T>: Monoid<Value = T>,
 {
-    /// `a[key] ← a[key] + delta`。位置 `key` の値に `delta` を加える。
+    /// `a[i] ← a[i] + x`。位置 `i` の値に `x` を加える。
     ///
-    /// `key >= n` なら、何も変更せずにパニックする。O(log n)。
-    fn add_at(&mut self, key: usize, delta: T) {
-        self.op_at(key, delta);
+    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
+    fn add_at(&mut self, i: usize, x: T) {
+        self.op_at(i, x);
     }
 }
 
@@ -329,14 +319,14 @@ impl<T: PartialOrd> ChminAtExt for SegmentTree<Min<T>>
 where
     Min<T>: Monoid<Value = T>,
 {
-    /// `value < a[key]` のときだけ `a[key] ← value` とする。
+    /// `x < a[i]` のときだけ `a[i] ← x` とする。
     ///
     /// 置き換えたら `true`、そうでなければ `false` を返す。
-    /// `key >= n` なら、何も変更せずにパニックする。O(log n)。
-    fn chmin_at(&mut self, key: usize, value: T) -> bool {
-        let update = value < self[key];
+    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
+    fn chmin_at(&mut self, i: usize, x: T) -> bool {
+        let update = x < self[i];
         if update {
-            self.set(key, value);
+            self.set(i, x);
         }
         update
     }
@@ -346,14 +336,14 @@ impl<T: PartialOrd> ChmaxAtExt for SegmentTree<Max<T>>
 where
     Max<T>: Monoid<Value = T>,
 {
-    /// `value > a[key]` のときだけ `a[key] ← value` とする。
+    /// `x > a[i]` のときだけ `a[i] ← x` とする。
     ///
     /// 置き換えたら `true`、そうでなければ `false` を返す。
-    /// `key >= n` なら、何も変更せずにパニックする。O(log n)。
-    fn chmax_at(&mut self, key: usize, value: T) -> bool {
-        let update = value > self[key];
+    /// `i >= a.len()` なら、何も変更せずにパニックする。O(log n)。
+    fn chmax_at(&mut self, i: usize, x: T) -> bool {
+        let update = x > self[i];
         if update {
-            self.set(key, value);
+            self.set(i, x);
         }
         update
     }

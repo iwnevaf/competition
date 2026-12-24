@@ -23,7 +23,7 @@ type SegmentTree*[M] = object
   ## - `a[i]`: 現在の値を読む。
   ##
   ## 添字は 0 始まりで、長さは構築後に変わらない。計算量は、演算を `O(1)` とした場合の値。
-  ## 集約した値と、その計算の途中で作る値は、値の型で表せること。
+  ## 構築と更新では、照会しない区間の値も計算する。連続するどの区間の値も、値の型で表せること。
   ## `a[i] = x` とは書けない。現在の値から計算して代入するときは `a.set(i, f(a[i]))` と書く。
   ##
   ## ```nim
@@ -78,7 +78,7 @@ proc segmentTree*[C, M](values: C; m: M): SegmentTree[M] =
   competitionInitSegmentTree(m, values.iter.collect)
 
 proc initSegmentTree*[M](n: int; m: M): SegmentTree[M] =
-  ## 長さ `n` で、全要素が単位元 `e` の木を作る。`O(n)`。`n < 0` なら `Defect`。
+  ## 長さ `n` で、全要素が演算の単位元（`Additive` なら 0）の木を作る。`O(n)`。`n < 0` なら `Defect`。
   ##
   ## ```nim
   ## let a = initSegmentTree(3, Additive[int]())
@@ -89,15 +89,15 @@ proc initSegmentTree*[M](n: int; m: M): SegmentTree[M] =
 proc set*[M](a: var SegmentTree[M]; i: int; x: sink Value(M)) =
   ## `a[i] ← x`。位置 `i` の値を `x` に置き換える。
   ##
-  ## 範囲外（`i < 0` か `i >= n`）なら、何も変更せずに `Defect`。`O(log n)`。
+  ## 範囲外（`i < 0` か `i >= a.len`）なら、何も変更せずに `Defect`。`O(log n)`。
   doAssert i in 0 ..< a.data.len, "添字が範囲外です"
   a.data[i] = x
   a.competitionPull(i)
 
 proc opAt*[M](a: var SegmentTree[M]; i: int; x: Value(M)) =
-  ## `a[i] ← a[i] · x`。位置 `i` の値に、右から `x` を演算する。
+  ## `a[i] ← a[i] · x`。`·` は木に渡した演算（`Additive` なら `+`、`Min` なら `min`）。
   ##
-  ## 範囲外（`i < 0` か `i >= n`）なら、何も変更せずに `Defect`。`O(log n)`。
+  ## 範囲外（`i < 0` か `i >= a.len`）なら、何も変更せずに `Defect`。`O(log n)`。
   mixin op
   doAssert i in 0 ..< a.data.len, "添字が範囲外です"
   let value = op(a.monoid, a.data[i], x)
@@ -117,8 +117,10 @@ proc swap*[M](a: var SegmentTree[M]; i, j: int) =
 proc fold*[M, A, B](a: SegmentTree[M]; range: HSlice[A, B]): Value(M) =
   ## 区間 `[l, r)` の値を左から順に演算した `a[l] · a[l+1] · … · a[r-1]` を返す。
   ##
+  ## `·` は木に渡した演算（`Additive` なら `+`、`Min` なら `min`）。
   ## `a.fold(l ..< r)` のほか、両端を含む `l .. r`、末尾までの `l .. ^1` を渡せる。
-  ## 空の区間（`l == r`）では単位元 `e` を返す。`l < 0`・`l > r`・`r > n` なら `Defect`。`O(log n)`。
+  ## 空の区間（`l == r`）では単位元（`Additive` なら 0、`Min` なら型の最大値、`Max` なら型の最小値）を返す。
+  ## `l < 0`・`l > r`・`r > a.len` なら `Defect`。`O(log n)`。
   ##
   ## ```nim
   ## let a = [3, 1, 4, 1].segmentTree(Additive[int]())
@@ -144,37 +146,37 @@ proc fold*[M, A, B](a: SegmentTree[M]; range: HSlice[A, B]): Value(M) =
   op(a.monoid, left, right)
 
 proc fold*[M](a: SegmentTree[M]): Value(M) {.inline.} =
-  ## 列の全体を演算した `a[0] · a[1] · … · a[n-1]` を返す。空の列では単位元 `e`。`O(log n)`。
+  ## 列の全体を左から順に演算した値を返す。空の列では演算の単位元（`Additive` なら 0）。`O(log n)`。
   a.fold(0 ..< a.data.len)
 
 proc foldAll*[M](a: SegmentTree[M]): lent Value(M) {.inline.} =
-  ## 列の全体を演算した `a[0] · a[1] · … · a[n-1]` を `O(1)` で返す。空の列では単位元 `e`。
+  ## 列の全体を左から順に演算した値を `O(1)` で返す。空の列では演算の単位元（`Additive` なら 0）。
   if a.size > 1: return a.nodes[1]
   if a.data.len > 0: return a.data[0]
   a.nodes[0]
 
 proc len*[M](a: SegmentTree[M]): int {.inline.} =
-  ## 列の長さ `n` を返す。`O(1)`。
+  ## 列の長さを返す。`O(1)`。
   a.data.len
 
 proc isEmpty*[M](a: SegmentTree[M]): bool {.inline.} =
-  ## `n == 0` なら `true` を返す。`O(1)`。
+  ## 長さが 0 なら `true` を返す。`O(1)`。
   a.data.len == 0
 
 proc values*[M](a: SegmentTree[M]): lent seq[Value(M)] {.inline.} =
-  ## 現在の列 `@[a[0], a[1], …, a[n-1]]` を返す。`O(1)`。
+  ## 現在の列 `@[a[0], a[1], …]` を返す。`O(1)`。`let` や `var` で受けると複製する。
   a.data
 
 proc `[]`*[M](a: SegmentTree[M]; i: int): lent Value(M) {.inline.} =
-  ## `a[i]` の現在の値を返す。範囲外なら `Defect`。`O(1)`。
+  ## `a[i]` の現在の値を返す。範囲外なら `Defect`（`-d:danger` では検査しない）。`O(1)`。
   a.data[i]
 
 proc hasKey*[M](a: SegmentTree[M]; i: int): bool {.inline.} =
-  ## `i` が有効な添字（`0 <= i < n`）なら `true` を返す。`O(1)`。
+  ## `i` が有効な添字（`0 <= i < a.len`）なら `true` を返す。`O(1)`。
   i in 0 ..< a.data.len
 
 proc lookup*[M](a: SegmentTree[M]; i: int): Option[Value(M)] {.inline.} =
-  ## `0 <= i < n` なら `some(a[i])`、範囲外なら `none` を返す。値は複製する。`O(1)`。
+  ## `0 <= i < a.len` なら `some(a[i])`、範囲外なら `none` を返す。値は複製する。`O(1)`。
   if a.hasKey(i): result = some(a.data[i])
 
 proc competitionSegmentTreeEntries[M](a: SegmentTree[M]): auto {.inline.} = a.data.iter.enumerate
@@ -186,14 +188,14 @@ template entries*[M](a: SegmentTree[M]): untyped =
 proc addAt*[T](a: var SegmentTree[Additive[T]]; i: int; delta: T) =
   ## `a[i] ← a[i] + delta`。位置 `i` の値に `delta` を加える。
   ##
-  ## 範囲外（`i < 0` か `i >= n`）なら、何も変更せずに `Defect`。`O(log n)`。
+  ## 範囲外（`i < 0` か `i >= a.len`）なら、何も変更せずに `Defect`。`O(log n)`。
   a.opAt(i, delta)
 
 proc chminAt*[T](a: var SegmentTree[Min[T]]; i: int; x: T): bool {.discardable.} =
   ## `x < a[i]` のときだけ `a[i] ← x` とする。
   ##
   ## 置き換えたら `true`、そうでなければ `false` を返す。戻り値は捨ててよい。
-  ## 範囲外（`i < 0` か `i >= n`）なら、何も変更せずに `Defect`。`O(log n)`。
+  ## 範囲外（`i < 0` か `i >= a.len`）なら、何も変更せずに `Defect`。`O(log n)`。
   mixin `<`
   doAssert i in 0 ..< a.data.len, "添字が範囲外です"
   result = x < a.data[i]
@@ -203,7 +205,7 @@ proc chmaxAt*[T](a: var SegmentTree[Max[T]]; i: int; x: T): bool {.discardable.}
   ## `x > a[i]` のときだけ `a[i] ← x` とする。
   ##
   ## 置き換えたら `true`、そうでなければ `false` を返す。戻り値は捨ててよい。
-  ## 範囲外（`i < 0` か `i >= n`）なら、何も変更せずに `Defect`。`O(log n)`。
+  ## 範囲外（`i < 0` か `i >= a.len`）なら、何も変更せずに `Defect`。`O(log n)`。
   mixin `<`
   doAssert i in 0 ..< a.data.len, "添字が範囲外です"
   result = a.data[i] < x

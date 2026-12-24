@@ -47,6 +47,19 @@ mod prime_field;
 mod prime_sieve;
 mod rational;
 mod scanner;
+/// 要素を直接書き換えると祖先の集約値を更新できないので、添字での代入は許さない。
+///
+/// ```compile_fail,E0594
+/// use competition::{Additive, SegmentTree};
+/// let mut a = SegmentTree::new([1_i64], Additive::new());
+/// a[0] = 2;
+/// ```
+///
+/// ```compile_fail,E0594
+/// use competition::{Additive, SegmentTree};
+/// let mut a = SegmentTree::new([1_i64], Additive::new());
+/// a[0] += 2;
+/// ```
 mod segment_tree;
 mod trial_division;
 mod union_find;
