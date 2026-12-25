@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `graph_bfs`）
 
-使うモジュール: [グラフ](../modules/graph/README.md)
+使うモジュール: [グラフ](../modules/graph/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -41,18 +41,14 @@ u_M v_M
 [`examples/graph_bfs.rs`](../../examples/graph_bfs.rs)
 
 ```rust
-use competition::Graph;
+use competition::{Graph, Scanner};
 use std::collections::VecDeque;
 
 /// n (>= 1)、m、1 始まりの無向辺 m 本を読み、頂点 1 からの距離を返す。
 /// 到達できない頂点の距離は -1 とする。
-fn solve(input: &str) -> Vec<i64> {
-    let mut tokens = input
-        .split_whitespace()
-        .map(|s| s.parse::<usize>().unwrap());
-    let n = tokens.next().unwrap();
-    let m = tokens.next().unwrap();
-    let edges = (0..m).map(|_| (tokens.next().unwrap() - 1, tokens.next().unwrap() - 1));
+fn solve(sc: &mut Scanner) -> Vec<i64> {
+    let (n, m) = (sc.usize(), sc.usize());
+    let edges = (0..m).map(|_| (sc.usize1(), sc.usize1()));
     let graph = Graph::undirected(n, edges);
 
     let mut dist = vec![-1; n];
@@ -71,23 +67,26 @@ fn solve(input: &str) -> Vec<i64> {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    for d in solve(&input) {
+    for d in solve(&mut Scanner::new(input)) {
         println!("{d}");
     }
 }
 
 #[test]
 fn distances_include_source_and_unreachable_vertices() {
-    assert_eq!(solve("1 0"), [0]);
+    assert_eq!(solve(&mut Scanner::new("1 0")), [0]);
     assert_eq!(
-        solve("6 5\n2 1\n2 3\n2 3\n3 3\n6 3\n"),
+        solve(&mut Scanner::new("6 5\n2 1\n2 3\n2 3\n3 3\n6 3\n")),
         [0, 1, 2, -1, -1, 3]
     );
 }
 
 #[test]
 fn finds_the_shorter_of_two_paths() {
-    assert_eq!(solve("5 5\n1 2\n1 3\n3 4\n4 5\n2 5\n"), [0, 1, 1, 2, 2]);
+    assert_eq!(
+        solve(&mut Scanner::new("5 5\n1 2\n1 3\n3 4\n4 5\n2 5\n")),
+        [0, 1, 1, 2, 2]
+    );
 }
 ```
 

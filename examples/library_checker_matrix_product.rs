@@ -1,10 +1,10 @@
-use competition::Fp;
+use competition::{Fp, Scanner};
 use std::io::{self, Write};
 
 type Mint = Fp<998244353>;
 
 /// `a` は n×m、`b` は m×k の行列。積 `a · b`（n×k）を返す。
-fn solve(a: &[Vec<Mint>], b: &[Vec<Mint>], k: usize) -> Vec<Vec<Mint>> {
+fn multiply(a: &[Vec<Mint>], b: &[Vec<Mint>], k: usize) -> Vec<Vec<Mint>> {
     a.iter()
         .map(|row| {
             let mut out = vec![Mint::ZERO; k];
@@ -18,31 +18,25 @@ fn solve(a: &[Vec<Mint>], b: &[Vec<Mint>], k: usize) -> Vec<Vec<Mint>> {
         .collect()
 }
 
-fn main() -> io::Result<()> {
-    let input = io::read_to_string(io::stdin())?;
-    let mut tokens = input
-        .split_whitespace()
-        .map(|token| token.parse::<u32>().unwrap());
-    let mut next = || tokens.next().unwrap();
-    let (n, m, k) = (next() as usize, next() as usize, next() as usize);
-    let mut read_matrix = |rows: usize, columns: usize| -> Vec<Vec<Mint>> {
-        (0..rows)
-            .map(|_| (0..columns).map(|_| Mint::new(next())).collect())
-            .collect()
-    };
-    let a = read_matrix(n, m);
-    let b = read_matrix(m, k);
-    let c = solve(&a, &b, k);
+fn solve(sc: &mut Scanner) -> io::Result<()> {
+    let (n, m, k) = (sc.usize(), sc.usize(), sc.usize());
+    let a = sc.vec(n, |sc| sc.vec(m, Scanner::read::<Mint>));
+    let b = sc.vec(m, |sc| sc.vec(k, Scanner::read::<Mint>));
+    let c = multiply(&a, &b, k);
 
-    let mut output = io::BufWriter::new(io::stdout().lock());
+    let mut out = io::BufWriter::new(io::stdout().lock());
     for row in &c {
         for (column, value) in row.iter().enumerate() {
             if column != 0 {
-                write!(output, " ")?;
+                write!(out, " ")?;
             }
-            write!(output, "{value}")?;
+            write!(out, "{value}")?;
         }
-        writeln!(output)?;
+        writeln!(out)?;
     }
-    output.flush()
+    out.flush()
+}
+
+fn main() -> io::Result<()> {
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }

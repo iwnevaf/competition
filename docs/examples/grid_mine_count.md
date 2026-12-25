@@ -42,8 +42,7 @@ a_{H-1,0}a_{H-1,1}…a_{H-1,W-1}
 ```rust
 use competition::{Dirs, Grid, Scanner};
 
-fn solve(input: &str) -> String {
-    let mut sc = Scanner::new(input);
+fn solve(sc: &mut Scanner) -> String {
     let (h, _w) = (sc.usize(), sc.usize());
     let mut board = Grid::from_rows(sc.vec(h, Scanner::bytes));
     for p in board.positions() {
@@ -65,7 +64,7 @@ fn solve(input: &str) -> String {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    print!("{}", solve(&input));
+    print!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 

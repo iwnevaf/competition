@@ -34,7 +34,7 @@ $env:LIBRARY_CHECKER_PROBLEMS = ".library-checker/problems"
 cargo test --test library_checker -- --ignored --exact aplusb
 ```
 
-[テスト](../../tests/library_checker.rs)は提出例に [`scanner`](../modules/scanner/README.md) を展開し、`rustc --edition=2024 -O` で単体コンパイルし、各入力を 10 秒に制限して実行し、実出力を公式チェッカーに渡す。失敗時は問題 ID と、ケースの実行や判定に失敗した場合はケース名を表示する。成功時の件数は、末尾に `--nocapture` を追加すると表示される。入力は `.library-checker/problems/sample/aplusb/in/` にある。
+[テスト](../../tests/library_checker.rs)は、どの提出例にも [`scanner`](../modules/scanner/README.md) を合わせて展開し、`rustc --edition=2024 -O` で単体コンパイルし、各入力を 10 秒に制限して実行し、実出力を公式チェッカーに渡す。失敗時は問題 ID と、ケースの実行や判定に失敗した場合はケース名を表示する。成功時の件数は、末尾に `--nocapture` を追加すると表示される。入力は `.library-checker/problems/sample/aplusb/in/` にある。
 
 公式ケースが必要なテストは `#[ignore]` を付けているため、通常の `cargo test` では実行しない。
 

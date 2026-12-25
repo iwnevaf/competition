@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `prime_divisors`）
 
-使うモジュール: [素因数分解](../modules/prime-factorization/README.md)
+使うモジュール: [素因数分解](../modules/prime-factorization/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -33,18 +33,17 @@ n
 [`examples/prime_divisors.rs`](../../examples/prime_divisors.rs)
 
 ```rust
-use competition::FactorizeExt;
+use competition::{FactorizeExt, Scanner};
 
-fn solve(input: &str) -> String {
-    let n: u64 = input.trim().parse().unwrap();
-    let divisors = n.divisors();
+fn solve(sc: &mut Scanner) -> String {
+    let divisors = sc.u64().divisors();
     let list: Vec<String> = divisors.iter().map(u64::to_string).collect();
     format!("{}\n{}\n", divisors.len(), list.join(" "))
 }
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    print!("{}", solve(&input));
+    print!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 

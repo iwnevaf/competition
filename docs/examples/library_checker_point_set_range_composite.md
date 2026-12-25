@@ -2,7 +2,7 @@
 
 [Library Checker: Point Set Range Composite](https://judge.yosupo.jp/problem/point_set_range_composite)（問題 ID `point_set_range_composite`）
 
-使うモジュール: [`SegmentTree`](../modules/segment-tree/README.md)、[`Monoid`](../modules/monoid/README.md)、[`Fp`](../modules/prime-field/README.md)
+使うモジュール: [`SegmentTree`](../modules/segment-tree/README.md)、[`Monoid`](../modules/monoid/README.md)、[`Fp`](../modules/prime-field/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題の要約
 
@@ -30,7 +30,7 @@ $$
 [`examples/library_checker_point_set_range_composite.rs`](../../examples/library_checker_point_set_range_composite.rs)
 
 ```rust
-use competition::{Fp, Monoid, SegmentTree};
+use competition::{Fp, Monoid, Scanner, SegmentTree};
 use std::io::{self, Write};
 
 type Mint = Fp<998_244_353>;
@@ -49,30 +49,24 @@ impl Monoid for Compose {
     }
 }
 
-fn solve(input: &str) -> io::Result<()> {
-    let mut tokens = input
-        .split_ascii_whitespace()
-        .map(|t| t.parse::<u32>().unwrap());
-    let mut next = || tokens.next().unwrap();
-    let (n, q) = (next(), next());
-    let functions = (0..n).map(|_| (Mint::from(next()), Mint::from(next())));
+fn solve(sc: &mut Scanner) -> io::Result<()> {
+    let (n, q) = (sc.usize(), sc.usize());
+    let functions = sc.vec(n, |sc| (sc.read(), sc.read()));
     let mut a = SegmentTree::new(functions, Compose);
     let mut out = io::BufWriter::new(io::stdout().lock());
     for _ in 0..q {
-        let kind = next();
-        let (x, y, z) = (next() as usize, next(), next());
-        if kind == 0 {
-            a.set(x, (Mint::from(y), Mint::from(z)));
+        if sc.usize() == 0 {
+            a.set(sc.usize(), (sc.read(), sc.read()));
         } else {
-            let (s, t) = a.fold(x..y as usize);
-            writeln!(out, "{}", s * Mint::from(z) + t)?;
+            let (s, t) = a.fold(sc.usize()..sc.usize());
+            writeln!(out, "{}", s * sc.read::<Mint>() + t)?;
         }
     }
     out.flush()
 }
 
 fn main() -> io::Result<()> {
-    solve(&io::read_to_string(io::stdin())?)
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }
 ```
 

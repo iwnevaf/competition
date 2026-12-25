@@ -46,13 +46,13 @@ $$
 
 ```rust
 // 静的な区間和: 既存の prefix_sums
-let s = tokens.by_ref().take(n).map(|t| t.parse::<i64>().unwrap()).prefix_sums(0);
+let s = prefix_sums(sc.i64s(n), 0);
 let answer = s[r] - s[l];
 // 抽象版
-let a = PrefixSums::new(tokens.by_ref().take(n).map(|t| t.parse::<i64>().unwrap()), Additive::new());
+let a = PrefixSums::new(sc.i64s(n), Additive::new());
 let answer = a.fold(l..r);
 // ヘルパー
-let a = PrefixSums::from_unsigned(tokens.by_ref().take(n).map(|t| t.parse::<u64>().unwrap()));
+let a = PrefixSums::from_unsigned(sc.u64s(n));
 let answer = a.fold(l..r);
 ```
 
@@ -106,6 +106,8 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/l
 - [文字の出現回数](../../../examples/prefix_sums_count.rs)の乱択では部分文字列に含まれる `a` を数える。上限では `abc` を繰り返して長さ $N$ に切り、先頭 $k$ 文字の `a` の個数 $\lceil k/3 \rceil$ の差で照合する。
 
 ### Rust 版の計測結果
+
+提出形の時間は、入力の読み取りを `Scanner` に書き換える前（[#160](https://github.com/iwnevaf/competition/issues/160)）の値である。
 
 Debian GNU/Linux 13（x86_64）、AMD EPYC 9V74（3 論理 CPU、割り当て上限 2 コア相当）、メモリ上限 8 GiB、rustc 1.100.1 で確認した。提出形はテスト側のプロファイルにかかわらず `rustc --edition=2024 -O` でビルドした。[計測区間](../../../tests/support/run.rs)は起動直後から終了確認までで、入出力を含み、入力生成・コンパイル・出力照合を除く。終了確認の間隔は最大約 5 ms で、表の値は ms 単位に丸めた。
 

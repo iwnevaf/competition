@@ -70,17 +70,10 @@ Rust の抽象版は `SegmentTree::new(values, m)`。自由関数とイテレー
 
 ```rust
 // 抽象版: チェーンの全体を引数に包む
-let a = SegmentTree::new(
-    tokens.by_ref().take(n).map(|t| t.parse::<i64>().unwrap()),
-    Additive::new(),
-);
+let a = SegmentTree::new((0..n).map(|_| sc.i64()), Additive::new());
 
 // イテレーターメソッド: 書き始めたチェーンの末尾で木にする
-let a = tokens
-    .by_ref()
-    .take(n)
-    .map(|t| t.parse::<i64>().unwrap())
-    .segment_tree(Additive::new());
+let a = (0..n).map(|_| sc.i64()).segment_tree(Additive::new());
 
 // 自由関数
 let a = segment_tree([3_i64, 1, 4], Additive::new());
@@ -153,6 +146,8 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/l
 | 照会 | 170 ms | 190 ms |
 
 ### 提出形の実行時間
+
+提出形の時間は、入力の読み取りを `Scanner` に書き換える前（[#160](https://github.com/iwnevaf/competition/issues/160)）の値である。
 
 環境は Ubuntu 26.04.1 LTS、Intel Core Ultra 7 155H（22 スレッド）、メモリ 30 GiB、rustc 1.99.1。ケースを直列に実行し、起動から終了の確認（約 5 ms 間隔）までの経過時間を測った。どの入力も $N, Q$ の上限は 500,000。
 

@@ -1,7 +1,7 @@
 use super::Submission;
 use std::time::Duration;
 
-const MODULES: &[&str] = &["yes_no", "index_or_minus_one", "display_line"];
+const MODULES: &[&str] = &["scanner", "yes_no", "index_or_minus_one", "display_line"];
 const LIMIT: Duration = Duration::from_secs(2);
 
 struct Rng(u64);

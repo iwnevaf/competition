@@ -2,7 +2,7 @@
 
 [Library Checker: Unionfind](https://judge.yosupo.jp/problem/unionfind)（問題 ID `unionfind`）
 
-使うモジュール: [Union Find](../modules/union-find/README.md)
+使うモジュール: [Union Find](../modules/union-find/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題の要約
 
@@ -26,46 +26,26 @@ $N$ 頂点 $0$ 辺の無向グラフに、次の $Q$ 個のクエリを順に処
 [`examples/library_checker_unionfind.rs`](../../examples/library_checker_unionfind.rs)
 
 ```rust
-use competition::UnionFind;
+use competition::{Scanner, UnionFind};
 use std::io::{self, Write};
 
-enum Query {
-    Unite(usize, usize),
-    Same(usize, usize),
-}
-
-fn solve(n: usize, queries: impl IntoIterator<Item = Query>) -> Vec<bool> {
+fn solve(sc: &mut Scanner) -> io::Result<()> {
+    let (n, q) = (sc.usize(), sc.usize());
     let mut uf = UnionFind::new(n);
-    let mut answers = Vec::new();
-    for query in queries {
-        match query {
-            Query::Unite(a, b) => uf.unite(a, b),
-            Query::Same(a, b) => answers.push(uf.same(a, b)),
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for _ in 0..q {
+        let (kind, u, v) = (sc.usize(), sc.usize(), sc.usize());
+        if kind == 0 {
+            uf.unite(u, v);
+        } else {
+            writeln!(out, "{}", u8::from(uf.same(u, v)))?;
         }
     }
-    answers
+    out.flush()
 }
 
 fn main() -> io::Result<()> {
-    let input = io::read_to_string(io::stdin())?;
-    let mut words = input.split_whitespace();
-    let mut read = || words.next().unwrap().parse::<usize>().unwrap();
-    let n = read();
-    let q = read();
-    let queries = (0..q).map(|_| {
-        let (kind, a, b) = (read(), read(), read());
-        match kind {
-            0 => Query::Unite(a, b),
-            1 => Query::Same(a, b),
-            _ => unreachable!(),
-        }
-    });
-
-    let mut output = io::BufWriter::new(io::stdout().lock());
-    for answer in solve(n, queries) {
-        writeln!(output, "{}", u8::from(answer))?;
-    }
-    output.flush()
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }
 ```
 

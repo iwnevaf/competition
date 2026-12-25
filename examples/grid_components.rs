@@ -1,7 +1,6 @@
 use competition::{Dirs, Grid, Scanner};
 
-fn solve(input: &str) -> String {
-    let mut sc = Scanner::new(input);
+fn solve(sc: &mut Scanner) -> String {
     let (h, _w) = (sc.usize(), sc.usize());
     let board = Grid::from_rows(sc.vec(h, Scanner::bytes));
     let graph = board.to_graph(Dirs::Eight, |&c| c == b'#');
@@ -20,5 +19,5 @@ fn solve(input: &str) -> String {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    println!("{}", solve(&input));
+    println!("{}", solve(&mut Scanner::new(input)));
 }

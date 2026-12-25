@@ -2,7 +2,7 @@
 
 [Library Checker: Shortest Path](https://judge.yosupo.jp/problem/shortest_path)（問題 ID `shortest_path`）
 
-使うモジュール: [Dijkstra 法](../modules/dijkstra/README.md)、[グラフ](../modules/graph/README.md)
+使うモジュール: [Dijkstra 法](../modules/dijkstra/README.md)、[グラフ](../modules/graph/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題の要約
 
@@ -25,14 +25,11 @@ $N$ 頂点 $M$ 辺の、重みが非負の有向グラフが与えられる。�
 [`examples/library_checker_shortest_path.rs`](../../examples/library_checker_shortest_path.rs)
 
 ```rust
-use competition::Graph;
+use competition::{Graph, Scanner};
 
-fn solve(input: &str) -> String {
-    let mut tokens = input.split_whitespace();
-    let mut read = || tokens.next().unwrap().parse::<usize>().unwrap();
-    let (n, m) = (read(), read());
-    let (s, t) = (read(), read());
-    let g = Graph::directed(n, (0..m).map(|_| (read(), read(), read() as u64)));
+fn solve(sc: &mut Scanner) -> String {
+    let (n, m, s, t) = (sc.usize(), sc.usize(), sc.usize(), sc.usize());
+    let g = Graph::directed(n, (0..m).map(|_| (sc.usize(), sc.usize(), sc.u64())));
     use std::fmt::Write;
     let Some(r) = g.dijkstra_to([s], t) else {
         return "-1".to_string();
@@ -47,7 +44,7 @@ fn solve(input: &str) -> String {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    println!("{}", solve(&input));
+    println!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 

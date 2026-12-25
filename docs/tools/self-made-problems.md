@@ -49,10 +49,10 @@ UPDATE_DOCS=1 cargo test --test example_docs
 
 ## 実装 PR で作るもの
 
-- **提出例:** `examples/<問題 ID>.rs` と `nim/examples/<問題 ID>.nim`。Rust 版は、既存の提出例と同じく `fn solve(input: &str)` と `fn main()` を持つ。
+- **提出例:** `examples/<問題 ID>.rs` と `nim/examples/<問題 ID>.nim`。どちらも、`cpt` のテンプレートと同じく [`Scanner`](../modules/scanner/README.md) を受け取る `solve` に解法を書く。Rust 版は `fn solve(sc: &mut Scanner)` と `fn main()` を持つ。答えは、`solve` から返して `main` で出力しても、`solve` の中で出力してもよい。
 - **サンプル:** `tests/problems/<問題 ID>/<名前>.in` と `.out`。仕様で決めたサンプルをすべて置き、名前は確かめる内容（`unreachable` など）にする。`tests/` の下のサブディレクトリは、`main.rs` がなければテストとして扱われないので、データ置き場に使える。
 - **テスト:** `tests/problems.rs` などに置き、通常の `cargo test` で実行する（外部データが要らないので `#[ignore]` を付けない）。次を確かめる。
-  1. 提出例を展開して 1 回だけコンパイルする。展開は [`tests/library_checker.rs`](../../tests/library_checker.rs) と同じく、依存する `src/*.rs` を連結してその `///` 行と `use crate::` 行を省き、提出例の `use competition::…;` 行を省く。
+  1. 提出例を展開して 1 回だけコンパイルする。展開は[共通の展開処理](../../tests/support/expand.rs)で行う。規則は[下の節](#提出形のテストを追加する)に書く。
   2. すべてのサンプルで、出力が期待出力と一致する（またはチェッカーを通る）。比較は空白区切りのトークン列で行い、末尾の改行や空白の違いは無視する。チェッカーはテスト内の関数（例: `fn check(input: &str, output: &str) -> Result<(), String>`）として書く。
   3. 乱択の小さな入力で、テスト内に書いた愚直解と一致する（またはチェッカーを通る）。入力ごとに 1. のバイナリを起動して比べる。シードを固定し、失敗した入力を出力する。
   4. 大きな入力を扱う例題では、制約上限の入力が指定した時間内に終わる。上限の入力はテスト内で生成し、大きな `.in`・`.out` はコミットしない。時間上限は既存のテスト（`tests/graph.rs` など）と同じく、release ビルドの値と debug ビルドの緩い値を分ける。入力条件・時間上限・ビルド設定・実行環境を記録する。

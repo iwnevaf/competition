@@ -8,7 +8,7 @@ const LIMIT: Duration = Duration::from_secs(if cfg!(debug_assertions) { 15 } els
 #[test]
 fn segment_tree_range_min() {
     let id = "segment_tree_range_min";
-    let s = Submission::compile(id, &["segment_tree"]);
+    let s = Submission::compile(id, &["scanner", "segment_tree"]);
     s.samples(id, |_, _| {});
 
     let mut state = 0x1234_5678_9abc_def1_u64;

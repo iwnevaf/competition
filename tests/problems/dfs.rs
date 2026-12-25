@@ -281,7 +281,16 @@ fn random_tree(n: usize, next: &mut impl FnMut(usize) -> usize) -> Vec<Edge> {
 /// 50 万頂点、Linux x86_64、Intel Core Ultra 7 155H、rustc 1.99.1。
 /// 提出形は rustc -O、入出力込みで各 2 秒（dev のテスト時は 20 秒）。
 fn verify(id: &str, problem: Problem) {
-    let submission = Submission::compile(id, &["graph", "depth_first_search"]);
+    let submission = Submission::compile(
+        id,
+        &[
+            "scanner",
+            "index_or_minus_one",
+            "yes_no",
+            "graph",
+            "depth_first_search",
+        ],
+    );
     submission.samples(id, |_, _| {});
     let mut next = random(0xa23b_96d5_f243_1587);
     let tree_only = matches!(problem, Problem::Size | Problem::Independent);

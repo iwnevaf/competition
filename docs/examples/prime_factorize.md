@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `prime_factorize`）
 
-使うモジュール: [素因数分解](../modules/prime-factorization/README.md)
+使うモジュール: [素因数分解](../modules/prime-factorization/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -37,19 +37,16 @@ a_1 a_2 … a_Q
 [`examples/prime_factorize.rs`](../../examples/prime_factorize.rs)
 
 ```rust
-use competition::SpfSieve;
+use competition::{Scanner, SpfSieve};
 use std::fmt::Write;
 
-fn solve(input: &str) -> String {
-    let mut tokens = input
-        .split_whitespace()
-        .map(|token| token.parse::<usize>().unwrap());
-    let q = tokens.next().unwrap();
+fn solve(sc: &mut Scanner) -> String {
+    let q = sc.usize();
     let sieve = SpfSieve::new(10_000_000);
 
     let mut output = String::new();
-    for x in tokens.take(q) {
-        let factors = sieve.factorize(x);
+    for _ in 0..q {
+        let factors = sieve.factorize(sc.usize());
         let count: u32 = factors.iter().map(|&(_, e)| e).sum();
         write!(output, "{count}").unwrap();
         for (p, e) in factors {
@@ -64,7 +61,7 @@ fn solve(input: &str) -> String {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    print!("{}", solve(&input));
+    print!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 

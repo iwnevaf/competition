@@ -6,6 +6,8 @@ use std::fmt::Write;
 use std::time::Duration;
 
 const MODULES: &[&str] = &[
+    "scanner",
+    "index_or_minus_one",
     "monoid",
     "binary_power",
     "prime_field",

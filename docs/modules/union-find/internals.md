@@ -24,11 +24,12 @@ Nim では、さらに乱択の併合、代入した複製の独立、サイズ�
 
 ## 検証の方法と結果
 
-提出形は[連結性の判定](../../examples/library_checker_unionfind.md)で確かめる。公式ケースの用意は [Library Checker で検証する](../../tools/library-checker.md)に従う（問題 ID は `unionfind`）。Rust 版の提出例には公式ケースの自動テストがないので、[展開の検証](../../tools/bundle.md#検証条件)として、`cpt bundle` で展開したコードを手で確かめる。
+提出形は[連結性の判定](../../examples/library_checker_unionfind.md)で確かめる。公式ケースの用意は [Library Checker で検証する](../../tools/library-checker.md)に従う（問題 ID は `unionfind`）。Rust 版の公式ケースは、`cpt` の[展開の検証](../../tools/bundle.md#検証条件)の中で確かめる。
 
 ```bash
 # Rust
 cargo test --test union_find
+LIBRARY_CHECKER_PROBLEMS=.library-checker/problems cargo test -p cpt --test expand -- --ignored --exact library_checker
 
 # Nim
 nim r --hints:off nim/tests/run.nim test_union_find

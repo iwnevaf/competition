@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `dfs_independent_set`）
 
-使うモジュール: [DFS](../modules/dfs/README.md)、[グラフ](../modules/graph/README.md)
+使うモジュール: [DFS](../modules/dfs/README.md)、[グラフ](../modules/graph/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -47,22 +47,12 @@ $$
 [`examples/dfs_independent_set.rs`](../../examples/dfs_independent_set.rs)
 
 ```rust
-use competition::Graph;
+use competition::{Graph, Scanner};
 
-fn solve(input: &str) -> u64 {
-    let mut tokens = input.split_whitespace();
-    let n: usize = tokens.next().unwrap().parse().unwrap();
-    let mut dp: Vec<_> = tokens
-        .by_ref()
-        .take(n)
-        .map(|w| (0u64, w.parse::<u64>().unwrap()))
-        .collect();
-    let edges = (1..n).map(|_| {
-        (
-            tokens.next().unwrap().parse::<usize>().unwrap(),
-            tokens.next().unwrap().parse::<usize>().unwrap(),
-        )
-    });
+fn solve(sc: &mut Scanner) -> u64 {
+    let n = sc.usize();
+    let mut dp = sc.vec(n, |sc| (0u64, sc.u64()));
+    let edges = (1..n).map(|_| (sc.usize(), sc.usize()));
     let tree = Graph::undirected(n, edges).dfs([0]);
     for v in tree.postorder {
         if let Some(p) = tree.parent[v] {
@@ -76,7 +66,7 @@ fn solve(input: &str) -> u64 {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    println!("{}", solve(&input));
+    println!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 

@@ -133,6 +133,8 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/l
 
 以下は Rust 版の結果である。
 
+提出形の時間は、入力の読み取りを `Scanner` に書き換える前（[#160](https://github.com/iwnevaf/competition/issues/160)）の値である。
+
 Debian GNU/Linux 13（x86_64）、AMD EPYC 9V74（3 論理 CPU、割り当て上限 2 コア相当）、メモリ上限 8 GiB、rustc 1.100.1 で計測した。すべての提出形を `rustc --edition=2024 -O` でコンパイルし、ケースを直列に 1 回ずつ実行した。時間は約 5 ms ごとに終了を確認したときの経過時間で、表示は ms 単位に丸めた。
 
 [公式データの生成手順](../../tools/library-checker.md#associative-array-を検証する)の後、次のコマンドを実行した。
