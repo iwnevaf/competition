@@ -24,17 +24,17 @@ fn solve(sc: &mut Scanner) -> io::Result<()> {
     let b = sc.vec(m, |sc| sc.vec(k, Scanner::read::<Mint>));
     let c = multiply(&a, &b, k);
 
-    let mut output = io::BufWriter::new(io::stdout().lock());
+    let mut out = io::BufWriter::new(io::stdout().lock());
     for row in &c {
         for (column, value) in row.iter().enumerate() {
             if column != 0 {
-                write!(output, " ")?;
+                write!(out, " ")?;
             }
-            write!(output, "{value}")?;
+            write!(out, "{value}")?;
         }
-        writeln!(output)?;
+        writeln!(out)?;
     }
-    output.flush()
+    out.flush()
 }
 
 fn main() -> io::Result<()> {

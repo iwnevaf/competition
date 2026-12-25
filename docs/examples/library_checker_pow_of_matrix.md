@@ -76,17 +76,17 @@ fn solve(sc: &mut Scanner) -> io::Result<()> {
     let entries = sc.u64s(size * size);
     let matrix = binary_pow(entries, exponent, MatMul { size });
 
-    let mut output = io::BufWriter::new(io::stdout().lock());
+    let mut out = io::BufWriter::new(io::stdout().lock());
     for row in matrix.chunks_exact(size) {
         for (column, value) in row.iter().enumerate() {
             if column != 0 {
-                write!(output, " ")?;
+                write!(out, " ")?;
             }
-            write!(output, "{value}")?;
+            write!(out, "{value}")?;
         }
-        writeln!(output)?;
+        writeln!(out)?;
     }
-    output.flush()
+    out.flush()
 }
 
 fn main() -> io::Result<()> {

@@ -83,6 +83,6 @@
 | [整数の総和](scanner_signed_sum.md) | [入力の読み取り](../modules/scanner/README.md) | 自作 |
 | [盤面への照会](scanner_grid_query.md) | [入力の読み取り](../modules/scanner/README.md) | 自作 |
 | [さまざまな値の出力](display_line_types.md) | [出力の定型](../modules/output-templates/README.md) | 自作 |
-| [値の位置の照会](queries_or_minus_one.md) | [出力の定型](../modules/output-templates/README.md)・[遅延イテレータ](../modules/lazy-iterator/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
-| [昇順かどうかの判定](yes_no_sorted.md) | [出力の定型](../modules/output-templates/README.md)・[遅延イテレータ](../modules/lazy-iterator/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
-| [条件を満たす最初の位置](first_index_or_minus_one.md) | [出力の定型](../modules/output-templates/README.md)・[遅延イテレータ](../modules/lazy-iterator/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
+| [値の位置の照会](queries_or_minus_one.md) | [出力の定型](../modules/output-templates/README.md)・[遅延イテレータ](../modules/lazy-iterator/README.md)（Nim）・[入力の読み取り](../modules/scanner/README.md) | 自作 |
+| [昇順かどうかの判定](yes_no_sorted.md) | [出力の定型](../modules/output-templates/README.md)・[遅延イテレータ](../modules/lazy-iterator/README.md)（Nim）・[入力の読み取り](../modules/scanner/README.md) | 自作 |
+| [条件を満たす最初の位置](first_index_or_minus_one.md) | [出力の定型](../modules/output-templates/README.md)・[遅延イテレータ](../modules/lazy-iterator/README.md)（Nim）・[入力の読み取り](../modules/scanner/README.md) | 自作 |

@@ -11,12 +11,7 @@ fn solve(sc: &mut Scanner) -> i64 {
     best.prefix_fold(comp.len()).max(0)
 }
 
-fn main() -> std::io::Result<()> {
-    println!(
-        "{}",
-        solve(&mut Scanner::new(
-            std::io::read_to_string(std::io::stdin())?
-        ))
-    );
-    Ok(())
+fn main() {
+    let input = std::io::read_to_string(std::io::stdin()).unwrap();
+    println!("{}", solve(&mut Scanner::new(input)));
 }

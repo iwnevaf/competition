@@ -15,9 +15,9 @@ fn solve(sc: &mut Scanner) -> Vec<i64> {
 
 fn main() -> io::Result<()> {
     let input = io::read_to_string(io::stdin())?;
-    let mut output = io::BufWriter::new(io::stdout().lock());
+    let mut out = io::BufWriter::new(io::stdout().lock());
     for answer in solve(&mut Scanner::new(input)) {
-        writeln!(output, "{answer}")?;
+        writeln!(out, "{answer}")?;
     }
-    output.flush()
+    out.flush()
 }

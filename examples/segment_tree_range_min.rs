@@ -11,9 +11,7 @@ fn solve(sc: &mut Scanner) -> io::Result<()> {
                 a.chmin_at(sc.usize(), sc.i64());
             }
             1 => a.set(sc.usize(), sc.i64()),
-            2 => {
-                writeln!(out, "{}", a.fold(sc.usize()..sc.usize()))?;
-            }
+            2 => writeln!(out, "{}", a.fold(sc.usize()..sc.usize()))?,
             _ => writeln!(out, "{}", a[sc.usize()])?,
         }
     }

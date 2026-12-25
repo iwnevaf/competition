@@ -147,6 +147,8 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/l
 
 ### 提出形の実行時間
 
+提出形の時間は、入力の読み取りを `Scanner` に書き換える前（[#160](https://github.com/iwnevaf/competition/issues/160)）の値である。
+
 環境は Ubuntu 26.04.1 LTS、Intel Core Ultra 7 155H（22 スレッド）、メモリ 30 GiB、rustc 1.99.1。ケースを直列に実行し、起動から終了の確認（約 5 ms 間隔）までの経過時間を測った。どの入力も $N, Q$ の上限は 500,000。
 
 | 対象 | 上限時間 | Rust の最長 |

@@ -81,6 +81,8 @@ LIBRARY_CHECKER_PROBLEMS=.library-checker/problems nim r --hints:off nim/tests/l
 
 Nim 版では、`PrefixSums`・`SegmentTree`・`FenwickTree` の提出例全体の CPU 時間は Rust 版の 1.3〜2.2 倍で、差の大半は入出力だった（2026-12-23、Linux、GCC 15、`-d:release`、他の処理と並行）。以下は Rust 版の結果である。
 
+提出形の時間は、入力の読み取りを `Scanner` に書き換える前（[#160](https://github.com/iwnevaf/competition/issues/160)）の値である。
+
 環境は Ubuntu 26.04.1 LTS、Intel Core Ultra 7 155H（22 スレッド）、メモリ 30 GiB、rustc 1.99.1。提出形はすべて `rustc --edition=2024 -O` でコンパイルし、ケースを直列に実行した。表は起動から終了の確認（約 5 ms 間隔）までの経過時間。
 
 | 対象 | 入力の上限 | 上限時間 | 最長の実測値 |
