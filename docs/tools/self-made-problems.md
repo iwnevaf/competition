@@ -49,7 +49,7 @@ UPDATE_DOCS=1 cargo test --test example_docs
 
 ## 実装 PR で作るもの
 
-- **提出例:** `examples/<問題 ID>.rs` と `nim/examples/<問題 ID>.nim`。Rust 版は、既存の提出例と同じく `fn solve(input: &str)` と `fn main()` を持つ。
+- **提出例:** `examples/<問題 ID>.rs` と `nim/examples/<問題 ID>.nim`。どちらも、`cpt` のテンプレートと同じく [`Scanner`](../modules/scanner/README.md) を受け取る `solve` に解法を書く。Rust 版は `fn solve(sc: &mut Scanner)` と `fn main()` を持つ。答えは、`solve` から返して `main` で出力しても、`solve` の中で出力してもよい。
 - **サンプル:** `tests/problems/<問題 ID>/<名前>.in` と `.out`。仕様で決めたサンプルをすべて置き、名前は確かめる内容（`unreachable` など）にする。`tests/` の下のサブディレクトリは、`main.rs` がなければテストとして扱われないので、データ置き場に使える。
 - **テスト:** `tests/problems.rs` などに置き、通常の `cargo test` で実行する（外部データが要らないので `#[ignore]` を付けない）。次を確かめる。
   1. 提出例を展開して 1 回だけコンパイルする。展開は [`tests/library_checker.rs`](../../tests/library_checker.rs) と同じく、依存する `src/*.rs` を連結してその `///` 行と `use crate::` 行を省き、提出例の `use competition::…;` 行を省く。

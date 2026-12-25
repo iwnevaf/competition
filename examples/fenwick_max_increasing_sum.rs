@@ -1,13 +1,10 @@
-use competition::{ChmaxAtExt, FenwickTree, Max, compress};
+use competition::{ChmaxAtExt, FenwickTree, Max, Scanner, compress};
 
-fn solve(input: &str) -> i64 {
-    let mut tokens = input
-        .split_ascii_whitespace()
-        .map(|t| t.parse::<i64>().unwrap());
-    let n = tokens.next().unwrap() as usize;
-    let (ranks, comp) = compress(tokens.by_ref().take(n));
+fn solve(sc: &mut Scanner) -> i64 {
+    let n = sc.usize();
+    let (ranks, comp) = compress(sc.i64s(n));
     let mut best = FenwickTree::with_len(comp.len(), Max::<i64>::new());
-    for (&x, w) in ranks.iter().zip(tokens) {
+    for (&x, w) in ranks.iter().zip(sc.i64s(n)) {
         let sum = best.prefix_fold(x).max(0) + w;
         best.chmax_at(x, sum);
     }
@@ -15,6 +12,11 @@ fn solve(input: &str) -> i64 {
 }
 
 fn main() -> std::io::Result<()> {
-    println!("{}", solve(&std::io::read_to_string(std::io::stdin())?));
+    println!(
+        "{}",
+        solve(&mut Scanner::new(
+            std::io::read_to_string(std::io::stdin())?
+        ))
+    );
     Ok(())
 }

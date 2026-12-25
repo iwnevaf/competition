@@ -1,11 +1,9 @@
-use competition::{Additive, Max, Min, Monoid, binary_pow};
+use competition::{Additive, Max, Min, Monoid, Scanner, binary_pow};
 
 /// 配列の総和・最小・最大と、総和を `k` 回足した値を返す。
-fn solve(input: &str) -> (i64, i64, i64, i64) {
-    let mut tokens = input.split_whitespace();
-    let n: usize = tokens.next().unwrap().parse().unwrap();
-    let k: u64 = tokens.next().unwrap().parse().unwrap();
-    let a: Vec<i64> = tokens.take(n).map(|token| token.parse().unwrap()).collect();
+fn solve(sc: &mut Scanner) -> (i64, i64, i64, i64) {
+    let (n, k) = (sc.usize(), sc.u64());
+    let a = sc.i64s(n);
 
     let (add, min, max) = (Additive::<i64>::new(), Min::<i64>::new(), Max::<i64>::new());
     let sum = a.iter().fold(add.identity(), |x, y| add.op(&x, y));
@@ -16,6 +14,6 @@ fn solve(input: &str) -> (i64, i64, i64, i64) {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    let (sum, smallest, largest, repeated) = solve(&input);
+    let (sum, smallest, largest, repeated) = solve(&mut Scanner::new(input));
     println!("{sum} {smallest} {largest} {repeated}");
 }

@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `zero_one_bfs_shortest_path`）
 
-使うモジュール: [BFS・0-1 BFS](../modules/bfs/README.md)、[グラフ](../modules/graph/README.md)
+使うモジュール: [BFS・0-1 BFS](../modules/bfs/README.md)、[グラフ](../modules/graph/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -44,23 +44,11 @@ u_{M-1} v_{M-1} w_{M-1}
 [`examples/zero_one_bfs_shortest_path.rs`](../../examples/zero_one_bfs_shortest_path.rs)
 
 ```rust
-use competition::Graph;
+use competition::{Graph, Scanner};
 
-fn solve(input: &str) -> String {
-    let mut tokens = input
-        .split_whitespace()
-        .map(|s| s.parse::<usize>().unwrap());
-    let n = tokens.next().unwrap();
-    let m = tokens.next().unwrap();
-    let s = tokens.next().unwrap();
-    let t = tokens.next().unwrap();
-    let edges = (0..m).map(|_| {
-        (
-            tokens.next().unwrap(),
-            tokens.next().unwrap(),
-            u8::try_from(tokens.next().unwrap()).unwrap(),
-        )
-    });
+fn solve(sc: &mut Scanner) -> String {
+    let (n, m, s, t) = (sc.usize(), sc.usize(), sc.usize(), sc.usize());
+    let edges = (0..m).map(|_| (sc.usize(), sc.usize(), sc.u8()));
     let g = Graph::directed(n, edges);
     match g.zero_one_bfs_to([s], t) {
         Some(result) => {
@@ -78,7 +66,7 @@ fn solve(input: &str) -> String {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    println!("{}", solve(&input));
+    println!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 

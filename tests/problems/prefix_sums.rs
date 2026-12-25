@@ -44,7 +44,7 @@ fn check_large(s: &Submission, input: &str, expected: &str) {
 #[test]
 fn prefix_sums_composite() {
     let id = "prefix_sums_composite";
-    let s = Submission::compile(id, &["prefix_sums"]);
+    let s = Submission::compile(id, &["scanner", "prefix_sums"]);
     s.samples(id, |_, _| {});
     let mut rng = Rng(SEED);
     for n in (0..=20).cycle().take(42) {
@@ -88,7 +88,7 @@ fn prefix_sums_composite() {
 #[test]
 fn prefix_sums_count() {
     let id = "prefix_sums_count";
-    let s = Submission::compile(id, &["prefix_sums"]);
+    let s = Submission::compile(id, &["scanner", "prefix_sums"]);
     s.samples(id, |_, _| {});
     let mut rng = Rng(SEED);
     for n in 1..=42 {

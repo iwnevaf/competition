@@ -2,7 +2,7 @@
 
 [Library Checker: Static Range Sum](https://judge.yosupo.jp/problem/static_range_sum)（問題 ID `static_range_sum`）
 
-使うモジュール: [累積和](../modules/prefix-sums/README.md)
+使うモジュール: [累積和](../modules/prefix-sums/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題の要約
 
@@ -25,23 +25,16 @@
 [`examples/library_checker_static_range_sum.rs`](../../examples/library_checker_static_range_sum.rs)
 
 ```rust
-use competition::PrefixSumsExt;
+use competition::{PrefixSumsExt, Scanner};
 use std::io::{self, Write};
 
-fn solve(input: &str) -> Vec<i64> {
-    let mut tokens = input.split_whitespace();
-    let n: usize = tokens.next().unwrap().parse().unwrap();
-    let q: usize = tokens.next().unwrap().parse().unwrap();
-    let prefix = tokens
-        .by_ref()
-        .take(n)
-        .map(|token| token.parse::<i64>().unwrap())
-        .prefix_sums(0);
+fn solve(sc: &mut Scanner) -> Vec<i64> {
+    let (n, q) = (sc.usize(), sc.usize());
+    let prefix = (0..n).map(|_| sc.i64()).prefix_sums(0);
 
     (0..q)
         .map(|_| {
-            let l: usize = tokens.next().unwrap().parse().unwrap();
-            let r: usize = tokens.next().unwrap().parse().unwrap();
+            let (l, r) = (sc.usize(), sc.usize());
             prefix[r] - prefix[l]
         })
         .collect()
@@ -50,7 +43,7 @@ fn solve(input: &str) -> Vec<i64> {
 fn main() -> io::Result<()> {
     let input = io::read_to_string(io::stdin())?;
     let mut output = io::BufWriter::new(io::stdout().lock());
-    for answer in solve(&input) {
+    for answer in solve(&mut Scanner::new(input)) {
         writeln!(output, "{answer}")?;
     }
     output.flush()
@@ -83,26 +76,21 @@ solve(initScanner(stdin.readAll))
 [`examples/library_checker_static_range_sum_unsigned.rs`](../../examples/library_checker_static_range_sum_unsigned.rs)
 
 ```rust
-use competition::PrefixSums;
+use competition::{PrefixSums, Scanner};
 use std::io::{self, Write};
 
-fn solve(input: &str) -> io::Result<()> {
-    let mut tokens = input.split_whitespace();
-    let n: usize = tokens.next().unwrap().parse().unwrap();
-    let q: usize = tokens.next().unwrap().parse().unwrap();
-    let values = tokens.by_ref().take(n).map(|t| t.parse::<u64>().unwrap());
-    let a = PrefixSums::from_unsigned(values);
+fn solve(sc: &mut Scanner) -> io::Result<()> {
+    let (n, q) = (sc.usize(), sc.usize());
+    let a = PrefixSums::from_unsigned(sc.u64s(n));
     let mut out = io::BufWriter::new(io::stdout().lock());
     for _ in 0..q {
-        let l: usize = tokens.next().unwrap().parse().unwrap();
-        let r: usize = tokens.next().unwrap().parse().unwrap();
-        writeln!(out, "{}", a.fold(l..r))?;
+        writeln!(out, "{}", a.fold(sc.usize()..sc.usize()))?;
     }
     out.flush()
 }
 
 fn main() -> io::Result<()> {
-    solve(&io::read_to_string(io::stdin())?)
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }
 ```
 

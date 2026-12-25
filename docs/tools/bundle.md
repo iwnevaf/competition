@@ -32,16 +32,14 @@ cpt bundle a --codeforces -o submit.rs
 use competition::*;
 use std::io;
 
-fn solve(input: &str) {
-    let mut tokens = input.split_ascii_whitespace().map(|t| t.parse::<usize>().unwrap());
-    let n = tokens.next().unwrap();
-    let q = tokens.next().unwrap();
+fn solve(sc: &mut Scanner) {
+    let (n, q) = (sc.usize(), sc.usize());
     let mut uf = UnionFind::new(n);
     // クエリを処理する
 }
 
 fn main() -> io::Result<()> {
-    solve(&io::read_to_string(io::stdin())?);
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?));
     Ok(())
 }
 ```

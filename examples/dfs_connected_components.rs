@@ -1,16 +1,9 @@
-use competition::Graph;
+use competition::{Graph, Scanner};
 use std::io::{self, Write};
 
-fn solve(input: &str) -> Vec<Vec<usize>> {
-    let mut tokens = input
-        .split_whitespace()
-        .map(|x| x.parse::<usize>().unwrap());
-    let n = tokens.next().unwrap();
-    let m = tokens.next().unwrap();
-    let g = Graph::undirected(
-        n,
-        (0..m).map(|_| (tokens.next().unwrap(), tokens.next().unwrap())),
-    );
+fn solve(sc: &mut Scanner) -> Vec<Vec<usize>> {
+    let (n, m) = (sc.usize(), sc.usize());
+    let g = Graph::undirected(n, (0..m).map(|_| (sc.usize(), sc.usize())));
     let tree = g.dfs(0..n);
     let mut components: Vec<Vec<usize>> = vec![];
     for v in tree.preorder {
@@ -27,7 +20,7 @@ fn solve(input: &str) -> Vec<Vec<usize>> {
 
 fn main() -> io::Result<()> {
     let input = io::read_to_string(io::stdin())?;
-    let components = solve(&input);
+    let components = solve(&mut Scanner::new(input));
     let mut out = io::BufWriter::new(io::stdout().lock());
     writeln!(out, "{}", components.len())?;
     for group in components {

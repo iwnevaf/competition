@@ -2,7 +2,7 @@
 
 [Library Checker: Pow of Matrix](https://judge.yosupo.jp/problem/pow_of_matrix)（問題 ID `pow_of_matrix`）
 
-使うモジュール: [モノイド](../modules/monoid/README.md)、[繰り返し二乗法](../modules/binary-power/README.md)
+使うモジュール: [モノイド](../modules/monoid/README.md)、[繰り返し二乗法](../modules/binary-power/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題の要約
 
@@ -25,7 +25,7 @@
 [`examples/library_checker_pow_of_matrix.rs`](../../examples/library_checker_pow_of_matrix.rs)
 
 ```rust
-use competition::{Monoid, binary_pow};
+use competition::{Monoid, Scanner, binary_pow};
 use std::io::{self, Write};
 
 const MODULUS: u64 = 998_244_353;
@@ -71,17 +71,10 @@ impl Monoid for MatMul {
     }
 }
 
-fn solve(matrix: Vec<u64>, exponent: u64, size: usize) -> Vec<u64> {
-    binary_pow(matrix, exponent, MatMul { size })
-}
-
-fn main() -> io::Result<()> {
-    let input = io::read_to_string(io::stdin())?;
-    let mut tokens = input.split_whitespace();
-    let size: usize = tokens.next().unwrap().parse().unwrap();
-    let exponent = tokens.next().unwrap().parse().unwrap();
-    let entries = tokens.map(|token| token.parse().unwrap()).collect();
-    let matrix = solve(entries, exponent, size);
+fn solve(sc: &mut Scanner) -> io::Result<()> {
+    let (size, exponent) = (sc.usize(), sc.u64());
+    let entries = sc.u64s(size * size);
+    let matrix = binary_pow(entries, exponent, MatMul { size });
 
     let mut output = io::BufWriter::new(io::stdout().lock());
     for row in matrix.chunks_exact(size) {
@@ -94,6 +87,10 @@ fn main() -> io::Result<()> {
         writeln!(output)?;
     }
     output.flush()
+}
+
+fn main() -> io::Result<()> {
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }
 ```
 

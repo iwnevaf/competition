@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `collection_updates`）
 
-使うモジュール: [コレクションの共通操作](../modules/collection/README.md)
+使うモジュール: [コレクションの共通操作](../modules/collection/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -42,7 +42,7 @@ $Q$ 行に、操作の後の $A_k$ を 1 つずつ出力する。
 [`examples/collection_updates.rs`](../../examples/collection_updates.rs)
 
 ```rust
-use competition::{AddAtExt, ChminAtExt, LookupExt, SetExt};
+use competition::{AddAtExt, ChminAtExt, LookupExt, Scanner, SetExt};
 use std::io::{self, Write};
 
 fn apply<C>(a: &mut C, k: usize, x: i64, delta: i64, cap: i64) -> i64
@@ -55,24 +55,19 @@ where
     *a.lookup(&k).unwrap()
 }
 
-fn solve(input: &str) -> io::Result<()> {
-    let mut tokens = input.split_whitespace();
-    let n: usize = tokens.next().unwrap().parse().unwrap();
-    let q: usize = tokens.next().unwrap().parse().unwrap();
+fn solve(sc: &mut Scanner) -> io::Result<()> {
+    let (n, q) = (sc.usize(), sc.usize());
     let mut a = vec![0_i64; n];
     let mut out = io::BufWriter::new(io::stdout().lock());
     for _ in 0..q {
-        let k = tokens.next().unwrap().parse().unwrap();
-        let x = tokens.next().unwrap().parse().unwrap();
-        let delta = tokens.next().unwrap().parse().unwrap();
-        let cap = tokens.next().unwrap().parse().unwrap();
+        let (k, x, delta, cap) = (sc.usize(), sc.i64(), sc.i64(), sc.i64());
         writeln!(out, "{}", apply(&mut a, k, x, delta, cap))?;
     }
     out.flush()
 }
 
 fn main() -> io::Result<()> {
-    solve(&io::read_to_string(io::stdin())?)
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }
 ```
 

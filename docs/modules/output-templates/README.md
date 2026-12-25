@@ -14,6 +14,8 @@
 | [値の位置の照会](../../examples/queries_or_minus_one.md) | `to_string_or_minus_one` |
 | [さまざまな値の出力](../../examples/display_line_types.md) | `println`（Rust のみ） |
 
+[BFS](../bfs/README.md)・[DFS](../dfs/README.md)・[Dijkstra 法](../dijkstra/README.md)・[グリッド](../grid/README.md)の例題でも、到達できないときの `-1` などの出力に使う。
+
 ```rust
 use competition::{DisplayLine, IndexOrMinusOne, YesNo};
 

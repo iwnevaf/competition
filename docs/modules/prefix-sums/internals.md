@@ -46,13 +46,13 @@ $$
 
 ```rust
 // 静的な区間和: 既存の prefix_sums
-let s = tokens.by_ref().take(n).map(|t| t.parse::<i64>().unwrap()).prefix_sums(0);
+let s = prefix_sums(sc.i64s(n), 0);
 let answer = s[r] - s[l];
 // 抽象版
-let a = PrefixSums::new(tokens.by_ref().take(n).map(|t| t.parse::<i64>().unwrap()), Additive::new());
+let a = PrefixSums::new(sc.i64s(n), Additive::new());
 let answer = a.fold(l..r);
 // ヘルパー
-let a = PrefixSums::from_unsigned(tokens.by_ref().take(n).map(|t| t.parse::<u64>().unwrap()));
+let a = PrefixSums::from_unsigned(sc.u64s(n));
 let answer = a.fold(l..r);
 ```
 

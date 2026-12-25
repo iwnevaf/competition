@@ -76,7 +76,7 @@ fn check_divisors(n: u64, output: &str) {
 
 #[test]
 fn prime_factorize() {
-    let submission = Submission::compile("prime_factorize", &["prime_sieve"]);
+    let submission = Submission::compile("prime_factorize", &["scanner", "prime_sieve"]);
     submission.samples("prime_factorize", |_, _| {});
 
     let mut rng = Rng(47);
@@ -122,7 +122,7 @@ fn prime_factorize() {
 
 #[test]
 fn prime_divisors() {
-    let submission = Submission::compile("prime_divisors", &["trial_division"]);
+    let submission = Submission::compile("prime_divisors", &["scanner", "trial_division"]);
     submission.samples("prime_divisors", |_, _| {});
 
     for n in 1..=200_u64 {

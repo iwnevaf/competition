@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `fenwick_point_updates`）
 
-使うモジュール: [`FenwickTree`](../modules/fenwick-tree/README.md)
+使うモジュール: [`FenwickTree`](../modules/fenwick-tree/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -43,31 +43,20 @@
 [`examples/fenwick_point_updates.rs`](../../examples/fenwick_point_updates.rs)
 
 ```rust
-use competition::{AddAtExt, Additive, FenwickTree};
+use competition::{AddAtExt, Additive, FenwickTree, Scanner};
 use std::io::{self, Write};
 
-fn solve(input: &str) -> io::Result<()> {
-    let mut tokens = input
-        .split_ascii_whitespace()
-        .map(|t| t.parse::<i64>().unwrap());
-    let mut next = || tokens.next().unwrap();
-    let (n, q) = (next() as usize, next() as usize);
-    let mut a = FenwickTree::new((0..n).map(|_| next()), Additive::<i64>::new());
+fn solve(sc: &mut Scanner) -> io::Result<()> {
+    let (n, q) = (sc.usize(), sc.usize());
+    let mut a = FenwickTree::new(sc.i64s(n), Additive::<i64>::new());
     let mut out = io::BufWriter::new(io::stdout().lock());
     for _ in 0..q {
-        match next() {
-            0 => {
-                let p = next() as usize;
-                a.add_at(p, next());
-            }
-            1 => {
-                let p = next() as usize;
-                a.set(p, next());
-            }
-            2 => writeln!(out, "{}", a[next() as usize])?,
+        match sc.usize() {
+            0 => a.add_at(sc.usize(), sc.i64()),
+            1 => a.set(sc.usize(), sc.i64()),
+            2 => writeln!(out, "{}", a[sc.usize()])?,
             _ => {
-                let l = next() as usize;
-                writeln!(out, "{}", a.fold(l..next() as usize))?;
+                writeln!(out, "{}", a.fold(sc.usize()..sc.usize()))?;
             }
         }
     }
@@ -75,7 +64,7 @@ fn solve(input: &str) -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
-    solve(&io::read_to_string(io::stdin())?)
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }
 ```
 

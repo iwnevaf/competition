@@ -15,9 +15,9 @@
 | [盤面への照会](../../examples/scanner_grid_query.md) | `vec`・`chars`・`usize1` |
 | [整数の総和](../../examples/scanner_signed_sum.md) | `i64s`・`ints` |
 | [数当て](../../examples/scanner_guess_number.md) | `interactive`・`string` |
-| [整数の k 乗根](../../examples/library_checker_kth_root_integer.md) | `read(uint64)`（Nim のみ） |
+| [整数の k 乗根](../../examples/library_checker_kth_root_integer.md) | `u64`・`u32`・`read(uint64)` |
 
-[盤面](../grid/README.md)の例題でも、盤面の読み取りに使う。
+ほかの[例題](../../examples/README.md)でも、入力の読み取りに使う。
 
 ```rust
 use competition::Scanner;

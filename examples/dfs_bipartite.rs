@@ -1,21 +1,16 @@
-use competition::Graph;
+use competition::{Graph, Scanner, YesNo};
 
-fn solve(input: &str) -> bool {
-    let mut tokens = input
-        .split_whitespace()
-        .map(|x| x.parse::<usize>().unwrap());
-    let n = tokens.next().unwrap();
-    let m = tokens.next().unwrap();
-    let g = Graph::undirected(
-        n,
-        (0..m).map(|_| (tokens.next().unwrap(), tokens.next().unwrap())),
-    );
+fn solve(sc: &mut Scanner) -> &'static str {
+    let (n, m) = (sc.usize(), sc.usize());
+    let g = Graph::undirected(n, (0..m).map(|_| (sc.usize(), sc.usize())));
     let tree = g.dfs(0..n);
     let color: Vec<_> = tree.depth.into_iter().map(|d| d.unwrap() % 2).collect();
-    (0..n).all(|u| g.neighbors(u).all(|v| color[u] != color[v]))
+    (0..n)
+        .all(|u| g.neighbors(u).all(|v| color[u] != color[v]))
+        .yes_no()
 }
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    println!("{}", if solve(&input) { "Yes" } else { "No" });
+    println!("{}", solve(&mut Scanner::new(input)));
 }

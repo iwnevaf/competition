@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `dijkstra_distances`）
 
-使うモジュール: [Dijkstra 法](../modules/dijkstra/README.md)、[グラフ](../modules/graph/README.md)
+使うモジュール: [Dijkstra 法](../modules/dijkstra/README.md)、[グラフ](../modules/graph/README.md)、[出力の定型](../modules/output-templates/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -48,29 +48,23 @@ $K = 0$ のとき、病院の行はない。
 [`examples/dijkstra_distances.rs`](../../examples/dijkstra_distances.rs)
 
 ```rust
-use competition::Graph;
+use competition::{Graph, IndexOrMinusOne, Scanner};
 use std::fmt::Write;
 
-fn solve(input: &str) -> String {
-    let mut tokens = input.split_whitespace();
-    let mut read = || tokens.next().unwrap().parse::<usize>().unwrap();
-    let (n, m) = (read(), read());
-    let k = read();
-    let hospitals: Vec<_> = (0..k).map(|_| read()).collect();
-    let g = Graph::undirected(n, (0..m).map(|_| (read(), read(), read() as u64)));
+fn solve(sc: &mut Scanner) -> String {
+    let (n, m, k) = (sc.usize(), sc.usize(), sc.usize());
+    let hospitals = sc.usizes(k);
+    let g = Graph::undirected(n, (0..m).map(|_| (sc.usize(), sc.usize(), sc.u64())));
     let mut out = String::new();
     for d in g.dijkstra_distances(hospitals) {
-        match d {
-            Some(d) => writeln!(out, "{d}").unwrap(),
-            None => out.push_str("-1\n"),
-        }
+        writeln!(out, "{}", d.to_signed_or_minus_one()).unwrap();
     }
     out
 }
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    print!("{}", solve(&input));
+    print!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 

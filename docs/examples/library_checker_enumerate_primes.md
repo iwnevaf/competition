@@ -2,7 +2,7 @@
 
 [Library Checker: Enumerate Primes](https://judge.yosupo.jp/problem/enumerate_primes)（問題 ID `enumerate_primes`）
 
-使うモジュール: [素因数分解](../modules/prime-factorization/README.md)
+使うモジュール: [素因数分解](../modules/prime-factorization/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題の要約
 
@@ -23,14 +23,11 @@
 [`examples/library_checker_enumerate_primes.rs`](../../examples/library_checker_enumerate_primes.rs)
 
 ```rust
-use competition::primes_up_to;
+use competition::{Scanner, primes_up_to};
 use std::fmt::Write;
 
-fn solve(input: &str) -> String {
-    let mut tokens = input
-        .split_whitespace()
-        .map(|token| token.parse::<usize>().unwrap());
-    let [n, a, b] = std::array::from_fn(|_| tokens.next().unwrap());
+fn solve(sc: &mut Scanner) -> String {
+    let (n, a, b) = (sc.usize(), sc.usize(), sc.usize());
     let primes = primes_up_to(n);
     let selected: Vec<usize> = primes.iter().copied().skip(b).step_by(a).collect();
 
@@ -44,7 +41,7 @@ fn solve(input: &str) -> String {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    print!("{}", solve(&input));
+    print!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 

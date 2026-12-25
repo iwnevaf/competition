@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `dijkstra_distance`）
 
-使うモジュール: [Dijkstra 法](../modules/dijkstra/README.md)、[グラフ](../modules/graph/README.md)
+使うモジュール: [Dijkstra 法](../modules/dijkstra/README.md)、[グラフ](../modules/graph/README.md)、[出力の定型](../modules/output-templates/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -40,21 +40,17 @@ u_{M-1} v_{M-1} w_{M-1}
 [`examples/dijkstra_distance.rs`](../../examples/dijkstra_distance.rs)
 
 ```rust
-use competition::Graph;
+use competition::{Graph, IndexOrMinusOne, Scanner};
 
-fn solve(input: &str) -> String {
-    let mut tokens = input.split_whitespace();
-    let mut read = || tokens.next().unwrap().parse::<usize>().unwrap();
-    let (n, m) = (read(), read());
-    let (s, t) = (read(), read());
-    let g = Graph::directed(n, (0..m).map(|_| (read(), read(), read() as u64)));
-    g.dijkstra_distance([s], t)
-        .map_or_else(|| "-1".to_string(), |x| x.to_string())
+fn solve(sc: &mut Scanner) -> String {
+    let (n, m, s, t) = (sc.usize(), sc.usize(), sc.usize(), sc.usize());
+    let g = Graph::directed(n, (0..m).map(|_| (sc.usize(), sc.usize(), sc.u64())));
+    g.dijkstra_distance([s], t).to_string_or_minus_one()
 }
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    println!("{}", solve(&input));
+    println!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 

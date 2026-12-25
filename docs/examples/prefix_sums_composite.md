@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `prefix_sums_composite`）
 
-使うモジュール: [累積和](../modules/prefix-sums/README.md)、[モノイド](../modules/monoid/README.md)、[`Fp`](../modules/prime-field/README.md)
+使うモジュール: [累積和](../modules/prefix-sums/README.md)、[モノイド](../modules/monoid/README.md)、[`Fp`](../modules/prime-field/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -51,7 +51,7 @@ $Q$ 行に、値を 1 つずつ出力する。
 [`examples/prefix_sums_composite.rs`](../../examples/prefix_sums_composite.rs)
 
 ```rust
-use competition::{Fp, Group, Monoid, PrefixSums};
+use competition::{Fp, Group, Monoid, PrefixSums, Scanner};
 use std::io::{self, Write};
 
 type Mint = Fp<998_244_353>;
@@ -77,21 +77,13 @@ impl Group for Affine {
     }
 }
 
-fn solve(input: &str) -> io::Result<()> {
-    let mut tokens = input.split_whitespace();
-    let n: usize = tokens.next().unwrap().parse().unwrap();
-    let q: usize = tokens.next().unwrap().parse().unwrap();
-    let functions = (0..n).map(|_| {
-        let a = tokens.next().unwrap().parse::<u32>().unwrap();
-        let b = tokens.next().unwrap().parse::<u32>().unwrap();
-        (Mint::from(a), Mint::from(b))
-    });
+fn solve(sc: &mut Scanner) -> io::Result<()> {
+    let (n, q) = (sc.usize(), sc.usize());
+    let functions = sc.vec(n, |sc| (sc.read(), sc.read()));
     let a = PrefixSums::new(functions, Affine);
     let mut out = io::BufWriter::new(io::stdout().lock());
     for _ in 0..q {
-        let l: usize = tokens.next().unwrap().parse().unwrap();
-        let r: usize = tokens.next().unwrap().parse().unwrap();
-        let x = Mint::from(tokens.next().unwrap().parse::<u32>().unwrap());
+        let (l, r, x) = (sc.usize(), sc.usize(), sc.read::<Mint>());
         let (p, q) = a.fold(l..r);
         writeln!(out, "{}", p * x + q)?;
     }
@@ -99,7 +91,7 @@ fn solve(input: &str) -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
-    solve(&io::read_to_string(io::stdin())?)
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }
 ```
 

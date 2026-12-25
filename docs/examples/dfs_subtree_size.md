@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `dfs_subtree_size`）
 
-使うモジュール: [DFS](../modules/dfs/README.md)、[グラフ](../modules/graph/README.md)
+使うモジュール: [DFS](../modules/dfs/README.md)、[グラフ](../modules/graph/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -39,18 +39,11 @@ u_{N-2} v_{N-2}
 [`examples/dfs_subtree_size.rs`](../../examples/dfs_subtree_size.rs)
 
 ```rust
-use competition::{Graph, dfs};
+use competition::{Graph, Scanner, dfs};
 
-fn solve(input: &str) -> Vec<usize> {
-    let mut tokens = input
-        .split_whitespace()
-        .map(|x| x.parse::<usize>().unwrap());
-    let n = tokens.next().unwrap();
-    let root = tokens.next().unwrap();
-    let g = Graph::undirected(
-        n,
-        (1..n).map(|_| (tokens.next().unwrap(), tokens.next().unwrap())),
-    );
+fn solve(sc: &mut Scanner) -> Vec<usize> {
+    let (n, root) = (sc.usize(), sc.usize());
+    let g = Graph::undirected(n, (1..n).map(|_| (sc.usize(), sc.usize())));
     let tree = dfs(&g, [root]);
     let mut size = vec![1; n];
     for v in tree.postorder {
@@ -65,7 +58,7 @@ fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
     println!(
         "{}",
-        solve(&input)
+        solve(&mut Scanner::new(input))
             .iter()
             .map(usize::to_string)
             .collect::<Vec<_>>()

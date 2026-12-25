@@ -70,17 +70,10 @@ Rust の抽象版は `SegmentTree::new(values, m)`。自由関数とイテレー
 
 ```rust
 // 抽象版: チェーンの全体を引数に包む
-let a = SegmentTree::new(
-    tokens.by_ref().take(n).map(|t| t.parse::<i64>().unwrap()),
-    Additive::new(),
-);
+let a = SegmentTree::new((0..n).map(|_| sc.i64()), Additive::new());
 
 // イテレーターメソッド: 書き始めたチェーンの末尾で木にする
-let a = tokens
-    .by_ref()
-    .take(n)
-    .map(|t| t.parse::<i64>().unwrap())
-    .segment_tree(Additive::new());
+let a = (0..n).map(|_| sc.i64()).segment_tree(Additive::new());
 
 // 自由関数
 let a = segment_tree([3_i64, 1, 4], Additive::new());

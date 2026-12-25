@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `bfs_distance`）
 
-使うモジュール: [BFS](../modules/bfs/README.md)、[グラフ](../modules/graph/README.md)
+使うモジュール: [BFS](../modules/bfs/README.md)、[グラフ](../modules/graph/README.md)、[出力の定型](../modules/output-templates/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -44,17 +44,11 @@ u_{M-1} v_{M-1}
 [`examples/bfs_distance.rs`](../../examples/bfs_distance.rs)
 
 ```rust
-use competition::{Graph, bfs};
+use competition::{Graph, IndexOrMinusOne, Scanner, bfs};
 
-fn solve(input: &str) -> String {
-    let mut tokens = input
-        .split_whitespace()
-        .map(|s| s.parse::<usize>().unwrap());
-    let n = tokens.next().unwrap();
-    let m = tokens.next().unwrap();
-    let directed = tokens.next().unwrap() == 1;
-    let s = tokens.next().unwrap();
-    let edges = (0..m).map(|_| (tokens.next().unwrap(), tokens.next().unwrap()));
+fn solve(sc: &mut Scanner) -> String {
+    let (n, m, directed, s) = (sc.usize(), sc.usize(), sc.usize() == 1, sc.usize());
+    let edges = (0..m).map(|_| (sc.usize(), sc.usize()));
     let g = if directed {
         Graph::directed(n, edges)
     } else {
@@ -63,14 +57,14 @@ fn solve(input: &str) -> String {
     bfs(&g, [s])
         .dist
         .into_iter()
-        .map(|d| d.map_or(-1, |x| x as i64).to_string())
+        .map(|d| d.to_string_or_minus_one())
         .collect::<Vec<_>>()
         .join(" ")
 }
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    println!("{}", solve(&input));
+    println!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 

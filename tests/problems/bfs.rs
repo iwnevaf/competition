@@ -6,6 +6,8 @@ use std::panic::{catch_unwind, resume_unwind};
 use std::time::{Duration, Instant};
 
 const MODULES: &[&str] = &[
+    "scanner",
+    "index_or_minus_one",
     "monoid",
     "binary_power",
     "prime_field",

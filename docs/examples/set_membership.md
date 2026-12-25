@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `set_membership`）
 
-使うモジュール: [コレクションの共通操作](../modules/collection/README.md)
+使うモジュール: [コレクションの共通操作](../modules/collection/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -42,26 +42,23 @@ $Q$ 行に、指示の後の出席人数を 1 つずつ出力する。
 [`examples/set_membership.rs`](../../examples/set_membership.rs)
 
 ```rust
-use competition::SetExt;
+use competition::{Scanner, SetExt};
 use std::collections::HashSet;
 use std::io::{self, Write};
 
-fn solve(input: &str) -> io::Result<()> {
-    let mut tokens = input.split_whitespace();
-    let _n: usize = tokens.next().unwrap().parse().unwrap();
-    let q: usize = tokens.next().unwrap().parse().unwrap();
+fn solve(sc: &mut Scanner) -> io::Result<()> {
+    let (_n, q) = (sc.usize(), sc.usize());
     let mut seen = HashSet::<usize>::new();
     let mut out = io::BufWriter::new(io::stdout().lock());
     for _ in 0..q {
-        let i = tokens.next().unwrap().parse().unwrap();
-        seen.set(i, tokens.next().unwrap() == "1");
+        seen.set(sc.usize(), sc.usize() == 1);
         writeln!(out, "{}", seen.len())?;
     }
     out.flush()
 }
 
 fn main() -> io::Result<()> {
-    solve(&io::read_to_string(io::stdin())?)
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }
 ```
 

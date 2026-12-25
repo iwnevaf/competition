@@ -6,6 +6,7 @@ use std::panic::{catch_unwind, resume_unwind};
 use std::time::{Duration, Instant};
 
 const BFS_MODULES: &[&str] = &[
+    "index_or_minus_one",
     "scanner",
     "grid",
     "monoid",

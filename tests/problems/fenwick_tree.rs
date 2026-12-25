@@ -35,7 +35,7 @@ fn answers(s: &Submission, input: &str, limit: Duration) -> Vec<i64> {
 #[test]
 fn fenwick_inversion() {
     let id = "fenwick_inversion";
-    let s = Submission::compile(id, &["coordinate_compression", "fenwick_tree"]);
+    let s = Submission::compile(id, &["scanner", "coordinate_compression", "fenwick_tree"]);
     s.samples(id, |_, _| {});
     let mut rng = Rng(0x1111_2222_3333_4445);
     for n in (0..=20).cycle().take(60) {
@@ -58,7 +58,7 @@ fn fenwick_inversion() {
 #[test]
 fn fenwick_point_updates() {
     let id = "fenwick_point_updates";
-    let s = Submission::compile(id, &["fenwick_tree"]);
+    let s = Submission::compile(id, &["scanner", "fenwick_tree"]);
     s.samples(id, |_, _| {});
     let mut rng = Rng(0x5555_6666_7777_8889);
     for n in (1..=20).cycle().take(40) {
@@ -102,7 +102,7 @@ fn fenwick_point_updates() {
 #[test]
 fn fenwick_max_increasing_sum() {
     let id = "fenwick_max_increasing_sum";
-    let s = Submission::compile(id, &["coordinate_compression", "fenwick_tree"]);
+    let s = Submission::compile(id, &["scanner", "coordinate_compression", "fenwick_tree"]);
     s.samples(id, |_, _| {});
     let mut rng = Rng(0x9999_aaaa_bbbb_cccd);
     for n in (0..=20).cycle().take(60) {

@@ -1,14 +1,8 @@
-use competition::Graph;
+use competition::{Graph, Scanner};
 
-fn solve(input: &str) -> String {
-    let mut tokens = input
-        .split_whitespace()
-        .map(|s| s.parse::<usize>().unwrap());
-    let n = tokens.next().unwrap();
-    let m = tokens.next().unwrap();
-    let s = tokens.next().unwrap();
-    let t = tokens.next().unwrap();
-    let edges = (0..m).map(|_| (tokens.next().unwrap(), tokens.next().unwrap()));
+fn solve(sc: &mut Scanner) -> String {
+    let (n, m, s, t) = (sc.usize(), sc.usize(), sc.usize(), sc.usize());
+    let edges = (0..m).map(|_| (sc.usize(), sc.usize()));
     let g = Graph::undirected(n, edges);
     match g.bfs_to([s], t) {
         Some(result) => {
@@ -26,5 +20,5 @@ fn solve(input: &str) -> String {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    println!("{}", solve(&input));
+    println!("{}", solve(&mut Scanner::new(input)));
 }

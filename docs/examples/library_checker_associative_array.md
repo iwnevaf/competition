@@ -2,7 +2,7 @@
 
 [Library Checker: Associative Array](https://judge.yosupo.jp/problem/associative_array)（問題 ID `associative_array`）
 
-使うモジュール: [コレクションの共通操作](../modules/collection/README.md)
+使うモジュール: [コレクションの共通操作](../modules/collection/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題の要約
 
@@ -28,21 +28,18 @@ Rust では `type Table = std::collections::BTreeMap<u64, u64>;` に、Nim で�
 [`examples/library_checker_associative_array.rs`](../../examples/library_checker_associative_array.rs)
 
 ```rust
-use competition::{LookupExt, SetExt};
+use competition::{LookupExt, Scanner, SetExt};
 use std::io::{self, Write};
 
 type Table = std::collections::HashMap<u64, u64>;
 
-fn solve(input: &str) -> io::Result<()> {
-    let mut tokens = input.split_whitespace();
-    let q: usize = tokens.next().unwrap().parse().unwrap();
+fn solve(sc: &mut Scanner) -> io::Result<()> {
     let mut a = Table::new();
     let mut out = io::BufWriter::new(io::stdout().lock());
-    for _ in 0..q {
-        let op = tokens.next().unwrap();
-        let key = tokens.next().unwrap().parse().unwrap();
-        if op == "0" {
-            a.set(key, tokens.next().unwrap().parse().unwrap());
+    for _ in 0..sc.usize() {
+        let (kind, key) = (sc.usize(), sc.u64());
+        if kind == 0 {
+            a.set(key, sc.u64());
         } else {
             writeln!(out, "{}", a.lookup(&key).copied().unwrap_or(0))?;
         }
@@ -51,7 +48,7 @@ fn solve(input: &str) -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
-    solve(&io::read_to_string(io::stdin())?)
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }
 ```
 

@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `queries_or_minus_one`）
 
-使うモジュール: [出力の定型](../modules/output-templates/README.md)、[遅延イテレータ（Nim）](../modules/lazy-iterator/README.md)
+使うモジュール: [出力の定型](../modules/output-templates/README.md)、[遅延イテレータ（Nim）](../modules/lazy-iterator/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -36,26 +36,24 @@ x_1 … x_Q
 [`examples/queries_or_minus_one.rs`](../../examples/queries_or_minus_one.rs)
 
 ```rust
-use competition::{DisplayLine, IndexOrMinusOne};
+use competition::{DisplayLine, IndexOrMinusOne, Scanner};
 
 /// クエリごとに、値が最初に現れる添字（0 始まり）または -1 を 1 行に空白区切りで出力する。
-fn main() {
-    let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    let mut tokens = input.split_whitespace();
-    let n: usize = tokens.next().unwrap().parse().unwrap();
-    let q: usize = tokens.next().unwrap().parse().unwrap();
-    let a: Vec<i64> = tokens
-        .by_ref()
-        .take(n)
-        .map(|t| t.parse().unwrap())
-        .collect();
-    let queries: Vec<i64> = tokens.take(q).map(|t| t.parse().unwrap()).collect();
-    let line = queries
+fn solve(sc: &mut Scanner) {
+    let (n, q) = (sc.usize(), sc.usize());
+    let a = sc.i64s(n);
+    let line = sc
+        .i64s(q)
         .iter()
-        .map(|&x| a.iter().position(|&v| v == x).to_string_or_minus_one())
+        .map(|x| a.iter().position(|v| v == x).to_string_or_minus_one())
         .collect::<Vec<_>>()
         .join(" ");
     line.println();
+}
+
+fn main() {
+    let input = std::io::read_to_string(std::io::stdin()).unwrap();
+    solve(&mut Scanner::new(input));
 }
 ```
 

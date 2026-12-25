@@ -2,7 +2,7 @@ use super::{Submission, expand};
 use std::fmt::Write;
 use std::time::Duration;
 
-const MODULES: &[&str] = &["chmin_chmax", "collection"];
+const MODULES: &[&str] = &["scanner", "chmin_chmax", "collection"];
 const N: usize = 200_000;
 const LIMIT: Duration = Duration::from_secs(if cfg!(debug_assertions) { 15 } else { 5 });
 const SEED: u64 = 0x67fe_993a_7731_88ad;
@@ -41,7 +41,7 @@ fn collection_updates() {
     let source = expand::submission(id, MODULES);
     let tree = source
         .replace("vec![0_i64; n]", "std::collections::BTreeMap::new()")
-        .replace("let n:", "let _n:");
+        .replace("let (n, q)", "let (_n, q)");
     assert!(tree.contains("BTreeMap::new()"));
     for s in [
         Submission::compile_source(id, &source),
@@ -115,7 +115,7 @@ fn set_membership() {
 #[test]
 fn set_counts() {
     let id = "set_counts";
-    let s = Submission::compile(id, &["count_table"]);
+    let s = Submission::compile(id, &["scanner", "count_table"]);
     s.samples(id, |_, _| {});
     let mut rng = Rng(SEED);
     for _ in 0..25 {

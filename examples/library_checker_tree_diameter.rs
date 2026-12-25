@@ -1,17 +1,8 @@
-use competition::Graph;
+use competition::{Graph, Scanner};
 
-fn solve(input: &str) -> (u64, Vec<usize>) {
-    let mut tokens = input.split_whitespace();
-    let n: usize = tokens.next().unwrap().parse().unwrap();
-    let edges: Vec<(usize, usize, u64)> = (1..n)
-        .map(|_| {
-            (
-                tokens.next().unwrap().parse().unwrap(),
-                tokens.next().unwrap().parse().unwrap(),
-                tokens.next().unwrap().parse().unwrap(),
-            )
-        })
-        .collect();
+fn solve(sc: &mut Scanner) -> (u64, Vec<usize>) {
+    let n = sc.usize();
+    let edges = sc.vec(n - 1, |sc| (sc.usize(), sc.usize(), sc.u64()));
     let g = Graph::undirected(n, &edges);
     let farthest = |root| {
         let tree = g.dfs([root]);
@@ -30,7 +21,7 @@ fn solve(input: &str) -> (u64, Vec<usize>) {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    let (length, path) = solve(&input);
+    let (length, path) = solve(&mut Scanner::new(input));
     println!("{length} {}", path.len());
     println!(
         "{}",

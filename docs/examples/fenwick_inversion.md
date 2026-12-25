@@ -2,7 +2,7 @@
 
 自作の例題（問題 ID `fenwick_inversion`）
 
-使うモジュール: [`FenwickTree`](../modules/fenwick-tree/README.md)、[座標圧縮](../modules/coordinate-compression/README.md)
+使うモジュール: [`FenwickTree`](../modules/fenwick-tree/README.md)、[座標圧縮](../modules/coordinate-compression/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題文
 
@@ -42,14 +42,11 @@ $N = 0$ のとき、値の行はないか、空行になる。
 [`examples/fenwick_inversion.rs`](../../examples/fenwick_inversion.rs)
 
 ```rust
-use competition::{AddAtExt, Additive, FenwickTree, compress};
+use competition::{AddAtExt, Additive, FenwickTree, Scanner, compress};
 
-fn solve(input: &str) -> usize {
-    let mut tokens = input
-        .split_ascii_whitespace()
-        .map(|t| t.parse::<i64>().unwrap());
-    let n = tokens.next().unwrap() as usize;
-    let (ranks, comp) = compress(tokens.take(n));
+fn solve(sc: &mut Scanner) -> usize {
+    let n = sc.usize();
+    let (ranks, comp) = compress(sc.i64s(n));
     let mut seen = FenwickTree::with_len(comp.len(), Additive::<usize>::new());
     let mut answer = 0;
     for (i, &x) in ranks.iter().enumerate() {
@@ -60,7 +57,12 @@ fn solve(input: &str) -> usize {
 }
 
 fn main() -> std::io::Result<()> {
-    println!("{}", solve(&std::io::read_to_string(std::io::stdin())?));
+    println!(
+        "{}",
+        solve(&mut Scanner::new(
+            std::io::read_to_string(std::io::stdin())?
+        ))
+    );
     Ok(())
 }
 ```

@@ -2,7 +2,7 @@
 
 [Library Checker: Kth Root (Integer)](https://judge.yosupo.jp/problem/kth_root_integer)（問題 ID `kth_root_integer`）
 
-使うモジュール: [整数範囲の二分探索](../modules/binary-search/README.md)、[入力の読み取り](../modules/scanner/README.md)（Nim）
+使うモジュール: [整数範囲の二分探索](../modules/binary-search/README.md)、[Scanner](../modules/scanner/README.md)
 
 ## 問題の要約
 
@@ -25,10 +25,10 @@ $x^K$ は 64 ビットに収まらないことがある。Rust 版は `u128` で
 [`examples/library_checker_kth_root_integer.rs`](../../examples/library_checker_kth_root_integer.rs)
 
 ```rust
-use competition::BinarySearchRangeExt;
+use competition::{BinarySearchRangeExt, Scanner};
 use std::io::{self, Write};
 
-fn solve(a: u64, k: u32) -> u64 {
+fn kth_root(a: u64, k: u32) -> u64 {
     let limit = u128::from(a);
     let root = (0..limit + 1)
         .last_true(|base: u128| base.checked_pow(k).is_some_and(|power| power <= limit))
@@ -36,17 +36,16 @@ fn solve(a: u64, k: u32) -> u64 {
     u64::try_from(root).unwrap()
 }
 
-fn main() -> io::Result<()> {
-    let input = io::read_to_string(io::stdin())?;
-    let mut tokens = input.split_whitespace();
-    let cases: usize = tokens.next().unwrap().parse().unwrap();
-    let mut output = io::BufWriter::new(io::stdout().lock());
-    for _ in 0..cases {
-        let a = tokens.next().unwrap().parse().unwrap();
-        let k = tokens.next().unwrap().parse().unwrap();
-        writeln!(output, "{}", solve(a, k))?;
+fn solve(sc: &mut Scanner) -> io::Result<()> {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for _ in 0..sc.usize() {
+        writeln!(out, "{}", kth_root(sc.u64(), sc.u32()))?;
     }
-    output.flush()
+    out.flush()
+}
+
+fn main() -> io::Result<()> {
+    solve(&mut Scanner::new(io::read_to_string(io::stdin())?))
 }
 ```
 

@@ -49,8 +49,7 @@ r_Q c_Q
 ```rust
 use competition::Scanner;
 
-fn solve(input: &str) -> String {
-    let mut sc = Scanner::new(input);
+fn solve(sc: &mut Scanner) -> String {
     let h = sc.usize();
     sc.usize(); // W は使わない
     let grid = sc.vec(h, Scanner::chars);
@@ -64,7 +63,7 @@ fn solve(input: &str) -> String {
 
 fn main() {
     let input = std::io::read_to_string(std::io::stdin()).unwrap();
-    print!("{}", solve(&input));
+    print!("{}", solve(&mut Scanner::new(input)));
 }
 ```
 
