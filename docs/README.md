@@ -12,6 +12,7 @@
 - [整数の補助（GCD・LCM・除算）](modules/integer/README.md)
 - [有理数](modules/rational/README.md)
 - [素数を法とする有限体](modules/prime-field/README.md)
+- [階乗の表と二項係数](modules/factorial-table/README.md)（未実装）
 - [素数の篩・素因数分解・約数の列挙](modules/prime-factorization/README.md)
 
 ## 列と区間
