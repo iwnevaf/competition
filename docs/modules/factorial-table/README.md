@@ -65,7 +65,7 @@ $P$ は `Fp<P>`・`Fp[P]` の法で、 $2^{31}$ 未満の素数とする。`type
 整数 $n, k \ge 0$ の二項係数を次のように書く。 $k > n$ のときは $0$ である。
 
 $$
-\binom{n}{k} = \begin{cases} \dfrac{n!}{k!\,(n-k)!} & (0 \le k \le n) \\ 0 & (k > n) \end{cases}
+\binom{n}{k} = \frac{n!}{k! \cdot (n-k)!} \qquad (0 \le k \le n)
 $$
 
 以下で「失敗」は、Rust では release ビルドでもパニックし、Nim では `Defect` になることを指す。
@@ -101,12 +101,12 @@ proc factorialTable*[P: static int](t: typedesc[Fp[P]]; limit: int): FactorialTa
 |---|---|---|---|
 | 上限 | `t.limit()` | `t.limit` | $N$ |
 | 階乗 | `t.factorial(n)` | `t.factorial(n)` | $n! \bmod P$ 。 $0! = 1$ |
-| 階乗の逆元 | `t.inv_factorial(n)` | `t.invFactorial(n)` | $n!\, y \equiv 1 \pmod P$ となる $y$ |
+| 階乗の逆元 | `t.inv_factorial(n)` | `t.invFactorial(n)` | $n! \cdot y \equiv 1 \pmod P$ となる $y$ |
 | 二項係数 | `t.binomial(n, k)` | `t.binomial(n, k)` | $\binom{n}{k} \bmod P$ 。 $k > n$ なら $0$ |
 
 - $n \le N$ を前提とし、 $n > N$ なら失敗する。`binomial` では、 $k > n$ で答えが $0$ になる場合も $n$ の範囲を調べる。
 - $k$ に上限はない。Nim では負の $n$ や $k$ でも失敗する。
-- Rust の引数は `usize` なので、`t.binomial(n, k - 1)` は $k = 0$ のとき引数の計算で桁あふれする。 $k = 0$ を先に分ける。
+- Rust の引数は `usize` なので、`t.binomial(n, k - 1)` は $k = 0$ のとき引数の計算で桁あふれする。debug ビルドではパニックし、release ビルドでは値が回って $0$ を返す。 $k = 0$ を先に分ける。Nim では $k - 1$ が負になり失敗する。
 
 ```rust
 impl<const P: u32> FactorialTable<P> {
