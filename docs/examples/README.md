@@ -14,6 +14,8 @@
 | [行列の積](library_checker_matrix_product.md) | [素数を法とする有限体](../modules/prime-field/README.md)・[入力の読み取り](../modules/scanner/README.md) | Library Checker |
 | [多数の二項係数](binomial_queries.md)（未実装） | [階乗の表と二項係数](../modules/factorial-table/README.md)・[素数を法とする有限体](../modules/prime-field/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
 | [大きい n の二項係数](binomial_single.md)（未実装） | [階乗の表と二項係数](../modules/factorial-table/README.md)・[素数を法とする有限体](../modules/prime-field/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
+| [分数の和（剰余）](lazy_fp_fraction_sum.md)（未実装） | [遅延評価する有限体](../modules/lazy-prime-field/README.md)・[素数を法とする有限体](../modules/prime-field/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
+| [連分数の値（剰余）](lazy_fp_continued_fraction.md)（未実装） | [遅延評価する有限体](../modules/lazy-prime-field/README.md)・[素数を法とする有限体](../modules/prime-field/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
 | [多数の値の素因数分解](prime_factorize.md) | [素数の篩・素因数分解・約数の列挙](../modules/prime-factorization/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
 | [約数の列挙](prime_divisors.md) | [素数の篩・素因数分解・約数の列挙](../modules/prime-factorization/README.md)・[入力の読み取り](../modules/scanner/README.md) | 自作 |
 | [素数の列挙](library_checker_enumerate_primes.md) | [素数の篩・素因数分解・約数の列挙](../modules/prime-factorization/README.md)・[入力の読み取り](../modules/scanner/README.md) | Library Checker |
